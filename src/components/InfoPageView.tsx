@@ -247,7 +247,9 @@ export function InfoPageView({
                 <span aria-hidden="true">·</span>
                 <span>BagaBay India</span>
                 <span aria-hidden="true">·</span>
-                <span>Updated {page.lastUpdated}</span>
+                <span>
+                  {page.effectiveDate ? `Effective date: ${page.effectiveDate}` : `Updated ${page.lastUpdated}`}
+                </span>
               </div>
 
               <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight text-[#FFFFFF] leading-[1.12] [text-wrap:balance]">
@@ -548,7 +550,7 @@ export function InfoPageView({
                   Ready to explore our gallery-wrapped stretched canvases?
                 </p>
                 <p className="text-xs text-[#FFFFFF]/65">
-                  18 original in-house artworks · Free India shipping above ₹1,499
+                  Original wall art · Free India shipping on merchandise subtotals of ₹1,499 or more
                 </p>
               </div>
               <div className="flex items-center gap-3 shrink-0">
