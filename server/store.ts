@@ -6,7 +6,7 @@ import type {
   Order,
   Product,
 } from '../src/types/commerce';
-import { createInitialProducts } from '../src/data/catalog';
+import { createInitialProducts } from '../src/catalog/products';
 
 export interface StoreDatabase {
   orderSequence: number;

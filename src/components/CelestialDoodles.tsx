@@ -1,4 +1,4 @@
-import type { ZodiacSignInfo as ZodiacSign } from '../data/zodiacSigns';
+import type { ZodiacSignInfo as ZodiacSign } from '../catalog/zodiacSigns';
 
 export function FourPointStar({
   className = 'w-5 h-5',

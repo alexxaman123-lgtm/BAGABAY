@@ -8,7 +8,7 @@ import {
   validateSafeImageUrl,
   validateShippingAddress,
 } from './commerceRules';
-import { INITIAL_PRODUCTS } from '../data/catalog';
+import { INITIAL_PRODUCTS } from '../catalog/products';
 import type { Order, Product } from '../types/commerce';
 
 const sampleProducts: Product[] = [

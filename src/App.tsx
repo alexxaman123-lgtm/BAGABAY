@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Product } from './types/commerce';
-import { INITIAL_PRODUCTS } from './data/catalog';
+import { INITIAL_PRODUCTS } from './catalog/products';
 import { StorefrontView } from './components/StorefrontView';
 import { AdminAuthGate } from './components/AdminAuthGate';
 import { AdminCrmView } from './components/AdminCrmView';
