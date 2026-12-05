@@ -1,0 +1,147 @@
+export type PrintSizeKey = '8x12' | '16x20' | '20x30';
+
+export type ZodiacCategory =
+  | 'Astrological Artworks'
+  | 'Religious Artworks'
+  | 'God Artworks';
+
+export interface SizeVariant {
+  size: PrintSizeKey;
+  label: string;
+  dimensionsCm: string;
+  priceInr: number;
+  qikinkSku: string;
+  inStock: boolean;
+}
+
+export interface Product {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  zodiacSign: string;
+  category: ZodiacCategory;
+  description: string;
+  paperSpec: string;
+  imageUrl: string;
+  isInHouseExclusive: boolean;
+  isFeatured: boolean;
+  isBestSeller: boolean;
+  isHotSelling: boolean;
+  status: 'active' | 'draft';
+  variants: Record<PrintSizeKey, SizeVariant>;
+  createdAt: string;
+}
+
+export interface CartItem {
+  productId: string;
+  size: PrintSizeKey;
+  quantity: number;
+}
+
+export interface ShippingAddress {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  address1: string;
+  address2: string;
+  city: string;
+  province: string;
+  zip: string;
+  countryCode: string;
+}
+
+export interface OrderLineItem {
+  productId: string;
+  title: string;
+  size: PrintSizeKey;
+  sku: string;
+  unitPriceInr: number;
+  quantity: number;
+  lineTotalInr: number;
+  imageUrl: string;
+}
+
+export type OrderStatus =
+  | 'pending'
+  | 'synced_to_qikink'
+  | 'in_production'
+  | 'shipped'
+  | 'delivered'
+  | 'cancelled';
+
+export type QikinkSyncState = 'not_synced' | 'synced_live' | 'synced_sandbox' | 'simulated' | 'failed';
+
+export interface Order {
+  id: string;
+  orderNumber: string;
+  createdAt: string;
+  gateway: 'Prepaid' | 'COD';
+  status: OrderStatus;
+  items: OrderLineItem[];
+  subtotalInr: number;
+  discountInr: number;
+  shippingInr: number;
+  totalInr: number;
+  shippingAddress: ShippingAddress;
+  qikinkSyncState: QikinkSyncState;
+  qikinkOrderId?: string;
+  qikinkLastResponse?: string;
+  qikinkSyncedAt?: string;
+}
+
+export interface AdminNotification {
+  id: string;
+  type: 'new_order' | 'qikink_sync' | 'qikink_error';
+  title: string;
+  message: string;
+  orderId?: string;
+  orderNumber?: string;
+  createdAt: string;
+  read: boolean;
+}
+
+export interface CustomerSummary {
+  email: string;
+  name: string;
+  phone: string;
+  city: string;
+  province: string;
+  ordersCount: number;
+  totalSpentInr: number;
+  lastOrderAt: string;
+}
+
+export interface QikinkStatusSummary {
+  configured: boolean;
+  env: 'sandbox' | 'live';
+  baseUrl: string;
+  clientIdMasked: string;
+  autoSyncEnabled: boolean;
+}
+
+export interface QikinkOrderPayload {
+  order_number: string;
+  qikink_shipping: string;
+  gateway: 'Prepaid' | 'COD';
+  total_order_value: string;
+  line_items: Array<{
+    search_from_my_products: number;
+    sku: string;
+    quantity: string;
+    price: string;
+  }>;
+  shipping_address: {
+    first_name: string;
+    last_name: string;
+    address1: string;
+    address2: string;
+    phone: string;
+    email: string;
+    city: string;
+    zip: string;
+    province: string;
+    country_code: string;
+  };
+}

@@ -1,0 +1,170 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-serif-italic: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+
+  --color-cosmic-red: #EF302B;
+  --color-solar-yellow: #FFDA24;
+  --color-cosmic-purple: #7C3AED;
+  --color-space-black: #0A0A0C;
+  --color-space-surface: #141418;
+}
+
+:root {
+  --bb-red: #EF302B;
+  --bb-yellow: #FFDA24;
+  --bb-purple: #7C3AED;
+  --bb-black: #0A0A0C;
+  --bb-surface: #141418;
+
+  --text-hero: clamp(2.35rem, 5.6vw, 4.75rem);
+  --text-section: clamp(2rem, 4.1vw, 3.35rem);
+  --text-banner: clamp(1.95rem, 4.4vw, 3.6rem);
+  --text-compact: clamp(1.5rem, 2.8vw, 2.25rem);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--bb-black);
+    color: #ffffff;
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-editorial-italic {
+    font-family: var(--font-serif-italic);
+    font-style: italic;
+    font-variation-settings: "SOFT" 50, "WONK" 1;
+  }
+
+  button:not(:disabled),
+  a[href] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--bb-yellow);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.type-hero {
+  font-size: var(--text-hero);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+}
+
+.type-section {
+  font-size: var(--text-section);
+  line-height: 1.03;
+  letter-spacing: -0.025em;
+}
+
+.type-banner {
+  font-size: var(--text-banner);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+}
+
+.type-compact {
+  font-size: var(--text-compact);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+/* Editorial underline hover for navigation links */
+.nav-link-underline {
+  position: relative;
+}
+
+.nav-link-underline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -3px;
+  width: 100%;
+  height: 2px;
+  background-color: var(--bb-red);
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nav-link-underline:hover::after,
+.nav-link-underline:focus-visible::after {
+  transform: scaleX(1);
+  transform-origin: left center;
+}
+
+/* Gentle SVG float & star spin (pauses when off-screen via data-paused) */
+@keyframes cosmicFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0) rotate(4deg);
+  }
+}
+
+@keyframes slowOrbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-cosmic-float {
+  animation: cosmicFloat 5.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-slow-spin {
+  animation: slowOrbitSpin 16s linear infinite;
+  will-change: transform;
+}
+
+[data-paused="true"] .animate-cosmic-float,
+[data-paused="true"] .animate-slow-spin {
+  animation-play-state: paused;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

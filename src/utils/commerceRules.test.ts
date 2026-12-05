@@ -1,0 +1,215 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  aggregateCustomersFromOrders,
+  buildQikinkOrderPayload,
+  calculateOrderTotals,
+  generateQikinkOrderNumber,
+  validateSafeImageUrl,
+  validateShippingAddress,
+} from './commerceRules';
+import type { Order, Product } from '../types/commerce';
+
+const sampleProducts: Product[] = [
+  {
+    id: 'prod-leo',
+    slug: 'solar-leo-sovereign',
+    title: 'Solar Leo Sovereign',
+    subtitle: 'Sunburst Lion & Zodiac Lines',
+    zodiacSign: 'Leo',
+    category: 'Astrological Artworks',
+    description: 'In-house astrological poster.',
+    paperSpec: '300 GSM Archival Matte',
+    imageUrl: 'slot:astrology-navagraha',
+    isInHouseExclusive: true,
+    isFeatured: true,
+    isBestSeller: true,
+    isHotSelling: false,
+    status: 'active',
+    createdAt: '2026-12-01T10:00:00.000Z',
+    variants: {
+      '8x12': {
+        size: '8x12',
+        label: '8×12 in',
+        dimensionsCm: '20.3 × 30.5 cm',
+        priceInr: 599,
+        qikinkSku: 'BB-LEO-8X12',
+        inStock: true,
+      },
+      '16x20': {
+        size: '16x20',
+        label: '16×20 in',
+        dimensionsCm: '40.6 × 50.8 cm',
+        priceInr: 1299,
+        qikinkSku: 'BB-LEO-16X20',
+        inStock: true,
+      },
+      '20x30': {
+        size: '20x30',
+        label: '20×30 in',
+        dimensionsCm: '50.8 × 76.2 cm',
+        priceInr: 1999,
+        qikinkSku: 'BB-LEO-20X30',
+        inStock: true,
+      },
+    },
+  },
+];
+
+test('calculateOrderTotals applies shipping below ₹1499 and no discount below ₹2500', () => {
+  const result = calculateOrderTotals(
+    [{ productId: 'prod-leo', size: '8x12', quantity: 1 }],
+    sampleProducts
+  );
+  assert.equal(result.subtotalInr, 599);
+  assert.equal(result.discountInr, 0);
+  assert.equal(result.shippingInr, 99);
+  assert.equal(result.totalInr, 698);
+});
+
+test('calculateOrderTotals applies 15% bundle discount above ₹2500 and free shipping', () => {
+  const result = calculateOrderTotals(
+    [{ productId: 'prod-leo', size: '20x30', quantity: 2 }],
+    sampleProducts
+  );
+  assert.equal(result.subtotalInr, 3998);
+  assert.equal(result.discountInr, 600);
+  assert.equal(result.shippingInr, 0);
+  assert.equal(result.totalInr, 3398);
+});
+
+test('generateQikinkOrderNumber stays strictly <= 15 characters', () => {
+  const orderNumber = generateQikinkOrderNumber(42, new Date('2026-12-04T12:00:00Z'));
+  assert.ok(orderNumber.length <= 15);
+  assert.equal(orderNumber, 'BB2612040042');
+});
+
+test('buildQikinkOrderPayload formats numeric values strictly as strings and toggles search_from_my_products', () => {
+  const order: Order = {
+    id: 'ord-1',
+    orderNumber: 'BB2612040001',
+    createdAt: '2026-12-04T12:00:00Z',
+    gateway: 'Prepaid',
+    status: 'pending',
+    items: [
+      {
+        productId: 'prod-leo',
+        title: 'Solar Leo Sovereign',
+        size: '20x30',
+        sku: 'BB-LEO-20X30',
+        unitPriceInr: 1999,
+        quantity: 2,
+        lineTotalInr: 3998,
+        imageUrl: 'slot:astrology-navagraha',
+      },
+    ],
+    subtotalInr: 3998,
+    discountInr: 600,
+    shippingInr: 0,
+    totalInr: 3398,
+    shippingAddress: {
+      firstName: 'Aarav',
+      lastName: 'Mehta',
+      email: 'AARAV@example.com',
+      phone: '+91 98765-43210',
+      address1: '14 Bandra West',
+      address2: 'Near Pali Hill',
+      city: 'Mumbai',
+      province: 'Maharashtra',
+      zip: '400050',
+      countryCode: 'IN',
+    },
+    qikinkSyncState: 'not_synced',
+  };
+
+  const sandboxPayload = buildQikinkOrderPayload(order, 'sandbox');
+  assert.equal(typeof sandboxPayload.total_order_value, 'string');
+  assert.equal(sandboxPayload.total_order_value, '3398');
+  assert.equal(sandboxPayload.line_items[0].quantity, '2');
+  assert.equal(sandboxPayload.line_items[0].price, '1999');
+  assert.equal(sandboxPayload.line_items[0].search_from_my_products, 0);
+  assert.equal(sandboxPayload.shipping_address.phone, '9876543210');
+  assert.equal(sandboxPayload.shipping_address.email, 'aarav@example.com');
+
+  const livePayload = buildQikinkOrderPayload(order, 'live');
+  assert.equal(livePayload.line_items[0].search_from_my_products, 1);
+});
+
+test('validateShippingAddress rejects bad PIN codes and accepts valid Indian addresses', () => {
+  assert.notEqual(
+    validateShippingAddress({
+      firstName: 'Riya',
+      lastName: 'Kapoor',
+      email: 'riya@example.com',
+      phone: '9876543210',
+      address1: '22 Indiranagar',
+      city: 'Bengaluru',
+      province: 'Karnataka',
+      zip: '5600',
+    }),
+    null
+  );
+
+  assert.equal(
+    validateShippingAddress({
+      firstName: 'Riya',
+      lastName: 'Kapoor',
+      email: 'riya@example.com',
+      phone: '9876543210',
+      address1: '22 Indiranagar 100ft Rd',
+      address2: '',
+      city: 'Bengaluru',
+      province: 'Karnataka',
+      zip: '560038',
+      countryCode: 'IN',
+    }),
+    null
+  );
+});
+
+test('validateSafeImageUrl blocks javascript/data schemes and allows slots, uploads & https', () => {
+  assert.equal(validateSafeImageUrl('javascript:alert(1)'), false);
+  assert.equal(validateSafeImageUrl('data:text/html,<script>alert(1)</script>'), false);
+  assert.equal(validateSafeImageUrl('http://insecure.example/a.jpg'), false);
+  assert.equal(validateSafeImageUrl('/uploads/../secret.png'), false);
+  assert.equal(validateSafeImageUrl('/uploads/design-123.png'), true);
+  assert.equal(validateSafeImageUrl('slot:god-ganesha'), true);
+  assert.equal(validateSafeImageUrl('https://cdn.bagabay.in/prints/aries.jpg'), true);
+});
+
+test('aggregateCustomersFromOrders combines repeat customer spend', () => {
+  const baseOrder: Order = {
+    id: 'o1',
+    orderNumber: 'BB2612040001',
+    createdAt: '2026-12-03T10:00:00Z',
+    gateway: 'Prepaid',
+    status: 'shipped',
+    items: [],
+    subtotalInr: 1299,
+    discountInr: 0,
+    shippingInr: 99,
+    totalInr: 1398,
+    shippingAddress: {
+      firstName: 'Neha',
+      lastName: 'Sharma',
+      email: 'neha@example.com',
+      phone: '9811223344',
+      address1: '45 Hauz Khas',
+      address2: '',
+      city: 'New Delhi',
+      province: 'Delhi',
+      zip: '110016',
+      countryCode: 'IN',
+    },
+    qikinkSyncState: 'synced_sandbox',
+  };
+
+  const customers = aggregateCustomersFromOrders([
+    baseOrder,
+    { ...baseOrder, id: 'o2', orderNumber: 'BB2612040002', totalInr: 1999, createdAt: '2026-12-04T11:00:00Z' },
+  ]);
+
+  assert.equal(customers.length, 1);
+  assert.equal(customers[0].ordersCount, 2);
+  assert.equal(customers[0].totalSpentInr, 3397);
+});

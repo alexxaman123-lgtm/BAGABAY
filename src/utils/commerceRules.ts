@@ -1,0 +1,245 @@
+import type {
+  CartItem,
+  CustomerSummary,
+  Order,
+  OrderLineItem,
+  PrintSizeKey,
+  Product,
+  QikinkOrderPayload,
+  ShippingAddress,
+} from '../types/commerce';
+
+export const PRINT_SIZE_SPECS: Record<
+  PrintSizeKey,
+  {
+    label: string;
+    shortLabel: string;
+    dimensionsCm: string;
+    bestFor: string;
+    defaultPriceInr: number;
+  }
+> = {
+  '8x12': {
+    label: '8×12 in',
+    shortLabel: '8×12"',
+    dimensionsCm: '20.3 × 30.5 cm',
+    bestFor: 'Desk altar, shelf ledge, or duo gallery stack',
+    defaultPriceInr: 599,
+  },
+  '16x20': {
+    label: '16×20 in',
+    shortLabel: '16×20"',
+    dimensionsCm: '40.6 × 50.8 cm',
+    bestFor: 'Bedroom focal wall & studio backdrops',
+    defaultPriceInr: 1299,
+  },
+  '20x30': {
+    label: '20×30 in',
+    shortLabel: '20×30"',
+    dimensionsCm: '50.8 × 76.2 cm',
+    bestFor: 'Living room statement collector centerpiece',
+    defaultPriceInr: 1999,
+  },
+};
+
+export const BUNDLE_DISCOUNT_THRESHOLD_INR = 2500;
+export const BUNDLE_DISCOUNT_RATE = 0.15;
+export const FREE_SHIPPING_THRESHOLD_INR = 1499;
+export const FLAT_SHIPPING_INR = 99;
+
+export interface OrderPricingBreakdown {
+  items: OrderLineItem[];
+  subtotalInr: number;
+  discountInr: number;
+  shippingInr: number;
+  totalInr: number;
+}
+
+export function formatInr(amount: number): string {
+  return `₹${Math.round(amount).toLocaleString('en-IN')}`;
+}
+
+export function calculateOrderTotals(
+  cartItems: CartItem[],
+  products: Product[]
+): OrderPricingBreakdown {
+  const productMap = new Map(products.map((p) => [p.id, p]));
+  const items: OrderLineItem[] = [];
+
+  for (const entry of cartItems) {
+    if (!Number.isInteger(entry.quantity) || entry.quantity <= 0) {
+      throw new Error(`Invalid quantity for product ${entry.productId}`);
+    }
+    const product = productMap.get(entry.productId);
+    if (!product || product.status !== 'active') {
+      throw new Error(`Product ${entry.productId} is unavailable`);
+    }
+    const variant = product.variants[entry.size];
+    if (!variant || !variant.inStock) {
+      throw new Error(`Size ${entry.size} is unavailable for ${product.title}`);
+    }
+    const lineTotalInr = variant.priceInr * entry.quantity;
+    items.push({
+      productId: product.id,
+      title: product.title,
+      size: entry.size,
+      sku: variant.qikinkSku,
+      unitPriceInr: variant.priceInr,
+      quantity: entry.quantity,
+      lineTotalInr,
+      imageUrl: product.imageUrl,
+    });
+  }
+
+  if (items.length === 0) {
+    throw new Error('Order must include at least one artwork');
+  }
+
+  const subtotalInr = items.reduce((sum, item) => sum + item.lineTotalInr, 0);
+  const discountInr =
+    subtotalInr >= BUNDLE_DISCOUNT_THRESHOLD_INR
+      ? Math.round(subtotalInr * BUNDLE_DISCOUNT_RATE)
+      : 0;
+  const afterDiscount = subtotalInr - discountInr;
+  const shippingInr = afterDiscount >= FREE_SHIPPING_THRESHOLD_INR ? 0 : FLAT_SHIPPING_INR;
+  const totalInr = afterDiscount + shippingInr;
+
+  return {
+    items,
+    subtotalInr,
+    discountInr,
+    shippingInr,
+    totalInr,
+  };
+}
+
+/**
+ * Generates a Qikink-compliant order_number (strictly <= 15 chars).
+ * Format: BB + YYMMDD + 4-digit sequence (12 chars total).
+ */
+export function generateQikinkOrderNumber(sequence: number, now: Date = new Date()): string {
+  const yy = String(now.getFullYear()).slice(-2);
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  const seq = String(Math.abs(sequence) % 10000).padStart(4, '0');
+  const orderNumber = `BB${yy}${mm}${dd}${seq}`;
+  return orderNumber.slice(0, 15);
+}
+
+/**
+ * Builds the exact JSON payload required by Qikink Open API v1 (/api/order/create).
+ * Enforces string types for quantity, price, and total_order_value and <= 15 char order_number.
+ */
+export function buildQikinkOrderPayload(
+  order: Order,
+  env: 'sandbox' | 'live'
+): QikinkOrderPayload {
+  const sanitizedOrderNumber = order.orderNumber.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 15);
+  return {
+    order_number: sanitizedOrderNumber,
+    qikink_shipping: '1',
+    gateway: order.gateway,
+    total_order_value: String(Math.round(order.totalInr)),
+    line_items: order.items.map((item) => ({
+      search_from_my_products: env === 'live' ? 1 : 0,
+      sku: item.sku,
+      quantity: String(item.quantity),
+      price: String(Math.round(item.unitPriceInr)),
+    })),
+    shipping_address: {
+      first_name: order.shippingAddress.firstName.trim(),
+      last_name: order.shippingAddress.lastName.trim(),
+      address1: order.shippingAddress.address1.trim(),
+      address2: order.shippingAddress.address2.trim(),
+      phone: order.shippingAddress.phone.replace(/\D/g, '').slice(-10),
+      email: order.shippingAddress.email.trim().toLowerCase(),
+      city: order.shippingAddress.city.trim(),
+      zip: order.shippingAddress.zip.replace(/\D/g, '').slice(0, 6),
+      province: order.shippingAddress.province.trim(),
+      country_code: order.shippingAddress.countryCode || 'IN',
+    },
+  };
+}
+
+export function validateShippingAddress(addr: Partial<ShippingAddress>): string | null {
+  if (!addr.firstName || addr.firstName.trim().length < 2) {
+    return 'Please enter a valid first name.';
+  }
+  if (!addr.lastName || addr.lastName.trim().length < 1) {
+    return 'Please enter a last name.';
+  }
+  const email = (addr.email || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return 'Please enter a valid email address.';
+  }
+  const digits = (addr.phone || '').replace(/\D/g, '');
+  if (digits.length < 10 || digits.length > 13) {
+    return 'Please enter a valid 10-digit mobile number.';
+  }
+  if (!addr.address1 || addr.address1.trim().length < 5) {
+    return 'Please enter a complete street address.';
+  }
+  if (!addr.city || addr.city.trim().length < 2) {
+    return 'Please enter a city.';
+  }
+  if (!addr.province || addr.province.trim().length < 2) {
+    return 'Please enter a state or province.';
+  }
+  const zipDigits = (addr.zip || '').replace(/\D/g, '');
+  if (zipDigits.length !== 6) {
+    return 'Please enter a valid 6-digit Indian PIN code.';
+  }
+  return null;
+}
+
+/**
+ * Validates product image URLs to prevent XSS (blocks javascript:, data:, vbscript:).
+ * Allows local generated assets (/src/assets/...), internal SVG tokens (svg:...), or https:// URLs.
+ */
+export function validateSafeImageUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/src/assets/')) return true;
+  if (trimmed.startsWith('/uploads/')) return /^\/uploads\/[a-z0-9._-]+$/i.test(trimmed);
+  if (trimmed.startsWith('slot:')) return /^slot:[a-z0-9-]+$/i.test(trimmed);
+  if (trimmed.startsWith('svg:')) return /^svg:[a-z0-9-]+$/i.test(trimmed);
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function aggregateCustomersFromOrders(orders: Order[]): CustomerSummary[] {
+  const map = new Map<string, CustomerSummary>();
+
+  for (const order of orders) {
+    const key = order.shippingAddress.email.trim().toLowerCase();
+    const existing = map.get(key);
+    const fullName = `${order.shippingAddress.firstName} ${order.shippingAddress.lastName}`.trim();
+
+    if (!existing) {
+      map.set(key, {
+        email: key,
+        name: fullName,
+        phone: order.shippingAddress.phone,
+        city: order.shippingAddress.city,
+        province: order.shippingAddress.province,
+        ordersCount: 1,
+        totalSpentInr: order.totalInr,
+        lastOrderAt: order.createdAt,
+      });
+    } else {
+      existing.ordersCount += 1;
+      existing.totalSpentInr += order.totalInr;
+      if (order.createdAt > existing.lastOrderAt) {
+        existing.lastOrderAt = order.createdAt;
+        existing.city = order.shippingAddress.city;
+        existing.province = order.shippingAddress.province;
+      }
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) => b.totalSpentInr - a.totalSpentInr);
+}

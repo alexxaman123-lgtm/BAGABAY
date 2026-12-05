@@ -1,0 +1,6 @@
+{
+  "name": "BagaBay",
+  "description": "Exclusive in-house astrological, religious, and sacred deity wall art prints crafted for auspicious Indian homes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
