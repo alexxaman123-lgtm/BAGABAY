@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Product } from './types/commerce';
+import { INITIAL_PRODUCTS } from './data/catalog';
 import { StorefrontView } from './components/StorefrontView';
 import { AdminAuthGate } from './components/AdminAuthGate';
 import { AdminCrmView } from './components/AdminCrmView';
@@ -16,15 +17,23 @@ export default function App() {
   );
   // Bearer token held strictly in React state memory (never persisted to localStorage/sessionStorage)
   const [adminToken, setAdminToken] = useState<string | null>(null);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
+  const [loadingProducts, setLoadingProducts] = useState(false);
 
   const fetchProducts = useCallback(async () => {
     try {
-      const res = await fetch('/api/products');
+      const res = await fetch('/api/products', {
+        headers: { Accept: 'application/json' },
+      });
       if (!res.ok) return;
-      const data = (await res.json()) as { products: Product[] };
-      setProducts(data.products || []);
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) return;
+      const data = (await res.json()) as { products?: Product[] };
+      if (Array.isArray(data.products) && data.products.length > 0) {
+        setProducts(data.products);
+      }
+    } catch {
+      // Static deployment or offline fallback: keep bundled INITIAL_PRODUCTS cleanly
     } finally {
       setLoadingProducts(false);
     }

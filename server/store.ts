@@ -6,6 +6,7 @@ import type {
   Order,
   Product,
 } from '../src/types/commerce';
+import { createInitialProducts } from '../src/data/catalog';
 
 export interface StoreDatabase {
   orderSequence: number;
@@ -27,384 +28,7 @@ const SESSION_SECRET: Buffer = process.env.SESSION_SECRET
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 const revokedTokens = new Set<string>();
 
-function buildVariants(prefix: string, p8: number, p16: number, p20: number): Product['variants'] {
-  return {
-    '8x12': {
-      size: '8x12',
-      label: '8×12 in',
-      dimensionsCm: '20.3 × 30.5 cm',
-      priceInr: p8,
-      qikinkSku: `BB-${prefix}-8X12`,
-      inStock: true,
-    },
-    '16x20': {
-      size: '16x20',
-      label: '16×20 in',
-      dimensionsCm: '40.6 × 50.8 cm',
-      priceInr: p16,
-      qikinkSku: `BB-${prefix}-16X20`,
-      inStock: true,
-    },
-    '20x30': {
-      size: '20x30',
-      label: '20×30 in',
-      dimensionsCm: '50.8 × 76.2 cm',
-      priceInr: p20,
-      qikinkSku: `BB-${prefix}-20X30`,
-      inStock: true,
-    },
-  };
-}
 
-const STRETCHED_CANVAS_SPEC =
-  '380 GSM Gallery-Wrapped Stretched Canvas · Solid Pinewood Frame · Ready to Hang';
-
-function createInitialProducts(): Product[] {
-  return [
-    {
-      id: 'prod-mahadev-dhyana-canvas',
-      slug: 'mahadev-dhyana-stretched-canvas',
-      title: 'Mahadev Dhyana Stretched Canvas',
-      subtitle: 'Kailash Contemplation & Crescent Moon Edition',
-      zodiacSign: 'Lord Shiva',
-      category: 'God Artworks',
-      description:
-        'A serene, high-contrast studio portrait of Lord Shiva in deep meditation beneath the crescent moon. Hand-stretched over a solid kiln-dried pinewood frame and delivered ready to hang.',
-      paperSpec: STRETCHED_CANVAS_SPEC,
-      imageUrl: '/assets/aistudio/shiv_ji_2_738bda76.webp',
-      isInHouseExclusive: true,
-      isFeatured: true,
-      isBestSeller: true,
-      isHotSelling: true,
-      status: 'active',
-      createdAt: '2026-12-01T09:00:00.000Z',
-      variants: buildVariants('SHV', 1099, 1999, 2999),
-    },
-    {
-      id: 'prod-seven-horses-sunset-canvas',
-      slug: 'seven-white-horses-golden-sunset-canvas',
-      title: 'Seven White Horses Golden Sunset Canvas',
-      subtitle: 'Auspicious Vastu Momentum & Solar Horizon',
-      zodiacSign: 'Vastu 7 Horses',
-      category: 'Astrological Artworks',
-      description:
-        'Seven luminous white horses galloping across golden water beneath a radiant setting sun — crafted for Vastu career momentum, living rooms, and executive offices as a gallery-wrapped stretched canvas.',
-      paperSpec: STRETCHED_CANVAS_SPEC,
-      imageUrl: '/assets/aistudio/HORSE_EVE_MOCK_4d8ee12d.webp',
-      isInHouseExclusive: true,
-      isFeatured: true,
-      isBestSeller: true,
-      isHotSelling: true,
-      status: 'active',
-      createdAt: '2026-12-01T09:10:00.000Z',
-      variants: buildVariants('HVS', 1199, 2199, 3299),
-    },
-    {
-      id: 'prod-shri-ganesha-floral-canvas',
-      slug: 'shri-siddhivinayak-floral-canvas',
-      title: 'Shri Siddhivinayak Floral Canvas',
-      subtitle: 'Auspicious Vighnaharta Entrance Edition',
-      zodiacSign: 'Lord Ganesha',
-      category: 'God Artworks',
-      description:
-        'Warm folk-inspired Shri Ganesha adorned with blossoms and sacred motifs to welcome harmony and new beginnings into foyers, pooja rooms, and family spaces. Gallery-wrapped stretched canvas ready to hang.',
-      paperSpec: STRETCHED_CANVAS_SPEC,
-      imageUrl: '/assets/aistudio/ganesh_ji_e78fd731.webp',
-      isInHouseExclusive: true,
-      isFeatured: true,
-      isBestSeller: true,
-      isHotSelling: true,
-      status: 'active',
-      createdAt: '2026-12-01T09:20:00.000Z',
-      variants: buildVariants('GAN', 1099, 1999, 2999),
-    },
-    {
-      id: 'prod-shri-krishna-lotus-canvas',
-      slug: 'shri-krishna-makhan-lotus-canvas',
-      title: 'Shri Krishna Makhan & Lotus Canvas',
-      subtitle: 'Vrindavan Serenity & Blooming Pink Lotuses',
-      zodiacSign: 'Lord Krishna',
-      category: 'God Artworks',
-      description:
-        'An expressive devotional artwork depicting Shri Krishna resting beside golden makhan bowls and blooming lotuses against violet-gold brushwork. Stretched tightly on archival gallery canvas.',
-      paperSpec: STRETCHED_CANVAS_SPEC,
-      imageUrl: '/assets/aistudio/krishna_ji_5583ea1f.webp',
-      isInHouseExclusive: true,
-      isFeatured: true,
-      isBestSeller: true,
-      isHotSelling: true,
-      status: 'active',
-      createdAt: '2026-12-01T09:30:00.000Z',
-      variants: buildVariants('KRS', 1099, 1999, 2999),
-    },
-    {
-      id: 'prod-sacred-kashi-ghats-canvas',
-      slug: 'sacred-kashi-ghats-sunrise-canvas',
-      title: 'Sacred Kashi Ghats Sunrise Canvas',
-      subtitle: 'Varanasi Temple Spires & Ganga Reflections',
-      zodiacSign: 'Varanasi',
-      category: 'Religious Artworks',
-      description:
-        'A panoramic architectural homage to the sacred ghats of Kashi glowing under morning sunlight with calm riverboats along the Ganga. Hand-stretched on solid pinewood bars for instant wall impact.',
-      paperSpec: STRETCHED_CANVAS_SPEC,
-      imageUrl: '/assets/aistudio/kashi_06e92db8.webp',
-      isInHouseExclusive: true,
-      isFeatured: true,
-      isBestSeller: true,
-      isHotSelling: true,
-      status: 'active',
-      createdAt: '2026-12-01T09:40:00.000Z',
-      variants: buildVariants('KSH', 1199, 2199, 3299),
-    },
-    {
-      id: 'prod-marble-buddha-mandala-canvas',
-      slug: 'serene-marble-buddha-mandala-canvas',
-      title: 'Serene Marble Buddha Mandala Canvas',
-      subtitle: 'Zen Stillness & Sacred Halo Relief',
-      zodiacSign: 'Zen Meditation',
-      category: 'Religious Artworks',
-      description:
-        'Sculptural serene Buddha framed by an intricate mandala halo in calm stone and gilded neutrals — ideal for meditation corners, yoga rooms, and serene bedrooms. Gallery-wrapped stretched canvas.',
-      paperSpec: STRETCHED_CANVAS_SPEC,
-      imageUrl: '/assets/aistudio/Free_Canvas_Mockup_1-Recovered_79dae295.webp',
-      isInHouseExclusive: true,
-      isFeatured: true,
-      isBestSeller: true,
-      isHotSelling: false,
-      status: 'active',
-      createdAt: '2026-12-01T09:50:00.000Z',
-      variants: buildVariants('BUD', 1099, 1999, 2999),
-    },
-    {
-      id: 'prod-surya-dev-madhubani-canvas',
-      slug: 'surya-dev-madhubani-chariot-canvas',
-      title: 'Surya Dev Madhubani Chariot Canvas',
-      subtitle: 'East-Wall Solar Vitality in Mithila Folk Art',
-      zodiacSign: 'Surya Sun',
-      category: 'Astrological Artworks',
-      description:
-        'Traditional Madhubani linework celebrating radiant Surya Dev and solar vitality — crafted for east-facing Vastu walls and sunlit studios as a ready-to-hang stretched canvas.',
-      paperSpec: STRETCHED_CANVAS_SPEC,
-      imageUrl: '/assets/aistudio/suryadevmadhu_a7e92a5e.webp',
-      isInHouseExclusive: true,
-      isFeatured: true,
-      isBestSeller: true,
-      isHotSelling: true,
-      status: 'active',
-      createdAt: '2026-12-01T10:00:00.000Z',
-      variants: buildVariants('SUR', 1099, 1999, 2999),
-    },
-    {
-      id: 'prod-seven-horses-crimson-canvas',
-      slug: 'seven-galloping-horses-crimson-sun-canvas',
-      title: 'Seven Galloping Horses Crimson Sun Canvas',
-      subtitle: 'High-Energy Vastu Momentum Statement',
-      zodiacSign: 'Vastu 7 Horses',
-      category: 'Astrological Artworks',
-      description:
-        'Bold crimson sunrise energy paired with seven unstoppable horses in motion — designed to bring drive, recognition, and Vastu vitality to modern living spaces and studies.',
-      paperSpec: STRETCHED_CANVAS_SPEC,
-      imageUrl: '/assets/aistudio/red_horses_9843f6ae.webp',
-      isInHouseExclusive: true,
-      isFeatured: true,
-      isBestSeller: false,
-      isHotSelling: true,
-      status: 'active',
-      createdAt: '2026-12-01T10:10:00.000Z',
-      variants: buildVariants('HCR', 1199, 2199, 3299),
-    },
-    {
-      id: 'prod-seven-horses-ocean-canvas',
-      slug: 'seven-horses-ocean-dawn-canvas',
-      title: 'Seven Horses Ocean Dawn Canvas',
-      subtitle: 'Coastal Vastu Flow & Prosperity',
-      zodiacSign: 'Vastu 7 Horses',
-      category: 'Astrological Artworks',
-      description:
-        'Seven white horses charging over luminous ocean waves at dawn — blending cool water clarity with upward Vastu prosperity on heavyweight stretched gallery canvas.',
-      paperSpec: STRETCHED_CANVAS_SPEC,
-      imageUrl: '/assets/aistudio/oceanhorse_2efb48b0.webp',
-      isInHouseExclusive: true,
-      isFeatured: false,
-      isBestSeller: true,
-      isHotSelling: false,
-      status: 'active',
-      createdAt: '2026-12-01T10:20:00.000Z',
-      variants: buildVariants('HOC', 1199, 2199, 3299),
-    },
-    {
-      id: 'prod-gaja-lakshmi-canvas',
-      slug: 'gaja-lakshmi-royal-abundance-canvas',
-      title: 'Gaja Lakshmi Royal Abundance Canvas',
-      subtitle: 'Sacred Elephants & Golden Prosperity Blessing',
-      zodiacSign: 'Maa Lakshmi',
-      category: 'God Artworks',
-      description:
-        'Regal Gaja Lakshmi composition flanked by ceremonial white elephants symbolizing wealth, auspicious grace, and household stability. Gallery-wrapped stretched canvas ready to hang.',
-      paperSpec: STRETCHED_CANVAS_SPEC,
-      imageUrl: '/assets/aistudio/gajlaxmi__da216e34.webp',
-      isInHouseExclusive: true,
-      isFeatured: false,
-      isBestSeller: true,
-      isHotSelling: true,
-      status: 'active',
-      createdAt: '2026-12-01T10:30:00.000Z',
-      variants: buildVariants('GJL', 1099, 1999, 2999),
-    },
-    {
-      id: 'prod-maa-saraswati-canvas',
-      slug: 'maa-saraswati-veena-swan-canvas',
-      title: 'Maa Saraswati Veena & Swan Canvas',
-      subtitle: 'Wisdom, Music & Pure Lotus Waters',
-      zodiacSign: 'Maa Saraswati',
-      category: 'God Artworks',
-      description:
-        'Luminous portrait of Maa Saraswati playing the wooden veena beside a graceful white swan and floating lotuses — crafted for study rooms, creative studios, and libraries.',
-      paperSpec: STRETCHED_CANVAS_SPEC,
-      imageUrl: '/assets/aistudio/maa_sarawati_68c021e4.webp',
-      isInHouseExclusive: true,
-      isFeatured: false,
-      isBestSeller: false,
-      isHotSelling: true,
-      status: 'active',
-      createdAt: '2026-12-01T10:40:00.000Z',
-      variants: buildVariants('SAR', 1099, 1999, 2999),
-    },
-    {
-      id: 'prod-sacred-lotus-river-canvas',
-      slug: 'sacred-lotus-river-yantra-rays-canvas',
-      title: 'Sacred Lotus River & Yantra Rays Canvas',
-      subtitle: 'Radiant Serenity & Cosmic Horizon',
-      zodiacSign: 'Sacred Geometry',
-      category: 'Religious Artworks',
-      description:
-        'A meditative landscape where blooming sacred lotuses meet golden sunrays and subtle geometric balance — printed and hand-stretched on archival 380 GSM gallery canvas.',
-      paperSpec: STRETCHED_CANVAS_SPEC,
-      imageUrl: '/assets/aistudio/lotuscene_a7a33d0e.webp',
-      isInHouseExclusive: true,
-      isFeatured: false,
-      isBestSeller: false,
-      isHotSelling: false,
-      status: 'active',
-      createdAt: '2026-12-01T10:50:00.000Z',
-      variants: buildVariants('LOT', 999, 1899, 2899),
-    },
-    {
-      id: 'prod-neem-karoli-baba-canvas',
-      slug: 'neem-karoli-baba-kainchi-dham-canvas',
-      title: 'Neem Karoli Baba Kainchi Dham Canvas',
-      subtitle: 'Devotional Maharaj Ji Grace Edition',
-      zodiacSign: 'Bhakti',
-      category: 'Religious Artworks',
-      description:
-        'Warm devotional portrait honoring Neem Karoli Baba (Maharaj Ji) in comforting hues — crafted for home altars, living spaces, and gifting as a ready-to-hang stretched canvas.',
-      paperSpec: STRETCHED_CANVAS_SPEC,
-      imageUrl: '/assets/aistudio/maharaj_ji_2d69766b.webp',
-      isInHouseExclusive: true,
-      isFeatured: false,
-      isBestSeller: true,
-      isHotSelling: true,
-      status: 'active',
-      createdAt: '2026-12-01T11:00:00.000Z',
-      variants: buildVariants('NKB', 1099, 1999, 2999),
-    },
-    {
-      id: 'prod-pichwai-kamdhenu-canvas',
-      slug: 'pichwai-kamdhenu-cow-lotus-canvas',
-      title: 'Pichwai Kamdhenu Cow & Lotus Canvas',
-      subtitle: 'Nathdwara Heritage & Sacred Abundance',
-      zodiacSign: 'Pichwai Vastu',
-      category: 'Religious Artworks',
-      description:
-        'Classic Pichwai-inspired sacred Kamdhenu surrounded by lotus blooms symbolizing nourishment, peace, and Vastu harmony. Gallery-wrapped stretched canvas with deep archival pigments.',
-      paperSpec: STRETCHED_CANVAS_SPEC,
-      imageUrl: '/assets/aistudio/kamdhenu_966fd797.webp',
-      isInHouseExclusive: true,
-      isFeatured: false,
-      isBestSeller: true,
-      isHotSelling: false,
-      status: 'active',
-      createdAt: '2026-12-01T11:10:00.000Z',
-      variants: buildVariants('KAM', 1099, 1999, 2999),
-    },
-    {
-      id: 'prod-royal-folk-elephant-canvas',
-      slug: 'royal-folk-red-elephant-trees-canvas',
-      title: 'Royal Folk Red Elephant & Trees Canvas',
-      subtitle: 'Auspicious Vastu Strength & Heritage Motif',
-      zodiacSign: 'Vastu Elephant',
-      category: 'Astrological Artworks',
-      description:
-        'Hand-illustrated folk art terracotta elephant draped in a solar tapestry framed by lush botanical trees and auspicious fish borders — a joyful horizontal stretched canvas centerpiece.',
-      paperSpec: STRETCHED_CANVAS_SPEC,
-      imageUrl: '/assets/aistudio/horelephant_c4138d7c.webp',
-      isInHouseExclusive: true,
-      isFeatured: false,
-      isBestSeller: false,
-      isHotSelling: true,
-      status: 'active',
-      createdAt: '2026-12-01T11:20:00.000Z',
-      variants: buildVariants('ELP', 1099, 1999, 2999),
-    },
-    {
-      id: 'prod-madhubani-twin-peacocks-canvas',
-      slug: 'madhubani-twin-peacocks-lotus-canvas',
-      title: 'Madhubani Twin Peacocks & Lotus Canvas',
-      subtitle: 'Symmetrical Harmony & Folk Art Joy',
-      zodiacSign: 'Madhubani Art',
-      category: 'Astrological Artworks',
-      description:
-        'Vibrant turquoise twin peacocks mirrored around a blooming crimson lotus in detailed Mithila folk style — brings partnership harmony and color to dining and living walls.',
-      paperSpec: STRETCHED_CANVAS_SPEC,
-      imageUrl: '/assets/aistudio/peamadhu1_ef27d6e4.webp',
-      isInHouseExclusive: true,
-      isFeatured: false,
-      isBestSeller: false,
-      isHotSelling: false,
-      status: 'active',
-      createdAt: '2026-12-01T11:30:00.000Z',
-      variants: buildVariants('PEA', 1099, 1999, 2999),
-    },
-    {
-      id: 'prod-kundalini-ink-meditation-canvas',
-      slug: 'kundalini-awakening-ink-meditation-canvas',
-      title: 'Kundalini Awakening Ink Meditation Canvas',
-      subtitle: 'Monochrome Cosmic Flow & Inner Stillness',
-      zodiacSign: 'Meditation',
-      category: 'Astrological Artworks',
-      description:
-        'Dramatic monochrome ink study depicting rising kundalini energy flowing upward from a seated yogi — tailored for minimal modern interiors and focused creative studios.',
-      paperSpec: STRETCHED_CANVAS_SPEC,
-      imageUrl: '/assets/aistudio/lmeditate_a4610cbd.webp',
-      isInHouseExclusive: true,
-      isFeatured: false,
-      isBestSeller: false,
-      isHotSelling: true,
-      status: 'active',
-      createdAt: '2026-12-01T11:40:00.000Z',
-      variants: buildVariants('KND', 999, 1899, 2899),
-    },
-    {
-      id: 'prod-dual-reflections-cubist-canvas',
-      slug: 'dual-reflections-cubist-portrait-canvas',
-      title: 'Dual Reflections Cubist Portrait Canvas',
-      subtitle: 'Expressive Polarity & Contemporary Art',
-      zodiacSign: 'Contemporary Art',
-      category: 'Astrological Artworks',
-      description:
-        'Bold modern cubist portrait exploring twin perspectives and expressive duality — stretched over a museum-depth pinewood frame for contemporary apartments and studios.',
-      paperSpec: STRETCHED_CANVAS_SPEC,
-      imageUrl: '/assets/aistudio/tqo_face_cb4f50f5.webp',
-      isInHouseExclusive: true,
-      isFeatured: false,
-      isBestSeller: false,
-      isHotSelling: false,
-      status: 'active',
-      createdAt: '2026-12-01T11:50:00.000Z',
-      variants: buildVariants('DUA', 999, 1899, 2899),
-    },
-  ];
-}
 
 function createSeedOrders(): Order[] {
   return [
@@ -569,7 +193,11 @@ function ensureDataDir(): void {
 
 export function loadStore(): StoreDatabase {
   if (cachedDb) return cachedDb;
-  ensureDataDir();
+  try {
+    ensureDataDir();
+  } catch {
+    // Read-only filesystem: proceed to check or seed in memory
+  }
   if (fs.existsSync(DATA_FILE)) {
     try {
       const raw = fs.readFileSync(DATA_FILE, 'utf8');
@@ -637,11 +265,15 @@ export function loadStore(): StoreDatabase {
 }
 
 export function saveStore(db: StoreDatabase): void {
-  ensureDataDir();
   cachedDb = db;
-  const tmpFile = `${DATA_FILE}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), 'utf8');
-  fs.renameSync(tmpFile, DATA_FILE);
+  try {
+    ensureDataDir();
+    const tmpFile = `${DATA_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), 'utf8');
+    fs.renameSync(tmpFile, DATA_FILE);
+  } catch {
+    // Read-only deployment container: retain live state in memory safely
+  }
 }
 
 export function hashPassword(password: string): string {

@@ -8,6 +8,7 @@ import {
   validateSafeImageUrl,
   validateShippingAddress,
 } from './commerceRules';
+import { INITIAL_PRODUCTS } from '../data/catalog';
 import type { Order, Product } from '../types/commerce';
 
 const sampleProducts: Product[] = [
@@ -212,4 +213,16 @@ test('aggregateCustomersFromOrders combines repeat customer spend', () => {
   assert.equal(customers.length, 1);
   assert.equal(customers[0].ordersCount, 2);
   assert.equal(customers[0].totalSpentInr, 3397);
+});
+
+test('bundled INITIAL_PRODUCTS catalog ships all 18 active stretched canvases with valid SKUs and images', () => {
+  assert.equal(INITIAL_PRODUCTS.length, 18);
+  assert.equal(INITIAL_PRODUCTS.filter((p) => p.status === 'active').length, 18);
+  assert.equal(INITIAL_PRODUCTS.filter((p) => p.isFeatured).length, 8);
+  for (const product of INITIAL_PRODUCTS) {
+    assert.ok(product.imageUrl.startsWith('/assets/aistudio/'), `Expected local canvas image for ${product.id}`);
+    assert.ok(product.variants['8x12'].qikinkSku.length > 0);
+    assert.ok(product.variants['16x20'].qikinkSku.length > 0);
+    assert.ok(product.variants['20x30'].qikinkSku.length > 0);
+  }
 });
