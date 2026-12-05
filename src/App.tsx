@@ -4,11 +4,29 @@ import { INITIAL_PRODUCTS } from './catalog/products';
 import { StorefrontView } from './components/StorefrontView';
 import { AdminAuthGate } from './components/AdminAuthGate';
 import { AdminCrmView } from './components/AdminCrmView';
+import { InfoPageView } from './components/InfoPageView';
+import {
+  INFO_PAGES,
+  resolveInfoPageFromPath,
+  type InfoPageSlug,
+} from './data/legalPages';
 
-type AppRoute = 'storefront' | 'admin';
+type AppRoute =
+  | { kind: 'storefront' }
+  | { kind: 'admin' }
+  | { kind: 'info'; slug: InfoPageSlug };
+
+const DEFAULT_DOCUMENT_TITLE = 'BagaBay — Good Vibes. Great Walls. Astrological Wall Art';
 
 function resolveRouteFromPath(pathname: string): AppRoute {
-  return pathname.startsWith('/admin') ? 'admin' : 'storefront';
+  if (pathname.startsWith('/admin')) {
+    return { kind: 'admin' };
+  }
+  const infoSlug = resolveInfoPageFromPath(pathname);
+  if (infoSlug) {
+    return { kind: 'info', slug: infoSlug };
+  }
+  return { kind: 'storefront' };
 }
 
 export default function App() {
@@ -46,26 +64,42 @@ export default function App() {
   useEffect(() => {
     const onPopState = () => {
       setRoute(resolveRouteFromPath(window.location.pathname));
+      window.scrollTo({ top: 0, behavior: 'auto' });
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const navigate = (target: AppRoute) => {
-    const path = target === 'admin' ? '/admin' : '/';
+  useEffect(() => {
+    if (route.kind === 'info') {
+      document.title = `${INFO_PAGES[route.slug].title} — BagaBay`;
+    } else if (route.kind === 'admin') {
+      document.title = 'Admin CRM — BagaBay';
+    } else {
+      document.title = DEFAULT_DOCUMENT_TITLE;
+    }
+  }, [route]);
+
+  const navigate = useCallback((target: AppRoute) => {
+    const path =
+      target.kind === 'admin'
+        ? '/admin'
+        : target.kind === 'info'
+          ? INFO_PAGES[target.slug].path
+          : '/';
     if (window.location.pathname !== path) {
       window.history.pushState({}, '', path);
     }
     setRoute(target);
     window.scrollTo({ top: 0, behavior: 'auto' });
-  };
+  }, []);
 
-  if (route === 'admin') {
+  if (route.kind === 'admin') {
     if (!adminToken) {
       return (
         <AdminAuthGate
           onAuthenticated={(token) => setAdminToken(token)}
-          onBackToStore={() => navigate('storefront')}
+          onBackToStore={() => navigate({ kind: 'storefront' })}
         />
       );
     }
@@ -75,9 +109,19 @@ export default function App() {
         onLogout={() => setAdminToken(null)}
         onOpenStorefront={() => {
           fetchProducts();
-          navigate('storefront');
+          navigate({ kind: 'storefront' });
         }}
         onCatalogMutated={fetchProducts}
+      />
+    );
+  }
+
+  if (route.kind === 'info') {
+    return (
+      <InfoPageView
+        slug={route.slug}
+        onNavigatePage={(slug) => navigate({ kind: 'info', slug })}
+        onBackToStore={() => navigate({ kind: 'storefront' })}
       />
     );
   }
@@ -86,6 +130,7 @@ export default function App() {
     <StorefrontView
       products={products}
       loading={loadingProducts}
+      onNavigatePage={(slug) => navigate({ kind: 'info', slug })}
     />
   );
 }

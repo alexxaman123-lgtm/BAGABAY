@@ -27,12 +27,14 @@ import { ProductDetailModal } from './ProductDetailModal';
 import { CartCheckoutDrawer } from './CartCheckoutDrawer';
 import { AccountDrawer, SearchOverlay } from './AccountSearchOverlays';
 import { ShopCatalogModal } from './ShopCatalogModal';
+import { INFO_PAGES, type InfoPageSlug } from '../data/legalPages';
 
 gsap.registerPlugin(ScrollTrigger);
 
 interface StorefrontViewProps {
   products: Product[];
   loading: boolean;
+  onNavigatePage: (slug: InfoPageSlug) => void;
 }
 
 const WISHLIST_STORAGE_KEY = 'bagabay_wishlist_ids_v1';
@@ -45,7 +47,7 @@ const TOP_PROMO_REPEATS = [
   'GET 15% OFF ON ORDERS ABOVE ₹2500',
 ];
 
-function StorefrontInner({ products, loading }: StorefrontViewProps) {
+function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewProps) {
   const { scrollToTarget } = useSmoothScroll();
 
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -777,18 +779,19 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
               </p>
             </div>
 
-            {/* Footer Link Groups (Accordion on Mobile, Columns on Desktop) */}
+            {/* Footer Link Groups (Accordion on Mobile, 3 Balanced Columns on Desktop) */}
             {[
               {
                 id: 'explore',
                 title: 'Explore',
+                colClass: 'md:col-span-2',
                 content: (
-                  <ul className="space-y-2 text-sm text-[#FFFFFF]/80">
+                  <ul className="space-y-2.5 text-sm text-[#FFFFFF]/80">
                     <li>
                       <button
                         type="button"
                         onClick={openShopAll}
-                        className="hover:text-[#FFDA24] transition-colors"
+                        className="hover:text-[#FFDA24] transition-colors cursor-pointer"
                       >
                         Shop All Artworks
                       </button>
@@ -797,7 +800,7 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
                       <button
                         type="button"
                         onClick={() => scrollToTarget('#featured-artworks')}
-                        className="hover:text-[#FFDA24] transition-colors"
+                        className="hover:text-[#FFDA24] transition-colors cursor-pointer"
                       >
                         Featured Canvases
                       </button>
@@ -806,30 +809,86 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
                       <button
                         type="button"
                         onClick={() => setAccountOpen(true)}
-                        className="hover:text-[#FFDA24] transition-colors"
+                        className="hover:text-[#FFDA24] transition-colors cursor-pointer"
                       >
                         Track an Order
                       </button>
+                    </li>
+                    <li>
+                      <a
+                        href={INFO_PAGES['about-us'].path}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          onNavigatePage('about-us');
+                        }}
+                        className="hover:text-[#FFDA24] transition-colors"
+                      >
+                        About Us
+                      </a>
+                    </li>
+                    <li>
+                      <a
+                        href={INFO_PAGES.faq.path}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          onNavigatePage('faq');
+                        }}
+                        className="hover:text-[#FFDA24] transition-colors"
+                      >
+                        FAQ
+                      </a>
                     </li>
                   </ul>
                 ),
               },
               {
                 id: 'policies',
-                title: 'Shipping & Returns',
+                title: 'Policies & Legal',
+                colClass: 'md:col-span-3',
                 content: (
-                  <ul className="space-y-2 text-xs sm:text-sm text-[#FFFFFF]/70 leading-relaxed">
-                    <li>Free Pan-India delivery above ₹1,499</li>
-                    <li>Dispatched in 48 hrs · Prepaid &amp; COD</li>
-                    <li>7-day damage replacement guarantee</li>
+                  <ul className="space-y-2.5 text-sm text-[#FFFFFF]/80">
+                    {(
+                      [
+                        'privacy-policy',
+                        'terms-and-conditions',
+                        'shipping-policy',
+                        'refund-policy',
+                      ] as InfoPageSlug[]
+                    ).map((pageSlug) => (
+                      <li key={pageSlug}>
+                        <a
+                          href={INFO_PAGES[pageSlug].path}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            onNavigatePage(pageSlug);
+                          }}
+                          className="hover:text-[#FFDA24] transition-colors"
+                        >
+                          {INFO_PAGES[pageSlug].navLabel}
+                        </a>
+                      </li>
+                    ))}
                   </ul>
                 ),
               },
               {
                 id: 'connect',
-                title: 'Contact & Social',
+                title: 'Contact & Support',
+                colClass: 'md:col-span-3',
                 content: (
-                  <ul className="space-y-2 text-sm text-[#FFFFFF]/80">
+                  <ul className="space-y-2.5 text-sm text-[#FFFFFF]/80">
+                    <li>
+                      <a
+                        href={INFO_PAGES['contact-us'].path}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          onNavigatePage('contact-us');
+                        }}
+                        className="hover:text-[#FFDA24] transition-colors"
+                      >
+                        Contact &amp; Grievance Desk
+                      </a>
+                    </li>
                     <li>
                       <a
                         href="mailto:hello@bagabay.in"
@@ -840,7 +899,7 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
                     </li>
                     <li>
                       <a
-                        href="https://instagram.com"
+                        href="https://instagram.com/bagabay.in"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-2 hover:text-[#FFDA24] transition-colors"
@@ -848,6 +907,9 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
                         <Instagram className="w-4 h-4 text-[#EF302B]" />
                         <span>@bagabay.in</span>
                       </a>
+                    </li>
+                    <li className="pt-1 text-xs text-[#FFFFFF]/55 leading-relaxed">
+                      Free Pan-India delivery above ₹1,499 · 48-hr dispatch · 7-day replacement
                     </li>
                   </ul>
                 ),
@@ -857,7 +919,7 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
               return (
                 <div
                   key={group.id}
-                  className="md:col-span-2 lg:col-span-2 first:md:col-span-3 border-t md:border-t-0 border-[#FFFFFF]/15 pt-4 md:pt-0"
+                  className={`${group.colClass} border-t md:border-t-0 border-[#FFFFFF]/15 pt-4 md:pt-0`}
                 >
                   {/* Mobile Collapsible Trigger */}
                   <button
@@ -887,9 +949,53 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
             })}
           </div>
 
-          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#FFFFFF]/55">
+          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#FFFFFF]/55">
             <p>© {new Date().getFullYear()} BagaBay. All original artworks reserved.</p>
-            <p>Printed &amp; shipped across India</p>
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+              <a
+                href={INFO_PAGES['privacy-policy'].path}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigatePage('privacy-policy');
+                }}
+                className="hover:text-[#FFDA24] transition-colors"
+              >
+                Privacy
+              </a>
+              <span aria-hidden="true">·</span>
+              <a
+                href={INFO_PAGES['terms-and-conditions'].path}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigatePage('terms-and-conditions');
+                }}
+                className="hover:text-[#FFDA24] transition-colors"
+              >
+                Terms
+              </a>
+              <span aria-hidden="true">·</span>
+              <a
+                href={INFO_PAGES['shipping-policy'].path}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigatePage('shipping-policy');
+                }}
+                className="hover:text-[#FFDA24] transition-colors"
+              >
+                Shipping
+              </a>
+              <span aria-hidden="true">·</span>
+              <a
+                href={INFO_PAGES['refund-policy'].path}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigatePage('refund-policy');
+                }}
+                className="hover:text-[#FFDA24] transition-colors"
+              >
+                Refunds
+              </a>
+            </div>
           </div>
         </div>
       </footer>
