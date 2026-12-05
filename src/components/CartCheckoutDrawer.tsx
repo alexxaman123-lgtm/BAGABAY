@@ -93,6 +93,9 @@ export function CartCheckoutDrawer({
   const [savingsExpanded, setSavingsExpanded] = useState(false);
   const [totalsExpanded, setTotalsExpanded] = useState(false);
 
+  const [checkingCheckout, setCheckingCheckout] = useState(false);
+  const [codOnly, setCodOnly] = useState(false);
+  const requestRef = useRef<{ body: string; key: string } | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   const handleClose = () => {
@@ -163,6 +166,26 @@ export function CartCheckoutDrawer({
     setCouponInput('');
   };
 
+  const handleOpenCheckout = async () => {
+    setCheckingCheckout(true);
+    setError(null);
+    try {
+      const response = await fetch('/api/checkout/status');
+      const status = (await response.json()) as { enabled?: boolean; codOnly?: boolean };
+      if (!response.ok || status.enabled !== true) {
+        setError('Online ordering is temporarily unavailable.');
+        return;
+      }
+      setCodOnly(status.codOnly === true);
+      setGateway(status.codOnly === true ? 'COD' : 'Prepaid');
+      setStep('checkout');
+    } catch {
+      setError('Could not confirm checkout availability. Please try again.');
+    } finally {
+      setCheckingCheckout(false);
+    }
+  };
+
   const handlePlaceOrder = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -186,16 +209,18 @@ export function CartCheckoutDrawer({
       return;
     }
 
+    if (submitting) return;
+    const body = JSON.stringify({ items: cart, shippingAddress: sanitizedAddress, gateway });
+    if (requestRef.current?.body !== body) {
+      requestRef.current = { body, key: crypto.randomUUID() };
+    }
+    const requestKey = requestRef.current.key;
     setSubmitting(true);
     try {
       const response = await fetch('/api/orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          items: cart,
-          shippingAddress: sanitizedAddress,
-          gateway,
-        }),
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': requestKey },
+        body,
       });
       const data = (await response.json()) as { order?: Order; error?: string };
       if (!response.ok || !data.order) {
@@ -203,6 +228,7 @@ export function CartCheckoutDrawer({
         return;
       }
 
+      requestRef.current = null;
       setConfirmedOrder(data.order);
       setStep('confirmed');
       setAddress(EMPTY_ADDRESS);
@@ -756,24 +782,26 @@ export function CartCheckoutDrawer({
                   Payment Method
                 </legend>
                 <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setGateway('Prepaid')}
-                    className={`p-3 rounded-[12px] border text-left transition-colors ${
-                      gateway === 'Prepaid'
-                        ? 'bg-[#7C3AED] text-[#FFFFFF] border-[#FFDA24]'
-                        : 'bg-[#18181E] text-[#FFFFFF] border-[#FFFFFF]/15 hover:border-[#FFFFFF]/35'
-                    }`}
-                  >
-                    <div className="text-xs sm:text-sm font-bold">Prepaid (UPI / Card)</div>
-                    <div
-                      className={`text-[11px] mt-0.5 ${
-                        gateway === 'Prepaid' ? 'text-[#FFDA24]' : 'text-[#FFFFFF]/55'
+                  {!codOnly && (
+                    <button
+                      type="button"
+                      onClick={() => setGateway('Prepaid')}
+                      className={`p-3 rounded-[12px] border text-left transition-colors ${
+                        gateway === 'Prepaid'
+                          ? 'bg-[#7C3AED] text-[#FFFFFF] border-[#FFDA24]'
+                          : 'bg-[#18181E] text-[#FFFFFF] border-[#FFFFFF]/15 hover:border-[#FFFFFF]/35'
                       }`}
                     >
-                      Fastest dispatch
-                    </div>
-                  </button>
+                      <div className="text-xs sm:text-sm font-bold">Prepaid (UPI / Card)</div>
+                      <div
+                        className={`text-[11px] mt-0.5 ${
+                          gateway === 'Prepaid' ? 'text-[#FFDA24]' : 'text-[#FFFFFF]/55'
+                        }`}
+                      >
+                        Fastest dispatch
+                      </div>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setGateway('COD')}
@@ -870,14 +898,15 @@ export function CartCheckoutDrawer({
               </div>
 
               {/* Primary Checkout / One-Step Place Order CTA */}
+              {step === 'bag' && error && <p role="alert" className="text-sm text-[#FFDA24]">{error}</p>}
               {step === 'bag' ? (
                 <button
                   type="button"
-                  onClick={() => setStep('checkout')}
+                  onClick={handleOpenCheckout}
+                  disabled={checkingCheckout}
                   className="w-full h-12 px-5 rounded-[12px] bg-[#EF302B] hover:bg-[#FFDA24] text-[#FFFFFF] hover:text-[#0A0A0C] font-extrabold text-sm sm:text-base flex items-center justify-between transition-colors shadow-[0_8px_20px_rgba(239,48,43,0.3)]"
                 >
-                  <span>Checkout</span>
-                  <PaymentMethodBadges />
+                  <span>{checkingCheckout ? 'Checking availability…' : 'Checkout'}</span>
                 </button>
               ) : (
                 <button
@@ -891,7 +920,7 @@ export function CartCheckoutDrawer({
                       ? 'Confirming Order...'
                       : `Complete ${gateway} Order · ${formatInr(breakdown.totalInr)}`}
                   </span>
-                  <PaymentMethodBadges />
+                  {!codOnly && <PaymentMethodBadges />}
                 </button>
               )}
             </div>

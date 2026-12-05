@@ -9,20 +9,25 @@ const ALLOWED_FULFILLMENT_BASES = {
   live: 'https://api.qikink.com',
 } as const;
 
-let cachedToken: { token: string; expiresAt: number; env: 'sandbox' | 'live' } | null = null;
+interface QikinkSecrets {
+  QIKINK_CLIENT_ID?: string;
+  QIKINK_CLIENT_SECRET?: string;
+}
+
+let cachedToken: { token: string; clientId: string; expiresAt: number; env: 'sandbox' | 'live' } | null = null;
 
 export function getQikinkBaseUrl(env: 'sandbox' | 'live'): string {
   return ALLOWED_FULFILLMENT_BASES[env];
 }
 
-export function getQikinkCredentials(env: 'sandbox' | 'live'): {
+export function getQikinkCredentials(env: 'sandbox' | 'live', secrets: QikinkSecrets = process.env): {
   clientId: string;
   clientSecret: string;
   configured: boolean;
   env: 'sandbox' | 'live';
 } {
-  const clientId = (process.env.QIKINK_CLIENT_ID || '').trim();
-  const clientSecret = (process.env.QIKINK_CLIENT_SECRET || '').trim();
+  const clientId = (secrets.QIKINK_CLIENT_ID || '').trim();
+  const clientSecret = (secrets.QIKINK_CLIENT_SECRET || '').trim();
   return {
     clientId,
     clientSecret,
@@ -33,9 +38,10 @@ export function getQikinkCredentials(env: 'sandbox' | 'live'): {
 
 export function getQikinkStatusSummary(
   autoSyncEnabled: boolean,
-  env: 'sandbox' | 'live'
+  env: 'sandbox' | 'live',
+  secrets?: QikinkSecrets
 ): QikinkStatusSummary {
-  const { clientId, configured } = getQikinkCredentials(env);
+  const { clientId, configured } = getQikinkCredentials(env, secrets);
   const masked =
     clientId.length > 6
       ? `${clientId.slice(0, 4)}••••${clientId.slice(-3)}`
@@ -52,15 +58,15 @@ export function getQikinkStatusSummary(
   };
 }
 
-export async function fetchQikinkAccessToken(env: 'sandbox' | 'live'): Promise<string> {
-  const { clientId, clientSecret, configured } = getQikinkCredentials(env);
+export async function fetchQikinkAccessToken(env: 'sandbox' | 'live', secrets?: QikinkSecrets): Promise<string> {
+  const { clientId, clientSecret, configured } = getQikinkCredentials(env, secrets);
   if (!configured) {
     throw new Error(
       'Print fulfillment API credentials are not configured in server secrets yet.'
     );
   }
 
-  if (cachedToken && cachedToken.env === env && cachedToken.expiresAt > Date.now() + 60_000) {
+  if (cachedToken && cachedToken.env === env && cachedToken.clientId === clientId && cachedToken.expiresAt > Date.now() + 60_000) {
     return cachedToken.token;
   }
 
@@ -101,19 +107,20 @@ export async function fetchQikinkAccessToken(env: 'sandbox' | 'live'): Promise<s
 
   cachedToken = {
     token,
+    clientId,
     expiresAt: Date.now() + 50 * 60 * 1000,
     env,
   };
   return token;
 }
 
-export async function testQikinkConnection(env: 'sandbox' | 'live'): Promise<{
+export async function testQikinkConnection(env: 'sandbox' | 'live', secrets?: QikinkSecrets): Promise<{
   ok: boolean;
   env: 'sandbox' | 'live';
   baseUrl: string;
   message: string;
 }> {
-  const { configured } = getQikinkCredentials(env);
+  const { configured } = getQikinkCredentials(env, secrets);
   const gatewayLabel = env === 'live' ? 'Live Production Gateway' : 'Sandbox Test Gateway';
   if (!configured) {
     return {
@@ -126,7 +133,7 @@ export async function testQikinkConnection(env: 'sandbox' | 'live'): Promise<{
   }
 
   try {
-    await fetchQikinkAccessToken(env);
+    await fetchQikinkAccessToken(env, secrets);
     return {
       ok: true,
       env,
@@ -146,29 +153,31 @@ export async function testQikinkConnection(env: 'sandbox' | 'live'): Promise<{
 export async function dispatchOrderToQikink(
   order: Order,
   env: 'sandbox' | 'live',
-  allowSimulation = false
+  allowSimulation = false,
+  secrets?: QikinkSecrets
 ): Promise<{
   ok: boolean;
   syncState: 'synced_live' | 'synced_sandbox' | 'simulated' | 'failed';
   qikinkOrderId?: string;
+  uncertain?: boolean;
   message: string;
   payload: ReturnType<typeof buildQikinkOrderPayload>;
 }> {
-  const { clientId, configured } = getQikinkCredentials(env);
+  const { clientId, configured } = getQikinkCredentials(env, secrets);
   const payload = buildQikinkOrderPayload(order, env);
 
-  if (!configured) {
-    if (allowSimulation) {
-      const simId = `FP-SIM-${order.orderNumber.slice(-6)}`;
-      return {
-        ok: true,
-        syncState: 'simulated',
-        qikinkOrderId: simId,
-        message: `Sandbox preview dispatch simulated (${simId}). Configure your server API secrets to transmit live requests.`,
-        payload,
-      };
-    }
+  if (allowSimulation) {
+    const simId = `FP-SIM-${order.orderNumber.slice(-6)}`;
+    return {
+      ok: true,
+      syncState: 'simulated',
+      qikinkOrderId: simId,
+      message: `Sandbox preview dispatch simulated (${simId}).`,
+      payload,
+    };
+  }
 
+  if (!configured) {
     return {
       ok: false,
       syncState: 'failed',
@@ -178,9 +187,11 @@ export async function dispatchOrderToQikink(
     };
   }
 
+  let submitted = false;
   try {
-    const accessToken = await fetchQikinkAccessToken(env);
+    const accessToken = await fetchQikinkAccessToken(env, secrets);
     const baseUrl = getQikinkBaseUrl(env);
+    submitted = true;
     const response = await fetch(`${baseUrl}/api/order/create`, {
       method: 'POST',
       headers: {
@@ -200,21 +211,30 @@ export async function dispatchOrderToQikink(
       parsed = {};
     }
 
-    if (!response.ok) {
+    const providerStatus = Number(parsed.status_code ?? parsed.statusCode ?? response.status);
+    if (!response.ok || providerStatus >= 400 || Boolean(parsed.error) || parsed.success === false) {
       return {
         ok: false,
         syncState: 'failed',
+        uncertain: response.status >= 500 || providerStatus >= 500,
         message:
           (typeof parsed.message === 'string' && sanitizeText(parsed.message, 180)) ||
-          `Fulfillment partner rejected order (HTTP ${response.status})`,
+          (typeof parsed.error === 'string' && sanitizeText(parsed.error, 180)) ||
+          `Fulfillment partner rejected order (status ${providerStatus})`,
         payload,
       };
     }
 
-    const partnerOrderId = sanitizeText(
-      String(parsed.order_id || parsed.id || `FP-${env.toUpperCase()}-${order.orderNumber.slice(-4)}`),
-      40
-    );
+    const data = parsed.data && typeof parsed.data === 'object' ? parsed.data as Record<string, unknown> : {};
+    const id = parsed.order_id ?? parsed.qikink_order_id ?? parsed.id
+      ?? data.order_id ?? data.qikink_order_id ?? data.id;
+    const partnerOrderId = typeof id === 'string' || typeof id === 'number' ? sanitizeText(String(id), 80) : '';
+    if (!partnerOrderId) {
+      return {
+        ok: false, syncState: 'failed', uncertain: true, payload,
+        message: 'Qikink returned no order ID. Check the order number in Qikink before resending.',
+      };
+    }
     return {
       ok: true,
       syncState: env === 'live' ? 'synced_live' : 'synced_sandbox',
@@ -228,7 +248,10 @@ export async function dispatchOrderToQikink(
     return {
       ok: false,
       syncState: 'failed',
-      message: 'Unable to reach fulfillment API within the timeout window.',
+      uncertain: submitted,
+      message: submitted
+        ? 'Qikink did not confirm the order. Check the order number in Qikink before resending.'
+        : 'Qikink authentication failed. Check your server credentials and try again.',
       payload,
     };
   }
