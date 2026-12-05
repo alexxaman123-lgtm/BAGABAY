@@ -129,23 +129,42 @@ export function HeroSlideshow({
     return () => window.clearInterval(timer);
   }, [paused, hovered]);
 
-  // Right-to-left GSAP slide transition for the visual slot
+  // Right-to-left GSAP slide transition for visual frame + staggered copy entrance
   useGSAP(
     () => {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      if (!frameRef.current) return;
+      if (frameRef.current) {
+        gsap.fromTo(
+          frameRef.current,
+          { xPercent: 26, scale: 0.96, opacity: 0 },
+          {
+            xPercent: 0,
+            scale: 1,
+            opacity: 1,
+            duration: 0.72,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+          }
+        );
+      }
 
-      gsap.fromTo(
-        frameRef.current,
-        { xPercent: 32, opacity: 0 },
-        {
-          xPercent: 0,
-          opacity: 1,
-          duration: 0.72,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
+      if (sectionRef.current) {
+        const copyNodes = sectionRef.current.querySelectorAll('[data-slide-copy="true"]');
+        if (copyNodes.length > 0) {
+          gsap.fromTo(
+            copyNodes,
+            { y: 16, opacity: 0 },
+            {
+              y: 0,
+              opacity: 1,
+              stagger: 0.07,
+              duration: 0.56,
+              ease: 'power3.out',
+              clearProps: 'transform,opacity',
+            }
+          );
         }
-      );
+      }
     },
     { scope: sectionRef, dependencies: [activeSlide] }
   );
@@ -158,9 +177,9 @@ export function HeroSlideshow({
       const floaters = doodlesRef.current.querySelectorAll('[data-float="true"]');
       floaters.forEach((node, idx) => {
         gsap.to(node, {
-          y: idx % 2 === 0 ? -9 : 8,
-          rotation: idx % 2 === 0 ? 7 : -6,
-          duration: 2.8 + idx * 0.6,
+          y: idx % 2 === 0 ? -12 : 10,
+          rotation: idx % 2 === 0 ? 10 : -8,
+          duration: 2.6 + idx * 0.55,
           ease: 'sine.inOut',
           repeat: -1,
           yoyo: true,
@@ -246,7 +265,8 @@ export function HeroSlideshow({
           {/* Copy Column */}
           <div className="lg:col-span-6 order-2 lg:order-1">
             <p
-              className={`text-xs sm:text-[13px] font-medium tracking-[0.12em] mb-2 sm:mb-3 ${slide.eyebrowClass}`}
+              data-slide-copy="true"
+              className={`text-xs sm:text-[13px] font-medium tracking-[0.12em] mb-2 sm:mb-3 will-change-transform ${slide.eyebrowClass}`}
             >
               {slide.eyebrow}
             </p>
@@ -263,12 +283,13 @@ export function HeroSlideshow({
             />
 
             <p
-              className={`mt-2.5 sm:mt-4 text-sm sm:text-base lg:text-lg max-w-md leading-snug ${slide.subcopyClass}`}
+              data-slide-copy="true"
+              className={`mt-2.5 sm:mt-4 text-sm sm:text-base lg:text-lg max-w-md leading-snug will-change-transform ${slide.subcopyClass}`}
             >
               {slide.subcopy}
             </p>
 
-            <div className="mt-4 sm:mt-6 flex items-center gap-3">
+            <div data-slide-copy="true" className="mt-4 sm:mt-6 flex items-center gap-3 will-change-transform">
               <MagneticButton
                 type="button"
                 onClick={handleCta}

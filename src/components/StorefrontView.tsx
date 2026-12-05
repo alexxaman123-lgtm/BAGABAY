@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import {
   ArrowRight,
@@ -15,10 +16,9 @@ import type { CartItem, PrintSizeKey, Product } from '../types/commerce';
 import { formatInr } from '../utils/commerceRules';
 import { SmoothScrollProvider, useSmoothScroll } from './motion/SmoothScrollProvider';
 import { MixedHeadline } from './motion/MixedHeadline';
-import { RotatingText } from './motion/RotatingText';
-import { AnimatedContent } from './motion/AnimatedContent';
 import { MagneticButton } from './motion/MagneticButton';
 import { VantaBackground } from './motion/VantaBackground';
+import { MascotPosterHero } from './MascotPosterHero';
 import { TopHeroCarousel } from './TopHeroCarousel';
 import { HeroSlideshow } from './HeroSlideshow';
 import { BrandMarquee } from './BrandMarquee';
@@ -29,6 +29,8 @@ import { CartCheckoutDrawer } from './CartCheckoutDrawer';
 import { AccountDrawer, SearchOverlay } from './AccountSearchOverlays';
 import { ShopCatalogModal } from './ShopCatalogModal';
 
+gsap.registerPlugin(ScrollTrigger);
+
 interface StorefrontViewProps {
   products: Product[];
   loading: boolean;
@@ -36,10 +38,12 @@ interface StorefrontViewProps {
 
 const WISHLIST_STORAGE_KEY = 'bagabay_wishlist_ids_v1';
 
-const ANNOUNCEMENT_PHRASES = [
-  'Free delivery across India above ₹1,499',
-  '15% off astrological bundles above ₹2,500',
-  "Mercury might be in retrograde. Your decor doesn't have to be.",
+const TOP_PROMO_REPEATS = [
+  'GET 15% OFF ON ORDERS ABOVE ₹2500',
+  'FREE DELIVERY ACROSS INDIA ABOVE ₹1499',
+  'GET 15% OFF ON ORDERS ABOVE ₹2500',
+  'READY-TO-HANG STRETCHED CANVASES',
+  'GET 15% OFF ON ORDERS ABOVE ₹2500',
 ];
 
 function StorefrontInner({ products, loading }: StorefrontViewProps) {
@@ -66,8 +70,27 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [shopModalOpen, setShopModalOpen] = useState(false);
   const [openFooterGroup, setOpenFooterGroup] = useState<string | null>(null);
+  const [headerScrolled, setHeaderScrolled] = useState(false);
 
   const mobileMenuRef = useRef<HTMLDivElement | null>(null);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
+  const cartBadgeRef = useRef<HTMLSpanElement | null>(null);
+  const featuredGridRef = useRef<HTMLDivElement | null>(null);
+  const cosmicBannerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setHeaderScrolled(window.scrollY > 36);
+      if (progressBarRef.current) {
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        const progress = docHeight > 0 ? Math.min(1, Math.max(0, window.scrollY / docHeight)) : 0;
+        progressBarRef.current.style.transform = `scaleX(${progress})`;
+      }
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     try {
@@ -125,6 +148,110 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
   })();
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+  // Tactile pop bounce on cart counter whenever items are added
+  useGSAP(
+    () => {
+      if (cartCount === 0 || !cartBadgeRef.current) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      gsap.fromTo(
+        cartBadgeRef.current,
+        { scale: 1.45 },
+        { scale: 1, duration: 0.48, ease: 'elastic.out(1.1, 0.45)', clearProps: 'transform' }
+      );
+    },
+    { dependencies: [cartCount] }
+  );
+
+  // Staggered ScrollTrigger wave reveal for Featured Stretched Canvases grid
+  useGSAP(
+    () => {
+      if (loading || !featuredGridRef.current || featuredCanvases.length === 0) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+      const cards = featuredGridRef.current.querySelectorAll<HTMLElement>('[data-artwork-card="true"]');
+      if (cards.length === 0) return;
+
+      gsap.fromTo(
+        cards,
+        { y: 30, scale: 0.96, opacity: 0 },
+        {
+          y: 0,
+          scale: 1,
+          opacity: 1,
+          stagger: 0.065,
+          duration: 0.62,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: featuredGridRef.current,
+            start: 'top 88%',
+            once: true,
+          },
+        }
+      );
+    },
+    { scope: featuredGridRef, dependencies: [loading, featuredCanvases.length] }
+  );
+
+  // Cosmic Banner scroll reveal & subtle counter-parallax on celestial doodles
+  useGSAP(
+    () => {
+      if (!cosmicBannerRef.current) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+      const items = cosmicBannerRef.current.querySelectorAll<HTMLElement>('[data-banner-reveal="true"]');
+      if (items.length > 0) {
+        gsap.fromTo(
+          items,
+          { y: 24, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            stagger: 0.09,
+            duration: 0.68,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+            scrollTrigger: {
+              trigger: cosmicBannerRef.current,
+              start: 'top 85%',
+              once: true,
+            },
+          }
+        );
+      }
+
+      const saturn = cosmicBannerRef.current.querySelector('[data-cosmic-doodle="left"]');
+      const sun = cosmicBannerRef.current.querySelector('[data-cosmic-doodle="right"]');
+      if (saturn) {
+        gsap.to(saturn, {
+          y: -28,
+          rotation: 12,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: cosmicBannerRef.current,
+            start: 'top bottom',
+            end: 'bottom top',
+            scrub: 0.9,
+          },
+        });
+      }
+      if (sun) {
+        gsap.to(sun, {
+          y: 24,
+          rotation: -18,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: cosmicBannerRef.current,
+            start: 'top bottom',
+            end: 'bottom top',
+            scrub: 0.9,
+          },
+        });
+      }
+    },
+    { scope: cosmicBannerRef }
+  );
 
   const toggleWishlist = (productId: string) => {
     setWishlistIds((prev) =>
@@ -190,101 +317,141 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
 
   return (
     <div id="top" className="min-h-screen bg-[#0A0A0C] text-[#FFFFFF]">
-      {/* SECTION A — Announcement Strip + Sticky Black Navigation Bar */}
-      <div className="bg-[#7C3AED] text-[#FFFFFF] h-9 px-4 flex items-center justify-center text-center text-xs font-semibold tracking-wide border-b border-[#0A0A0C]">
-        <RotatingText phrases={ANNOUNCEMENT_PHRASES} intervalMs={4000} />
+      {/* SECTION A — Continuous Repeating Top Promo Bar (matches Must Be Nuts layout) */}
+      <div className="bg-[#7C3AED] text-[#FFFFFF] h-9 overflow-hidden flex items-center border-b border-[#FFFFFF]/25">
+        <div className="animate-marquee-track flex w-max items-center">
+          {[0, 1].map((copyIdx) => (
+            <div
+              key={copyIdx}
+              aria-hidden={copyIdx === 1}
+              className="flex shrink-0 items-center"
+            >
+              {TOP_PROMO_REPEATS.map((phrase, idx) => (
+                <span
+                  key={`${copyIdx}-${idx}`}
+                  className="mx-7 sm:mx-10 text-[11px] sm:text-xs font-bold tracking-[0.08em] uppercase whitespace-nowrap"
+                >
+                  {phrase}
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
 
-      <header className="sticky top-0 z-30 h-16 bg-[#0A0A0C]/95 backdrop-blur-sm border-b border-[#FFDA24]/25">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-8 lg:px-12 h-full flex items-center justify-between gap-4">
-          {/* Mobile Left: Hamburger */}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={mobileMenuOpen}
-            className="lg:hidden w-11 h-11 -ml-2 flex items-center justify-center text-[#FFFFFF] hover:text-[#FFDA24] transition-colors shrink-0"
-          >
-            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-          </button>
-
-          {/* Brand Wordmark (centered on mobile, left on desktop) */}
-          <a
-            href="#top"
-            onClick={(e) => {
-              e.preventDefault();
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="inline-flex items-center gap-1.5 font-display text-2xl sm:text-[26px] font-extrabold tracking-tight text-[#FFFFFF] whitespace-nowrap shrink-0"
-          >
-            <span>BagaBay</span>
-            <FourPointStar className="w-4 h-4 text-[#FFDA24]" fill="#FFDA24" />
-          </a>
-
-          {/* Desktop Center Nav */}
-          <nav
-            aria-label="Primary navigation"
-            className="hidden lg:flex items-center gap-8 text-sm font-semibold text-[#FFFFFF]"
-          >
+      {/* SECTION B — Integrated Header (Left Links · Center Stacked Brand · Right Icons) */}
+      <header
+        className={`fixed inset-x-0 z-30 h-16 transition-all duration-200 ${
+          headerScrolled
+            ? 'top-0 bg-[#0A0A0C]/95 backdrop-blur-sm border-b border-[#FFDA24]/25 shadow-lg'
+            : 'top-9 bg-transparent'
+        }`}
+      >
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-8 lg:px-10 h-full grid grid-cols-3 items-center gap-4">
+          {/* Left Zone: Desktop Nav Links / Mobile Hamburger */}
+          <div className="flex items-center">
             <button
               type="button"
-              onClick={openShopAll}
-              className="nav-link-underline py-1 hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              className="lg:hidden w-11 h-11 -ml-2 flex items-center justify-center text-[#FFFFFF] hover:text-[#FFDA24] transition-colors shrink-0"
             >
-              Shop
+              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
-            <a
-              href="#featured-artworks"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToTarget('#featured-artworks');
-              }}
-              className="nav-link-underline py-1 hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0"
-            >
-              Featured
-            </a>
-            <a
-              href="#mid-showcase"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToTarget('#mid-showcase');
-              }}
-              className="nav-link-underline py-1 hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0"
-            >
-              Showcase
-            </a>
-            <a
-              href="#about"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToTarget('#about');
-              }}
-              className="nav-link-underline py-1 hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0"
-            >
-              About
-            </a>
-          </nav>
 
-          {/* Right Utility Actions */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <nav
+              aria-label="Primary navigation"
+              className="hidden lg:flex items-center gap-6 text-sm font-bold text-[#FFFFFF]"
+            >
+              <button
+                type="button"
+                onClick={openShopAll}
+                className="nav-link-underline py-1 hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0"
+              >
+                Products
+              </button>
+              <a
+                href="#featured-artworks"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToTarget('#featured-artworks');
+                }}
+                className="nav-link-underline py-1 hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0"
+              >
+                Featured
+              </a>
+              <a
+                href="#room-gallery"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToTarget('#room-gallery');
+                }}
+                className="nav-link-underline py-1 hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0"
+              >
+                Rooms
+              </a>
+              <a
+                href="#mid-showcase"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToTarget('#mid-showcase');
+                }}
+                className="nav-link-underline py-1 hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0"
+              >
+                Showcase
+              </a>
+              <a
+                href="#about"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToTarget('#about');
+                }}
+                className="nav-link-underline py-1 hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0"
+              >
+                Our Story
+              </a>
+            </nav>
+          </div>
+
+          {/* Center Zone: Stacked Expressive BagaBay Wordmark */}
+          <div className="flex justify-center">
+            <a
+              href="#top"
+              onClick={(e) => {
+                e.preventDefault();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="inline-flex flex-col items-center leading-[0.86] font-display font-extrabold tracking-tight text-[#FFFFFF] hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0 -rotate-2"
+            >
+              <span className="text-lg sm:text-xl uppercase tracking-[0.02em]">Baga</span>
+              <span className="inline-flex items-center gap-1 text-xl sm:text-2xl uppercase tracking-[-0.02em]">
+                <span>Bay</span>
+                <FourPointStar className="w-3.5 h-3.5" fill="#FFDA24" />
+              </span>
+            </a>
+          </div>
+
+          {/* Right Zone: Minimal Utility Icons (Search, Account, Bag with Counter Badge) */}
+          <div className="flex items-center justify-end gap-1 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Search artworks"
-              className="hidden lg:flex w-10 h-10 rounded-full items-center justify-center text-[#FFFFFF] hover:bg-[#FFDA24] hover:text-[#0A0A0C] transition-colors"
+              className="hidden sm:flex w-10 h-10 rounded-full items-center justify-center text-[#FFFFFF] hover:bg-[#0A0A0C]/30 hover:text-[#FFDA24] transition-colors"
             >
-              <Search className="w-4 h-4" />
+              <Search className="w-[18px] h-[18px]" />
             </button>
 
             <button
               type="button"
               onClick={() => setAccountOpen(true)}
               aria-label={`Open account and wishlist (${wishlistIds.length} saved)`}
-              className="hidden lg:flex relative w-10 h-10 rounded-full items-center justify-center text-[#FFFFFF] hover:bg-[#7C3AED] hover:text-[#FFFFFF] transition-colors"
+              className="relative w-10 h-10 rounded-full flex items-center justify-center text-[#FFFFFF] hover:bg-[#0A0A0C]/30 hover:text-[#FFDA24] transition-colors"
             >
-              <User className="w-4 h-4" />
+              <User className="w-[19px] h-[19px]" />
               {wishlistIds.length > 0 && (
-                <span className="absolute top-1.5 right-1.5 text-[10px] font-bold text-[#FFDA24] leading-none">
+                <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#FFDA24] text-[#0A0A0C] text-[10px] font-extrabold flex items-center justify-center leading-none">
                   {wishlistIds.length}
                 </span>
               )}
@@ -294,13 +461,30 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
               type="button"
               onClick={() => setCartOpen(true)}
               aria-label={`Open shopping bag with ${cartCount} items`}
-              className="h-10 px-3 sm:px-4 rounded-full bg-[#FFDA24] text-[#0A0A0C] hover:bg-[#EF302B] hover:text-[#FFFFFF] flex items-center gap-2 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap shrink-0"
+              className="relative w-10 h-10 rounded-full flex items-center justify-center text-[#FFFFFF] hover:bg-[#0A0A0C]/30 hover:text-[#FFDA24] transition-colors shrink-0"
             >
-              <ShoppingBag className="w-4 h-4" />
-              <span className="hidden sm:inline">Bag</span>
-              <span className="tabular-nums">({cartCount})</span>
+              <ShoppingBag className="w-[19px] h-[19px]" />
+              <span
+                ref={cartBadgeRef}
+                className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#0A0A0C] text-[#FFDA24] border border-[#FFDA24]/60 text-[10px] font-extrabold tabular-nums flex items-center justify-center leading-none will-change-transform"
+              >
+                {cartCount}
+              </span>
             </button>
           </div>
+        </div>
+        {/* Smooth compositor-only scroll progress bar along sticky header bottom */}
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] bg-[#FFFFFF]/10 transition-opacity duration-200 ${
+            headerScrolled ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          <div
+            ref={progressBarRef}
+            className="h-full w-full origin-left bg-gradient-to-r from-[#FFDA24] via-[#EF302B] to-[#7C3AED] will-change-transform"
+            style={{ transform: 'scaleX(0)' }}
+          />
         </div>
       </header>
 
@@ -399,16 +583,25 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
       )}
 
       <main>
-        {/* SECTION B — Top Full-Width Shopify Right-to-Left Hero Slideshow */}
-        <TopHeroCarousel
-          onExploreArtworks={() => scrollToTarget('#featured-artworks')}
-          onShopCollection={openShopAll}
+        {/* SECTION B — Full-Bleed Must-Be-Nuts-Layout Hero with B&W Woodcut Baga Lion & Floating Stretched Canvases */}
+        <MascotPosterHero
+          products={activeProducts}
+          onShopNow={() => scrollToTarget('#featured-artworks')}
+          onSelectProduct={(p) => setSelectedProduct(p)}
         />
 
         {/* SECTION C — Compact Animated Brand Marquee */}
         <BrandMarquee />
 
-        {/* SECTION D — Mid-Page 3-Slide Color-Blocked Editorial Slideshow (Yellow / Red / Purple) */}
+        {/* SECTION D — Realistic Room Gallery Right-to-Left Slideshow */}
+        <div id="room-gallery" className="scroll-mt-16">
+          <TopHeroCarousel
+            onExploreArtworks={() => scrollToTarget('#featured-artworks')}
+            onShopCollection={openShopAll}
+          />
+        </div>
+
+        {/* SECTION E — Mid-Page 3-Slide Color-Blocked Editorial Slideshow (Yellow / Red / Purple) */}
         <HeroSlideshow
           onExploreArtworks={() => scrollToTarget('#featured-artworks')}
           onShopCollection={openShopAll}
@@ -452,50 +645,62 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
                 ))}
               </div>
             ) : (
-              <AnimatedContent distance={22}>
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6">
-                  {featuredCanvases.map((product, idx) => {
-                    const startPrice = Math.min(
-                      product.variants['8x12'].priceInr,
-                      product.variants['16x20'].priceInr,
-                      product.variants['20x30'].priceInr
-                    );
-                    const hoverShadow =
-                      idx % 3 === 0
-                        ? 'group-hover:shadow-[6px_6px_0_#FFDA24] group-hover:border-[#FFDA24]'
-                        : idx % 3 === 1
-                          ? 'group-hover:shadow-[6px_6px_0_#EF302B] group-hover:border-[#EF302B]'
-                          : 'group-hover:shadow-[6px_6px_0_#7C3AED] group-hover:border-[#7C3AED]';
+              <div
+                ref={featuredGridRef}
+                className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6"
+              >
+                {featuredCanvases.map((product, idx) => {
+                  const startPrice = Math.min(
+                    product.variants['8x12'].priceInr,
+                    product.variants['16x20'].priceInr,
+                    product.variants['20x30'].priceInr
+                  );
+                  const hoverShadow =
+                    idx % 3 === 0
+                      ? 'group-hover:shadow-[7px_7px_0_#FFDA24] group-hover:border-[#FFDA24]'
+                      : idx % 3 === 1
+                        ? 'group-hover:shadow-[7px_7px_0_#EF302B] group-hover:border-[#EF302B]'
+                        : 'group-hover:shadow-[7px_7px_0_#7C3AED] group-hover:border-[#7C3AED]';
 
-                    return (
-                      <article key={product.id} className="group">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedProduct(product)}
-                          className="w-full text-left block focus-visible:outline-2"
+                  return (
+                    <article
+                      key={product.id}
+                      data-artwork-card="true"
+                      className="group will-change-transform"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProduct(product)}
+                        className="w-full text-left block focus-visible:outline-2"
+                      >
+                        <div
+                          className={`relative aspect-square rounded-[16px] overflow-hidden border-2 border-[#FFFFFF]/20 bg-[#FFFFFF] shadow-[4px_4px_0_#141418] group-hover:-translate-y-2 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${hoverShadow}`}
                         >
-                          <div
-                            className={`aspect-square rounded-[16px] overflow-hidden border-2 border-[#FFFFFF]/20 bg-[#FFFFFF] shadow-[4px_4px_0_#141418] group-hover:-translate-y-1.5 transition-all duration-300 ${hoverShadow}`}
+                          <ArtworkImage
+                            src={product.imageUrl}
+                            alt={product.title}
+                            category={product.category}
+                            className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.06]"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-x-3 bottom-3 py-1.5 px-3 rounded-full bg-[#0A0A0C]/90 text-[#FFDA24] border border-[#FFDA24]/40 text-[11px] font-bold tracking-wide flex items-center justify-between opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-250 ease-out"
                           >
-                            <ArtworkImage
-                              src={product.imageUrl}
-                              alt={product.title}
-                              category={product.category}
-                              className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-                            />
-                          </div>
-                          <h3 className="mt-3 text-sm sm:text-base font-semibold text-[#FFFFFF] group-hover:text-[#FFDA24] leading-snug line-clamp-2 transition-colors">
-                            {product.title}
-                          </h3>
-                          <p className="mt-1 text-sm sm:text-[15px] font-bold text-[#FFDA24] tabular-nums">
-                            {formatInr(startPrice)}
-                          </p>
-                        </button>
-                      </article>
-                    );
-                  })}
-                </div>
-              </AnimatedContent>
+                            <span>Choose Size</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </span>
+                        </div>
+                        <h3 className="mt-3 text-sm sm:text-base font-semibold text-[#FFFFFF] group-hover:text-[#FFDA24] leading-snug line-clamp-2 transition-colors duration-200">
+                          {product.title}
+                        </h3>
+                        <p className="mt-1 text-sm sm:text-[15px] font-bold text-[#FFDA24] tabular-nums">
+                          {formatInr(startPrice)}
+                        </p>
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
             )}
 
             <div className="mt-8 sm:mt-10 flex justify-center">
@@ -513,6 +718,7 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
 
         {/* SECTION G — Compact Cosmic Brand Banner (Vanta.js Interactive WebGL in Purple + Yellow) */}
         <section
+          ref={cosmicBannerRef}
           id="about"
           aria-labelledby="cosmic-banner-heading"
           className="scroll-mt-20 relative overflow-hidden bg-[#7C3AED] text-[#FFFFFF] py-14 sm:py-20 border-b border-[#FFDA24]/25"
@@ -526,11 +732,12 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
           />
 
           <div
+            data-cosmic-doodle="left"
             aria-hidden="true"
-            className="pointer-events-none hidden sm:block absolute top-6 left-8 animate-cosmic-float"
+            className="pointer-events-none hidden sm:block absolute top-6 left-8 will-change-transform"
           >
             <SaturnDoodle
-              className="w-20 h-14"
+              className="w-20 h-14 animate-cosmic-float"
               planetColor="#EF302B"
               ringColor="#FFDA24"
               stripeColor="#0A0A0C"
@@ -538,33 +745,46 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
           </div>
 
           <div
+            data-cosmic-doodle="right"
             aria-hidden="true"
-            className="pointer-events-none hidden sm:block absolute bottom-6 right-10 animate-cosmic-float"
+            className="pointer-events-none hidden sm:block absolute bottom-6 right-10 will-change-transform"
           >
-            <RadiantSunDoodle className="w-16 h-16" fill="#FFDA24" stroke="#0A0A0C" />
+            <RadiantSunDoodle
+              className="w-16 h-16 animate-cosmic-float"
+              fill="#FFDA24"
+              stroke="#0A0A0C"
+            />
           </div>
 
           <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-8 text-center">
-            <p className="text-xs font-bold tracking-[0.14em] uppercase text-[#FFDA24] mb-3">
+            <p
+              data-banner-reveal="true"
+              className="text-xs font-bold tracking-[0.14em] uppercase text-[#FFDA24] mb-3 will-change-transform"
+            >
               A little cosmic · A lot iconic
             </p>
 
-            <MixedHeadline
-              as="h2"
-              id="cosmic-banner-heading"
-              size="banner"
-              uprightText="The universe called."
-              italicText="Your walls need an upgrade."
-              uprightClass="text-[#FFFFFF]"
-              italicClass="text-[#FFDA24]"
-            />
+            <div data-banner-reveal="true" className="will-change-transform">
+              <MixedHeadline
+                as="h2"
+                id="cosmic-banner-heading"
+                size="banner"
+                uprightText="The universe called."
+                italicText="Your walls need an upgrade."
+                uprightClass="text-[#FFFFFF]"
+                italicClass="text-[#FFDA24]"
+              />
+            </div>
 
-            <p className="mt-4 text-sm sm:text-base text-[#FFFFFF]/90 max-w-xl mx-auto leading-relaxed">
+            <p
+              data-banner-reveal="true"
+              className="mt-4 text-sm sm:text-base text-[#FFFFFF]/90 max-w-xl mx-auto leading-relaxed will-change-transform"
+            >
               Original astrological &amp; devotional stretched canvases designed in-house —
               gallery-wrapped on solid pinewood and delivered ready to hang.
             </p>
 
-            <div className="mt-6 sm:mt-7 flex justify-center">
+            <div data-banner-reveal="true" className="mt-6 sm:mt-7 flex justify-center will-change-transform">
               <MagneticButton
                 type="button"
                 onClick={openShopAll}

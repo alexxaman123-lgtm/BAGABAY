@@ -15,6 +15,7 @@ const MARQUEE_ITEMS = [
 export function BrandMarquee() {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const tweenRef = useRef<gsap.core.Tween | null>(null);
 
   useGSAP(
     () => {
@@ -29,6 +30,7 @@ export function BrandMarquee() {
         ease: 'none',
         repeat: -1,
       });
+      tweenRef.current = tween;
 
       const stars = track.querySelectorAll<SVGElement>('[data-marquee-star="true"]');
       const starTween = gsap.to(stars, {
@@ -58,15 +60,30 @@ export function BrandMarquee() {
         io.disconnect();
         tween.kill();
         starTween.kill();
+        tweenRef.current = null;
       };
     },
     { scope: wrapperRef }
   );
 
+  const handleSlowDown = () => {
+    if (tweenRef.current) {
+      gsap.to(tweenRef.current, { timeScale: 0.28, duration: 0.45, ease: 'power2.out' });
+    }
+  };
+
+  const handleResumeSpeed = () => {
+    if (tweenRef.current) {
+      gsap.to(tweenRef.current, { timeScale: 1, duration: 0.55, ease: 'power2.out' });
+    }
+  };
+
   return (
     <div
       ref={wrapperRef}
       aria-label="BagaBay brand highlights"
+      onMouseEnter={handleSlowDown}
+      onMouseLeave={handleResumeSpeed}
       className="bg-[#0A0A0C] text-[#FFFFFF] border-b border-[#FFDA24]/25 overflow-hidden py-3.5 sm:py-4 select-none"
     >
       <div ref={trackRef} className="flex items-center w-max will-change-transform">
