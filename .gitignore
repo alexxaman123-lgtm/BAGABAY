@@ -2,8 +2,10 @@ node_modules/
 build/
 dist/
 coverage/
-data/
-public/uploads/
+/data/bagabay-store.json
+/data/*.tmp
+!/src/data/
+/public/uploads/
 .DS_Store
 *.log
 .env*
