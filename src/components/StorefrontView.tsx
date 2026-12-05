@@ -55,7 +55,11 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
       const saved = window.localStorage.getItem(WISHLIST_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed.filter((id) => typeof id === 'string');
+        if (Array.isArray(parsed)) {
+          return parsed
+            .filter((id): id is string => typeof id === 'string' && /^[a-z0-9_-]{3,80}$/i.test(id))
+            .slice(0, 50);
+        }
       }
     } catch {
       // Ignore storage read errors
@@ -882,7 +886,7 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
                       <a
                         href="https://instagram.com"
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-2 hover:text-[#FFDA24] transition-colors"
                       >
                         <Instagram className="w-4 h-4 text-[#EF302B]" />

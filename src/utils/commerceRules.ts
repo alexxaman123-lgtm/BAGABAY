@@ -8,6 +8,13 @@ import type {
   QikinkOrderPayload,
   ShippingAddress,
 } from '../types/commerce';
+import {
+  sanitizeEmail,
+  sanitizePhone,
+  sanitizePinCode,
+  sanitizeText,
+  validateSafeImageUrl as validateSafeImageUrlStrict,
+} from './sanitize';
 
 export const PRINT_SIZE_SPECS: Record<
   PrintSizeKey,
@@ -59,20 +66,36 @@ export function formatInr(amount: number): string {
   return `₹${Math.round(amount).toLocaleString('en-IN')}`;
 }
 
+export const MAX_CART_LINE_ITEMS = 25;
+export const MAX_ITEM_QUANTITY = 20;
+
 export function calculateOrderTotals(
   cartItems: CartItem[],
   products: Product[]
 ): OrderPricingBreakdown {
+  if (!Array.isArray(cartItems) || cartItems.length === 0) {
+    throw new Error('Order must include at least one artwork');
+  }
+  if (cartItems.length > MAX_CART_LINE_ITEMS) {
+    throw new Error(`Orders are limited to ${MAX_CART_LINE_ITEMS} line items per checkout.`);
+  }
+
   const productMap = new Map(products.map((p) => [p.id, p]));
   const items: OrderLineItem[] = [];
 
   for (const entry of cartItems) {
-    if (!Number.isInteger(entry.quantity) || entry.quantity <= 0) {
-      throw new Error(`Invalid quantity for product ${entry.productId}`);
+    if (
+      !entry ||
+      typeof entry.productId !== 'string' ||
+      !Number.isInteger(entry.quantity) ||
+      entry.quantity <= 0 ||
+      entry.quantity > MAX_ITEM_QUANTITY
+    ) {
+      throw new Error(`Invalid quantity for product (allowed: 1–${MAX_ITEM_QUANTITY}).`);
     }
     const product = productMap.get(entry.productId);
     if (!product || product.status !== 'active') {
-      throw new Error(`Product ${entry.productId} is unavailable`);
+      throw new Error('Selected artwork is currently unavailable.');
     }
     const variant = product.variants[entry.size];
     if (!variant || !variant.inStock) {
@@ -162,30 +185,42 @@ export function buildQikinkOrderPayload(
 }
 
 export function validateShippingAddress(addr: Partial<ShippingAddress>): string | null {
-  if (!addr.firstName || addr.firstName.trim().length < 2) {
-    return 'Please enter a valid first name.';
+  const firstName = sanitizeText(addr.firstName, 60);
+  if (firstName.length < 2) {
+    return 'Please enter a valid first name (2–60 characters).';
   }
-  if (!addr.lastName || addr.lastName.trim().length < 1) {
-    return 'Please enter a last name.';
+  const lastName = sanitizeText(addr.lastName, 60);
+  if (lastName.length < 1) {
+    return 'Please enter a valid last name (1–60 characters).';
   }
-  const email = (addr.email || '').trim();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  const email = sanitizeEmail(addr.email);
+  if (!email || email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
     return 'Please enter a valid email address.';
   }
-  const digits = (addr.phone || '').replace(/\D/g, '');
-  if (digits.length < 10 || digits.length > 13) {
+  const rawDigits = typeof addr.phone === 'string' ? addr.phone.replace(/\D/g, '') : '';
+  if (rawDigits.length < 10 || rawDigits.length > 13 || sanitizePhone(addr.phone).length !== 10) {
     return 'Please enter a valid 10-digit mobile number.';
   }
-  if (!addr.address1 || addr.address1.trim().length < 5) {
-    return 'Please enter a complete street address.';
+  const address1 = sanitizeText(addr.address1, 160);
+  if (address1.length < 5) {
+    return 'Please enter a complete street address (5–160 characters).';
   }
-  if (!addr.city || addr.city.trim().length < 2) {
-    return 'Please enter a city.';
+  const address2 = sanitizeText(addr.address2 || '', 120);
+  if (typeof addr.address2 === 'string' && addr.address2.trim().length > 120) {
+    return 'Landmark or locality must be 120 characters or fewer.';
   }
-  if (!addr.province || addr.province.trim().length < 2) {
-    return 'Please enter a state or province.';
+  if (address2.length > 120) {
+    return 'Landmark or locality must be 120 characters or fewer.';
   }
-  const zipDigits = (addr.zip || '').replace(/\D/g, '');
+  const city = sanitizeText(addr.city, 80);
+  if (city.length < 2) {
+    return 'Please enter a valid city name.';
+  }
+  const province = sanitizeText(addr.province, 80);
+  if (province.length < 2) {
+    return 'Please enter a valid state or province.';
+  }
+  const zipDigits = sanitizePinCode(addr.zip);
   if (zipDigits.length !== 6) {
     return 'Please enter a valid 6-digit Indian PIN code.';
   }
@@ -193,22 +228,11 @@ export function validateShippingAddress(addr: Partial<ShippingAddress>): string 
 }
 
 /**
- * Validates product image URLs to prevent XSS (blocks javascript:, data:, vbscript:).
- * Allows local generated assets (/src/assets/...), internal SVG tokens (svg:...), or https:// URLs.
+ * Validates product image URLs to prevent XSS (blocks javascript:, data:, vbscript:),
+ * path traversal, and internal/loopback host references.
  */
 export function validateSafeImageUrl(url: string): boolean {
-  const trimmed = url.trim();
-  if (!trimmed) return false;
-  if (trimmed.startsWith('/src/assets/')) return true;
-  if (trimmed.startsWith('/uploads/')) return /^\/uploads\/[a-z0-9._-]+$/i.test(trimmed);
-  if (trimmed.startsWith('slot:')) return /^slot:[a-z0-9-]+$/i.test(trimmed);
-  if (trimmed.startsWith('svg:')) return /^svg:[a-z0-9-]+$/i.test(trimmed);
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
+  return validateSafeImageUrlStrict(url);
 }
 
 export function aggregateCustomersFromOrders(orders: Order[]): CustomerSummary[] {

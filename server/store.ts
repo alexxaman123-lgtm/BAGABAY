@@ -22,11 +22,19 @@ const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DATA_FILE = path.join(DATA_DIR, 'bagabay-store.json');
 
 const SESSION_SECRET: Buffer = process.env.SESSION_SECRET
-  ? Buffer.from(process.env.SESSION_SECRET, 'utf8')
+  ? crypto.createHash('sha256').update(process.env.SESSION_SECRET, 'utf8').digest()
   : crypto.randomBytes(32);
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
-const revokedTokens = new Set<string>();
+const SCRYPT_N = 32768;
+const SCRYPT_R = 8;
+const SCRYPT_P = 1;
+const SCRYPT_KEYLEN = 64;
+const SCRYPT_MAXMEM = 64 * 1024 * 1024;
+const MAX_PASSWORD_LENGTH = 128;
+
+// Stores revoked token signature -> expiration epoch ms (pruned automatically)
+const revokedTokens = new Map<string, number>();
 
 
 
@@ -187,7 +195,12 @@ let cachedDb: StoreDatabase | null = null;
 
 function ensureDataDir(): void {
   if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+  }
+  try {
+    fs.chmodSync(DATA_DIR, 0o700);
+  } catch {
+    // Ignore on filesystems that disallow chmod
   }
 }
 
@@ -199,6 +212,11 @@ export function loadStore(): StoreDatabase {
     // Read-only filesystem: proceed to check or seed in memory
   }
   if (fs.existsSync(DATA_FILE)) {
+    try {
+      fs.chmodSync(DATA_FILE, 0o600);
+    } catch {
+      // Ignore on read-only or restricted filesystems
+    }
     try {
       const raw = fs.readFileSync(DATA_FILE, 'utf8');
       const parsed = JSON.parse(raw) as StoreDatabase;
@@ -268,9 +286,14 @@ export function saveStore(db: StoreDatabase): void {
   cachedDb = db;
   try {
     ensureDataDir();
-    const tmpFile = `${DATA_FILE}.tmp`;
-    fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), 'utf8');
+    const tmpFile = `${DATA_FILE}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), { encoding: 'utf8', mode: 0o600 });
     fs.renameSync(tmpFile, DATA_FILE);
+    try {
+      fs.chmodSync(DATA_FILE, 0o600);
+    } catch {
+      // Ignore on filesystems that disallow chmod
+    }
   } catch {
     // Read-only deployment container: retain live state in memory safely
   }
@@ -278,34 +301,108 @@ export function saveStore(db: StoreDatabase): void {
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
-  return `${salt}:${derived}`;
+  const derived = crypto
+    .scryptSync(password, salt, SCRYPT_KEYLEN, {
+      N: SCRYPT_N,
+      r: SCRYPT_R,
+      p: SCRYPT_P,
+      maxmem: SCRYPT_MAXMEM,
+    })
+    .toString('hex');
+  return `scrypt$${SCRYPT_N}$${SCRYPT_R}$${SCRYPT_P}$${salt}$${derived}`;
 }
 
 export function verifyPasswordHash(password: string, storedHash: string): boolean {
+  if (typeof password !== 'string' || password.length === 0 || password.length > MAX_PASSWORD_LENGTH) {
+    return false;
+  }
+
+  // Versioned strong scrypt format: scrypt$N$r$p$salt$derivedHex
+  if (storedHash.startsWith('scrypt$')) {
+    const parts = storedHash.split('$');
+    if (parts.length !== 6) return false;
+    const N = Number(parts[1]);
+    const r = Number(parts[2]);
+    const p = Number(parts[3]);
+    const salt = parts[4];
+    const expectedHex = parts[5];
+    if (!Number.isInteger(N) || !Number.isInteger(r) || !Number.isInteger(p) || !salt || !expectedHex) {
+      return false;
+    }
+    try {
+      const expected = Buffer.from(expectedHex, 'hex');
+      if (expected.length === 0) return false;
+      const derived = crypto.scryptSync(password, salt, expected.length, {
+        N,
+        r,
+        p,
+        maxmem: SCRYPT_MAXMEM,
+      });
+      if (derived.length !== expected.length) return false;
+      return crypto.timingSafeEqual(derived, expected);
+    } catch {
+      return false;
+    }
+  }
+
+  // Backward-compatible legacy format: salt:derivedHex
   const parts = storedHash.split(':');
   if (parts.length !== 2) return false;
   const [salt, expectedHex] = parts;
-  const derived = crypto.scryptSync(password, salt, 64);
-  const expected = Buffer.from(expectedHex, 'hex');
-  if (derived.length !== expected.length) return false;
-  return crypto.timingSafeEqual(derived, expected);
+  try {
+    const expected = Buffer.from(expectedHex, 'hex');
+    if (expected.length === 0) return false;
+    const derived = crypto.scryptSync(password, salt, expected.length);
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
+function getConfiguredEnvAdminPassword(): string {
+  return (process.env.ADMIN_PASSWORD || '').trim();
+}
+
+export function isEnvAdminConfigured(): boolean {
+  return getConfiguredEnvAdminPassword().length > 0;
 }
 
 export function isAdminBootstrapRequired(): boolean {
+  if (isEnvAdminConfigured()) return false;
   const db = loadStore();
   return !db.adminCredentialHash;
 }
 
 export function verifyAdminPassword(password: string): boolean {
+  if (typeof password !== 'string' || password.length === 0 || password.length > MAX_PASSWORD_LENGTH) {
+    return false;
+  }
+  // Configured ADMIN_PASSWORD environment secret always takes precedence over claimed fallback hash
+  const envPassword = getConfiguredEnvAdminPassword();
+  if (envPassword) {
+    const candidateDigest = crypto.createHash('sha256').update(password, 'utf8').digest();
+    const expectedDigest = crypto.createHash('sha256').update(envPassword, 'utf8').digest();
+    return crypto.timingSafeEqual(candidateDigest, expectedDigest);
+  }
+
   const db = loadStore();
   if (!db.adminCredentialHash) return false;
   return verifyPasswordHash(password, db.adminCredentialHash);
 }
 
+function pruneRevokedTokens(): void {
+  const now = Date.now();
+  for (const [tok, exp] of revokedTokens.entries()) {
+    if (exp <= now) {
+      revokedTokens.delete(tok);
+    }
+  }
+}
+
 export function issueAdminToken(): { token: string; expiresAt: string } {
   const exp = Date.now() + SESSION_TTL_MS;
-  const nonce = crypto.randomBytes(12).toString('hex');
+  const nonce = crypto.randomBytes(16).toString('hex');
   const payload = Buffer.from(JSON.stringify({ sub: 'admin@bagabay.in', exp, nonce })).toString(
     'base64url'
   );
@@ -317,7 +414,10 @@ export function issueAdminToken(): { token: string; expiresAt: string } {
 }
 
 export function verifyAdminToken(token: string): boolean {
-  if (!token || revokedTokens.has(token)) return false;
+  if (!token || token.length > 512) return false;
+  if (revokedTokens.size > 100) pruneRevokedTokens();
+  if (revokedTokens.has(token)) return false;
+
   const parts = token.split('.');
   if (parts.length !== 2) return false;
   const [payload, sig] = parts;
@@ -348,7 +448,21 @@ export function verifyAdminToken(token: string): boolean {
 }
 
 export function revokeAdminToken(token: string): void {
-  if (token) {
-    revokedTokens.add(token);
+  if (!token || token.length > 512) return;
+  pruneRevokedTokens();
+  let exp = Date.now() + SESSION_TTL_MS;
+  const parts = token.split('.');
+  if (parts.length === 2) {
+    try {
+      const decoded = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')) as {
+        exp?: number;
+      };
+      if (typeof decoded.exp === 'number' && decoded.exp > Date.now()) {
+        exp = decoded.exp;
+      }
+    } catch {
+      // Fall back to default TTL
+    }
   }
+  revokedTokens.set(token, exp);
 }

@@ -23,8 +23,17 @@ import {
   validateShippingAddress,
 } from './src/utils/commerceRules';
 import {
+  sanitizeEmail,
+  sanitizeMultilineText,
+  sanitizePhone,
+  sanitizePinCode,
+  sanitizeSku,
+  sanitizeText,
+} from './src/utils/sanitize';
+import {
   hashPassword,
   isAdminBootstrapRequired,
+  isEnvAdminConfigured,
   issueAdminToken,
   loadStore,
   revokeAdminToken,
@@ -37,6 +46,15 @@ import {
   getQikinkStatusSummary,
   testQikinkConnection,
 } from './server/qikink';
+import {
+  createCorsMiddleware,
+  createRateLimiter,
+  createSecurityHeadersMiddleware,
+  parseAllowedOrigins,
+  validateStrongPassword,
+  verifyImageMagicBytes,
+  verifyOrderOwnership,
+} from './server/security';
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -81,6 +99,12 @@ function requireAdminAuth(req: Request, res: Response, next: NextFunction): void
   next();
 }
 
+function noStoreCache(_req: Request, res: Response, next: NextFunction): void {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
+  next();
+}
+
 function slugify(text: string): string {
   return text
     .toLowerCase()
@@ -93,14 +117,13 @@ function parseProductBody(
   body: Record<string, unknown>,
   existing?: Product
 ): Product | { error: string } {
-  const title = typeof body.title === 'string' ? body.title.trim() : '';
-  const subtitle = typeof body.subtitle === 'string' ? body.subtitle.trim() : '';
-  const zodiacSign = typeof body.zodiacSign === 'string' ? body.zodiacSign.trim() : '';
-  const description = typeof body.description === 'string' ? body.description.trim() : '';
+  const title = sanitizeText(body.title, 80);
+  const subtitle = sanitizeText(body.subtitle, 120);
+  const zodiacSign = sanitizeText(body.zodiacSign, 40);
+  const description = sanitizeMultilineText(body.description, 800);
   const paperSpec =
-    typeof body.paperSpec === 'string' && body.paperSpec.trim()
-      ? body.paperSpec.trim()
-      : '300 GSM Archival Matte · Pigment Print';
+    sanitizeText(body.paperSpec, 120) ||
+    '380 GSM Gallery-Wrapped Stretched Canvas · Solid Pinewood Frame · Ready to Hang';
   const imageUrl = typeof body.imageUrl === 'string' ? body.imageUrl.trim() : '';
   const category = VALID_CATEGORIES.includes(body.category as ZodiacCategory)
     ? (body.category as ZodiacCategory)
@@ -118,7 +141,7 @@ function parseProductBody(
     return { error: 'Please specify a theme or deity/sign label (2–40 chars).' };
   }
   if (!validateSafeImageUrl(imageUrl)) {
-    return { error: 'Image must be an uploaded design, a studio slot, or a valid https:// URL.' };
+    return { error: 'Image must be an uploaded design, a studio slot, or a valid public https:// URL.' };
   }
 
   const rawVariants = (body.variants || {}) as Record<
@@ -134,10 +157,9 @@ function parseProductBody(
     if (!Number.isFinite(priceNum) || priceNum < 99 || priceNum > 99999) {
       return { error: `Price for ${PRINT_SIZE_SPECS[size].label} must be between ₹99 and ₹99,999.` };
     }
+    const cleanedSku = sanitizeSku(incoming.qikinkSku);
     const sku =
-      typeof incoming.qikinkSku === 'string' && incoming.qikinkSku.trim()
-        ? incoming.qikinkSku.trim().toUpperCase().slice(0, 32)
-        : `BB-${slugify(title).slice(0, 5).toUpperCase()}-${size.toUpperCase()}`;
+      cleanedSku || `BB-${slugify(title).slice(0, 5).toUpperCase() || 'ART'}-${size.toUpperCase()}`;
 
     variants[size] = {
       size,
@@ -158,7 +180,7 @@ function parseProductBody(
     category,
     description:
       description ||
-      'Exclusive in-house artwork designed by the BagaBay studio and printed on 300 GSM archival matte stock.',
+      'Exclusive in-house artwork designed by the BagaBay studio and printed on gallery-wrapped stretched canvas.',
     paperSpec,
     imageUrl,
     isInHouseExclusive,
@@ -173,13 +195,81 @@ function parseProductBody(
 
 async function startServer(): Promise<void> {
   const app = express();
-  app.use(express.json({ limit: '10mb' }));
 
-  // Serve uploaded artwork designs & mockups safely
-  if (!fs.existsSync(UPLOADS_DIR)) {
-    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  // Disable server fingerprinting and trust immediate reverse proxy for accurate req.ip
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
+  // Global security headers on all responses
+  app.use(createSecurityHeadersMiddleware(IS_PROD));
+
+  // Strict CORS & baseline rate limiting on API routes
+  const allowedOrigins = parseAllowedOrigins();
+  const apiGeneralLimiter = createRateLimiter({
+    windowMs: 60 * 1000,
+    maxRequests: 120,
+    keyPrefix: 'api-general',
+  });
+  const authLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 5,
+    keyPrefix: 'admin-auth',
+    message: 'Too many sign-in attempts. Please wait 15 minutes before trying again.',
+  });
+  const orderLookupLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 15,
+    keyPrefix: 'order-lookup',
+    message: 'Too many order lookup requests. Please try again shortly.',
+  });
+  const orderCreateLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 10,
+    keyPrefix: 'order-create',
+    message: 'Too many checkout requests from this network. Please wait a few minutes.',
+  });
+  const uploadLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 20,
+    keyPrefix: 'admin-upload',
+  });
+
+  app.use('/api', createCorsMiddleware(allowedOrigins));
+  app.use('/api', apiGeneralLimiter);
+  app.use('/api/admin', noStoreCache);
+  app.use('/api/orders', noStoreCache);
+
+  // Tight default JSON body limit for all routes (uploads get a dedicated authenticated parser)
+  const defaultJsonParser = express.json({ limit: '100kb' });
+  const uploadJsonParser = express.json({ limit: '9mb' });
+
+  app.use((req, res, next) => {
+    if (req.path === '/api/admin/upload' && req.method === 'POST') {
+      next();
+      return;
+    }
+    defaultJsonParser(req, res, next);
+  });
+
+  // Serve uploaded artwork designs & mockups safely (no dotfiles, strict nosniff)
+  try {
+    if (!fs.existsSync(UPLOADS_DIR)) {
+      fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    }
+  } catch {
+    // Read-only container fallback
   }
-  app.use('/uploads', express.static(UPLOADS_DIR));
+  app.use(
+    '/uploads',
+    express.static(UPLOADS_DIR, {
+      dotfiles: 'deny',
+      index: false,
+      setHeaders: (res) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Disposition', 'inline');
+      },
+    })
+  );
 
   // --- Public Storefront API ---
   app.get('/api/products', (_req, res) => {
@@ -188,14 +278,30 @@ async function startServer(): Promise<void> {
     res.json({ products: activeProducts });
   });
 
-  app.get('/api/orders/lookup/:orderNumber', (req, res) => {
-    const orderNum = String(req.params.orderNumber || '').trim().toUpperCase();
-    const db = loadStore();
-    const found = db.orders.find((o) => o.orderNumber.toUpperCase() === orderNum);
-    if (!found) {
-      res.status(404).json({ error: 'Order not found. Please check your BB order number.' });
+  // Verified customer order tracking: requires both orderNumber AND matching email or phone
+  app.post('/api/orders/lookup', orderLookupLimiter, (req, res) => {
+    const orderNum = sanitizeText(req.body?.orderNumber, 20).toUpperCase();
+    const contact = sanitizeText(req.body?.contact, 120);
+
+    if (!orderNum || !contact) {
+      res.status(400).json({
+        error: 'Please enter both your order number and the email or mobile number used at checkout.',
+      });
       return;
     }
+
+    const db = loadStore();
+    const found = db.orders.find((o) => o.orderNumber.toUpperCase() === orderNum);
+    if (
+      !found ||
+      !verifyOrderOwnership(found.shippingAddress.email, found.shippingAddress.phone, contact)
+    ) {
+      res.status(404).json({
+        error: 'No matching order found. Check your order number and checkout email or mobile number.',
+      });
+      return;
+    }
+
     res.json({
       orderNumber: found.orderNumber,
       status: found.status,
@@ -203,12 +309,10 @@ async function startServer(): Promise<void> {
       totalInr: found.totalInr,
       gateway: found.gateway,
       items: found.items.map((i) => ({ title: i.title, size: i.size, quantity: i.quantity })),
-      qikinkSyncState: found.qikinkSyncState,
-      qikinkOrderId: found.qikinkOrderId,
     });
   });
 
-  app.post('/api/orders', async (req, res) => {
+  app.post('/api/orders', orderCreateLimiter, async (req, res) => {
     try {
       const body = (req.body || {}) as {
         items?: CartItem[];
@@ -237,6 +341,19 @@ async function startServer(): Promise<void> {
       const nowIso = new Date().toISOString();
 
       const addr = body.shippingAddress as ShippingAddress;
+      const sanitizedAddress: ShippingAddress = {
+        firstName: sanitizeText(addr.firstName, 60),
+        lastName: sanitizeText(addr.lastName, 60),
+        email: sanitizeEmail(addr.email),
+        phone: sanitizePhone(addr.phone),
+        address1: sanitizeText(addr.address1, 160),
+        address2: sanitizeText(addr.address2 || '', 120),
+        city: sanitizeText(addr.city, 80),
+        province: sanitizeText(addr.province, 80),
+        zip: sanitizePinCode(addr.zip),
+        countryCode: 'IN',
+      };
+
       const order: Order = {
         id: `ord-${crypto.randomBytes(5).toString('hex')}`,
         orderNumber,
@@ -248,18 +365,7 @@ async function startServer(): Promise<void> {
         discountInr: pricing.discountInr,
         shippingInr: pricing.shippingInr,
         totalInr: pricing.totalInr,
-        shippingAddress: {
-          firstName: addr.firstName.trim(),
-          lastName: addr.lastName.trim(),
-          email: addr.email.trim().toLowerCase(),
-          phone: addr.phone.replace(/\D/g, '').slice(-10),
-          address1: addr.address1.trim(),
-          address2: (addr.address2 || '').trim(),
-          city: addr.city.trim(),
-          province: addr.province.trim(),
-          zip: addr.zip.replace(/\D/g, '').slice(0, 6),
-          countryCode: 'IN',
-        },
+        shippingAddress: sanitizedAddress,
         qikinkSyncState: 'not_synced',
       };
 
@@ -291,7 +397,24 @@ async function startServer(): Promise<void> {
       });
 
       saveStore(db);
-      res.status(201).json({ order });
+
+      // Return customer-safe order receipt without internal fulfillment diagnostics
+      res.status(201).json({
+        order: {
+          id: order.id,
+          orderNumber: order.orderNumber,
+          createdAt: order.createdAt,
+          gateway: order.gateway,
+          status: order.status,
+          items: order.items,
+          subtotalInr: order.subtotalInr,
+          discountInr: order.discountInr,
+          shippingInr: order.shippingInr,
+          totalInr: order.totalInr,
+          shippingAddress: order.shippingAddress,
+          qikinkSyncState: order.qikinkSyncState,
+        },
+      });
     } catch (err) {
       res.status(400).json({
         error: err instanceof Error ? err.message : 'Could not create order.',
@@ -306,18 +429,20 @@ async function startServer(): Promise<void> {
     res.json({
       authenticated,
       needsBootstrap: isAdminBootstrapRequired(),
+      envManaged: isEnvAdminConfigured(),
       adminDomain: 'admin@bagabay.in',
     });
   });
 
-  app.post('/api/admin/bootstrap', (req, res) => {
+  app.post('/api/admin/bootstrap', authLimiter, (req, res) => {
     if (!isAdminBootstrapRequired()) {
-      res.status(403).json({ error: 'Admin password has already been claimed. Please sign in.' });
+      res.status(403).json({ error: 'Admin password has already been configured. Please sign in.' });
       return;
     }
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    if (password.length < 8) {
-      res.status(400).json({ error: 'Choose an admin password of at least 8 characters.' });
+    const strengthErr = validateStrongPassword(password);
+    if (strengthErr) {
+      res.status(400).json({ error: strengthErr });
       return;
     }
 
@@ -333,13 +458,13 @@ async function startServer(): Promise<void> {
     });
   });
 
-  app.post('/api/admin/login', (req, res) => {
+  app.post('/api/admin/login', authLimiter, (req, res) => {
     if (isAdminBootstrapRequired()) {
       res.status(409).json({ error: 'Admin account not claimed yet. Set your password first.' });
       return;
     }
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    if (!password || !verifyAdminPassword(password)) {
+    if (!password || password.length > 128 || !verifyAdminPassword(password)) {
       res.status(401).json({ error: 'Incorrect admin password.' });
       return;
     }
@@ -358,8 +483,8 @@ async function startServer(): Promise<void> {
     res.json({ ok: true });
   });
 
-  // --- Protected Admin Artwork Upload Route ---
-  app.post('/api/admin/upload', requireAdminAuth, (req, res) => {
+  // --- Protected Admin Artwork Upload Route (Auth + Rate Limit before 9MB parser) ---
+  app.post('/api/admin/upload', requireAdminAuth, uploadLimiter, uploadJsonParser, (req, res) => {
     const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
     const match = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
     if (!match) {
@@ -375,17 +500,27 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    const filename = `design-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
+    if (!verifyImageMagicBytes(buffer, mime)) {
+      res.status(400).json({ error: 'Uploaded file signature does not match a valid PNG, JPG, or WEBP image.' });
+      return;
+    }
+
+    const filename = `design-${Date.now()}-${crypto.randomBytes(6).toString('hex')}.${ext}`;
     const targetPath = path.resolve(UPLOADS_DIR, filename);
     if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
       res.status(400).json({ error: 'Invalid upload path.' });
       return;
     }
 
-    if (!fs.existsSync(UPLOADS_DIR)) {
-      fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    try {
+      if (!fs.existsSync(UPLOADS_DIR)) {
+        fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+      }
+      fs.writeFileSync(targetPath, buffer, { mode: 0o644 });
+    } catch {
+      res.status(500).json({ error: 'Could not save uploaded file on this server.' });
+      return;
     }
-    fs.writeFileSync(targetPath, buffer);
     res.status(201).json({ url: `/uploads/${filename}` });
   });
 
@@ -442,8 +577,9 @@ async function startServer(): Promise<void> {
   });
 
   app.put('/api/admin/products/:id', requireAdminAuth, (req, res) => {
+    const productId = sanitizeText(req.params.id, 80);
     const db = loadStore();
-    const index = db.products.findIndex((p) => p.id === req.params.id);
+    const index = db.products.findIndex((p) => p.id === productId);
     if (index === -1) {
       res.status(404).json({ error: 'Product not found.' });
       return;
@@ -459,9 +595,10 @@ async function startServer(): Promise<void> {
   });
 
   app.delete('/api/admin/products/:id', requireAdminAuth, (req, res) => {
+    const productId = sanitizeText(req.params.id, 80);
     const db = loadStore();
     const before = db.products.length;
-    db.products = db.products.filter((p) => p.id !== req.params.id);
+    db.products = db.products.filter((p) => p.id !== productId);
     if (db.products.length === before) {
       res.status(404).json({ error: 'Product not found.' });
       return;
@@ -471,13 +608,14 @@ async function startServer(): Promise<void> {
   });
 
   app.patch('/api/admin/orders/:id/status', requireAdminAuth, (req, res) => {
+    const orderId = sanitizeText(req.params.id, 80);
     const status = req.body?.status as OrderStatus;
     if (!VALID_ORDER_STATUSES.includes(status)) {
       res.status(400).json({ error: 'Invalid order status.' });
       return;
     }
     const db = loadStore();
-    const order = db.orders.find((o) => o.id === req.params.id);
+    const order = db.orders.find((o) => o.id === orderId);
     if (!order) {
       res.status(404).json({ error: 'Order not found.' });
       return;
@@ -488,8 +626,9 @@ async function startServer(): Promise<void> {
   });
 
   app.get('/api/admin/orders/:id/qikink-payload', requireAdminAuth, (req, res) => {
+    const orderId = sanitizeText(req.params.id, 80);
     const db = loadStore();
-    const order = db.orders.find((o) => o.id === req.params.id);
+    const order = db.orders.find((o) => o.id === orderId);
     if (!order) {
       res.status(404).json({ error: 'Order not found.' });
       return;
@@ -501,8 +640,9 @@ async function startServer(): Promise<void> {
   });
 
   app.post('/api/admin/orders/:id/qikink-sync', requireAdminAuth, async (req, res) => {
+    const orderId = sanitizeText(req.params.id, 80);
     const db = loadStore();
-    const order = db.orders.find((o) => o.id === req.params.id);
+    const order = db.orders.find((o) => o.id === orderId);
     if (!order) {
       res.status(404).json({ error: 'Order not found.' });
       return;
@@ -567,7 +707,7 @@ async function startServer(): Promise<void> {
 
   app.post('/api/admin/notifications/read', requireAdminAuth, (req, res) => {
     const db = loadStore();
-    const id = typeof req.body?.id === 'string' ? req.body.id : null;
+    const id = typeof req.body?.id === 'string' ? sanitizeText(req.body.id, 80) : null;
     for (const notif of db.notifications) {
       if (!id || notif.id === id) {
         notif.read = true;
@@ -575,6 +715,11 @@ async function startServer(): Promise<void> {
     }
     saveStore(db);
     res.json({ ok: true });
+  });
+
+  // Explicit JSON 404 for unknown API paths
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
   });
 
   // --- Frontend Mounting ---
@@ -586,23 +731,39 @@ async function startServer(): Promise<void> {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
+    app.use(express.static(distDir, { dotfiles: 'deny', index: false }));
     app.get('*', (_req, res) => {
       const indexFile = path.join(distDir, 'index.html');
       if (fs.existsSync(indexFile)) {
         res.sendFile(indexFile);
       } else {
-        res.status(404).send('Build missing. Run npm run build first.');
+        res.status(404).send('Not found.');
       }
     });
   }
 
+  // Centralized error handler (never leaks stack traces or internal debug details)
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (err instanceof SyntaxError && 'body' in err) {
+      res.status(400).json({ error: 'Malformed JSON request body.' });
+      return;
+    }
+    if (typeof err === 'object' && err !== null && 'type' in err && (err as { type?: string }).type === 'entity.too.large') {
+      res.status(413).json({ error: 'Request payload exceeds size limit.' });
+      return;
+    }
+    if (!IS_PROD) {
+      console.error('Unhandled server error:', err);
+    }
+    res.status(500).json({ error: 'Something went wrong on the server. Please try again.' });
+  });
+
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`BagaBay server running on http://localhost:${PORT}`);
+    console.log(`BagaBay server running on port ${PORT}`);
   });
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start BagaBay server:', err);
+  console.error('Failed to start BagaBay server:', err instanceof Error ? err.message : 'Unknown error');
   process.exit(1);
 });

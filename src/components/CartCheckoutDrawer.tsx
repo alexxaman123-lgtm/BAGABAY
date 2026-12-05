@@ -19,6 +19,12 @@ import {
   PRINT_SIZE_SPECS,
   validateShippingAddress,
 } from '../utils/commerceRules';
+import {
+  sanitizeEmail,
+  sanitizePhone,
+  sanitizePinCode,
+  sanitizeText,
+} from '../utils/sanitize';
 import { ArtworkImage } from './ArtworkImage';
 
 interface CartCheckoutDrawerProps {
@@ -114,7 +120,20 @@ export function CartCheckoutDrawer({
     e.preventDefault();
     setError(null);
 
-    const validationError = validateShippingAddress(address);
+    const sanitizedAddress: ShippingAddress = {
+      firstName: sanitizeText(address.firstName, 60),
+      lastName: sanitizeText(address.lastName, 60),
+      email: sanitizeEmail(address.email),
+      phone: sanitizePhone(address.phone),
+      address1: sanitizeText(address.address1, 160),
+      address2: sanitizeText(address.address2, 120),
+      city: sanitizeText(address.city, 80),
+      province: sanitizeText(address.province, 80),
+      zip: sanitizePinCode(address.zip),
+      countryCode: 'IN',
+    };
+
+    const validationError = validateShippingAddress(sanitizedAddress);
     if (validationError) {
       setError(validationError);
       return;
@@ -127,7 +146,7 @@ export function CartCheckoutDrawer({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           items: cart,
-          shippingAddress: address,
+          shippingAddress: sanitizedAddress,
           gateway,
         }),
       });
@@ -473,6 +492,7 @@ export function CartCheckoutDrawer({
                     id="checkout-first-name"
                     type="text"
                     required
+                    maxLength={60}
                     value={address.firstName}
                     onChange={(e) => setAddress({ ...address, firstName: e.target.value })}
                     placeholder="Aarav"
@@ -487,6 +507,7 @@ export function CartCheckoutDrawer({
                     id="checkout-last-name"
                     type="text"
                     required
+                    maxLength={60}
                     value={address.lastName}
                     onChange={(e) => setAddress({ ...address, lastName: e.target.value })}
                     placeholder="Mehta"
@@ -504,6 +525,7 @@ export function CartCheckoutDrawer({
                     id="checkout-email"
                     type="email"
                     required
+                    maxLength={120}
                     value={address.email}
                     onChange={(e) => setAddress({ ...address, email: e.target.value })}
                     placeholder="aarav@example.in"
@@ -518,6 +540,7 @@ export function CartCheckoutDrawer({
                     id="checkout-phone"
                     type="tel"
                     required
+                    maxLength={15}
                     value={address.phone}
                     onChange={(e) => setAddress({ ...address, phone: e.target.value })}
                     placeholder="9876543210"
@@ -534,6 +557,7 @@ export function CartCheckoutDrawer({
                   id="checkout-address1"
                   type="text"
                   required
+                  maxLength={160}
                   value={address.address1}
                   onChange={(e) => setAddress({ ...address, address1: e.target.value })}
                   placeholder="House / Flat No., Building, Street"
@@ -548,6 +572,7 @@ export function CartCheckoutDrawer({
                 <input
                   id="checkout-address2"
                   type="text"
+                  maxLength={120}
                   value={address.address2}
                   onChange={(e) => setAddress({ ...address, address2: e.target.value })}
                   placeholder="Near Pali Hill"
@@ -564,6 +589,7 @@ export function CartCheckoutDrawer({
                     id="checkout-city"
                     type="text"
                     required
+                    maxLength={80}
                     value={address.city}
                     onChange={(e) => setAddress({ ...address, city: e.target.value })}
                     placeholder="Mumbai"
@@ -578,6 +604,7 @@ export function CartCheckoutDrawer({
                     id="checkout-province"
                     type="text"
                     required
+                    maxLength={80}
                     value={address.province}
                     onChange={(e) => setAddress({ ...address, province: e.target.value })}
                     placeholder="Maharashtra"

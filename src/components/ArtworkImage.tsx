@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { validateSafeImageUrl } from '../utils/sanitize';
 
 interface ArtworkImageProps {
   src: string;
@@ -122,7 +123,13 @@ export function ArtworkImage({
 }: ArtworkImageProps) {
   const [failed, setFailed] = useState(false);
 
-  if (!src || src.startsWith('slot:') || src.startsWith('svg:') || failed) {
+  if (
+    !src ||
+    src.startsWith('slot:') ||
+    src.startsWith('svg:') ||
+    !validateSafeImageUrl(src) ||
+    failed
+  ) {
     return <CosmicPlaceholderPlate slotKey={src || 'slot:default'} alt={alt} category={category} />;
   }
 

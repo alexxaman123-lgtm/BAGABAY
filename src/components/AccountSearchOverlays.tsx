@@ -63,6 +63,7 @@ export function SearchOverlay({
             id="bagabay-search-input"
             type="search"
             autoFocus
+            maxLength={80}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search Shiva, 7 Horses, Ganesha, Krishna, Kashi, Buddha..."
@@ -193,6 +194,7 @@ export function AccountDrawer({
 }: AccountDrawerProps) {
   const [tab, setTab] = useState<'wishlist' | 'orders'>('wishlist');
   const [trackInput, setTrackInput] = useState('');
+  const [trackContact, setTrackContact] = useState('');
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackResult, setTrackResult] = useState<TrackedOrderSummary | null>(null);
   const [trackError, setTrackError] = useState<string | null>(null);
@@ -212,16 +214,29 @@ export function AccountDrawer({
 
   const handleTrackOrder = async (e: FormEvent) => {
     e.preventDefault();
-    const cleaned = trackInput.trim().toUpperCase();
-    if (!cleaned) return;
+    const cleanedOrder = trackInput.trim().toUpperCase();
+    const cleanedContact = trackContact.trim();
+    if (!cleanedOrder || !cleanedContact) {
+      setTrackError('Enter both your order number and the email or mobile number used at checkout.');
+      return;
+    }
     setTrackLoading(true);
     setTrackError(null);
     setTrackResult(null);
     try {
-      const res = await fetch(`/api/orders/lookup/${encodeURIComponent(cleaned)}`);
+      const res = await fetch('/api/orders/lookup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderNumber: cleanedOrder,
+          contact: cleanedContact,
+        }),
+      });
       const data = (await res.json()) as TrackedOrderSummary & { error?: string };
       if (!res.ok) {
-        setTrackError(data.error || 'Order not found. Check your BB order number.');
+        setTrackError(
+          data.error || 'No matching order found. Check your order number and checkout contact.'
+        );
       } else {
         setTrackResult(data);
       }
@@ -360,29 +375,46 @@ export function AccountDrawer({
           ) : (
             <div className="space-y-5">
               <p className="text-xs text-[#FFFFFF]/70 leading-relaxed">
-                Enter your BagaBay order number (for example, <strong className="text-[#FFDA24]">BB2612020001</strong>) to
-                check live print studio and shipping status.
+                Enter your BagaBay order number and the email address or 10-digit mobile number used at checkout to verify and check your order status.
               </p>
 
               <form onSubmit={handleTrackOrder} className="space-y-3">
-                <label htmlFor="account-order-lookup" className="block text-xs font-semibold">
-                  Order Number
-                </label>
-                <input
-                  id="account-order-lookup"
-                  type="text"
-                  required
-                  value={trackInput}
-                  onChange={(e) => setTrackInput(e.target.value)}
-                  placeholder="BB2612020001"
-                  className="w-full h-11 px-3 rounded-[10px] bg-[#141418] border border-[#FFFFFF]/25 text-sm font-semibold uppercase text-[#FFFFFF] placeholder:text-[#FFFFFF]/35 focus:outline-none focus:border-[#FFDA24]"
-                />
+                <div>
+                  <label htmlFor="account-order-lookup" className="block text-xs font-semibold mb-1.5">
+                    Order Number
+                  </label>
+                  <input
+                    id="account-order-lookup"
+                    type="text"
+                    required
+                    maxLength={20}
+                    value={trackInput}
+                    onChange={(e) => setTrackInput(e.target.value)}
+                    placeholder="BB2612XXXXXX"
+                    className="w-full h-11 px-3 rounded-[10px] bg-[#141418] border border-[#FFFFFF]/25 text-sm font-semibold uppercase text-[#FFFFFF] placeholder:text-[#FFFFFF]/35 focus:outline-none focus:border-[#FFDA24]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="account-order-contact" className="block text-xs font-semibold mb-1.5">
+                    Checkout Email or Mobile Number
+                  </label>
+                  <input
+                    id="account-order-contact"
+                    type="text"
+                    required
+                    maxLength={120}
+                    value={trackContact}
+                    onChange={(e) => setTrackContact(e.target.value)}
+                    placeholder="you@example.in or 9876543210"
+                    className="w-full h-11 px-3 rounded-[10px] bg-[#141418] border border-[#FFFFFF]/25 text-sm text-[#FFFFFF] placeholder:text-[#FFFFFF]/35 focus:outline-none focus:border-[#FFDA24]"
+                  />
+                </div>
                 <button
                   type="submit"
                   disabled={trackLoading}
                   className="w-full h-11 rounded-[10px] bg-[#FFDA24] text-[#0A0A0C] text-xs font-bold tracking-wider uppercase hover:bg-[#EF302B] hover:text-[#FFFFFF] transition-colors"
                 >
-                  {trackLoading ? 'Checking...' : 'Check Order Status'}
+                  {trackLoading ? 'Verifying...' : 'Check Order Status'}
                 </button>
               </form>
 

@@ -48,8 +48,12 @@ export function AdminAuthGate({ onAuthenticated, onBackToStore }: AdminAuthGateP
 
     const isBootstrap = Boolean(status?.needsBootstrap);
     if (isBootstrap) {
-      if (password.length < 8) {
-        setError('Please choose a password with at least 8 characters.');
+      if (password.length < 10 || password.length > 128) {
+        setError('Please choose a password between 10 and 128 characters.');
+        return;
+      }
+      if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+        setError('Password must include at least one letter and one number.');
         return;
       }
       if (password !== confirmPassword) {
@@ -156,14 +160,18 @@ export function AdminAuthGate({ onAuthenticated, onBackToStore }: AdminAuthGateP
 
                 <div>
                   <label htmlFor="admin-password" className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                    {status?.needsBootstrap ? 'Create Admin Password (min 8 chars)' : 'Admin Password'}
+                    {status?.needsBootstrap
+                      ? 'Create Admin Password (min 10 chars, letter + number)'
+                      : 'Admin Password'}
                   </label>
                   <input
                     id="admin-password"
                     type="password"
                     required
                     autoFocus
-                    minLength={status?.needsBootstrap ? 8 : 1}
+                    minLength={status?.needsBootstrap ? 10 : 1}
+                    maxLength={128}
+                    autoComplete={status?.needsBootstrap ? 'new-password' : 'current-password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter password"
@@ -183,7 +191,9 @@ export function AdminAuthGate({ onAuthenticated, onBackToStore }: AdminAuthGateP
                       id="admin-password-confirm"
                       type="password"
                       required
-                      minLength={8}
+                      minLength={10}
+                      maxLength={128}
+                      autoComplete="new-password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Re-enter password"

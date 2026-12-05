@@ -1,5 +1,8 @@
 import type { Order, QikinkStatusSummary } from '../src/types/commerce';
 import { buildQikinkOrderPayload } from '../src/utils/commerceRules';
+import { sanitizeText } from '../src/utils/sanitize';
+
+const FULFILLMENT_FETCH_TIMEOUT_MS = 10_000;
 
 const ALLOWED_FULFILLMENT_BASES = {
   sandbox: 'https://sandbox.qikink.com',
@@ -18,18 +21,8 @@ export function getQikinkCredentials(env: 'sandbox' | 'live'): {
   configured: boolean;
   env: 'sandbox' | 'live';
 } {
-  const clientId = (
-    process.env.QIKINK_CLIENT_ID ||
-    process.env.ClientId ||
-    process.env.CLIENT_ID ||
-    ''
-  ).trim();
-  const clientSecret = (
-    process.env.QIKINK_CLIENT_SECRET ||
-    process.env.client_secret ||
-    process.env.CLIENT_SECRET ||
-    ''
-  ).trim();
+  const clientId = (process.env.QIKINK_CLIENT_ID || '').trim();
+  const clientSecret = (process.env.QIKINK_CLIENT_SECRET || '').trim();
   return {
     clientId,
     clientSecret,
@@ -83,6 +76,7 @@ export async function fetchQikinkAccessToken(env: 'sandbox' | 'live'): Promise<s
       'Content-Type': 'application/x-www-form-urlencoded',
     },
     body: body.toString(),
+    signal: AbortSignal.timeout(FULFILLMENT_FETCH_TIMEOUT_MS),
   });
 
   const text = await response.text();
@@ -100,7 +94,7 @@ export async function fetchQikinkAccessToken(env: 'sandbox' | 'live'): Promise<s
 
   if (!response.ok || !token) {
     const errMsg =
-      (typeof parsed.message === 'string' && parsed.message) ||
+      (typeof parsed.message === 'string' && sanitizeText(parsed.message, 180)) ||
       `Fulfillment authentication failed (HTTP ${response.status})`;
     throw new Error(errMsg);
   }
@@ -195,6 +189,7 @@ export async function dispatchOrderToQikink(
         Accesstoken: accessToken,
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(FULFILLMENT_FETCH_TIMEOUT_MS),
     });
 
     const rawText = await response.text();
@@ -202,7 +197,7 @@ export async function dispatchOrderToQikink(
     try {
       parsed = JSON.parse(rawText) as Record<string, unknown>;
     } catch {
-      parsed = { raw: rawText };
+      parsed = {};
     }
 
     if (!response.ok) {
@@ -210,29 +205,30 @@ export async function dispatchOrderToQikink(
         ok: false,
         syncState: 'failed',
         message:
-          (typeof parsed.message === 'string' && parsed.message) ||
+          (typeof parsed.message === 'string' && sanitizeText(parsed.message, 180)) ||
           `Fulfillment partner rejected order (HTTP ${response.status})`,
         payload,
       };
     }
 
-    const partnerOrderId = String(
-      parsed.order_id || parsed.id || `FP-${env.toUpperCase()}-${order.orderNumber.slice(-4)}`
+    const partnerOrderId = sanitizeText(
+      String(parsed.order_id || parsed.id || `FP-${env.toUpperCase()}-${order.orderNumber.slice(-4)}`),
+      40
     );
     return {
       ok: true,
       syncState: env === 'live' ? 'synced_live' : 'synced_sandbox',
       qikinkOrderId: partnerOrderId,
       message:
-        (typeof parsed.message === 'string' && parsed.message) ||
+        (typeof parsed.message === 'string' && sanitizeText(parsed.message, 180)) ||
         `Order pushed to Fulfillment ${env.toUpperCase()} (${partnerOrderId}).`,
       payload,
     };
-  } catch (err) {
+  } catch {
     return {
       ok: false,
       syncState: 'failed',
-      message: err instanceof Error ? err.message : 'Network error sending order to fulfillment API.',
+      message: 'Unable to reach fulfillment API within the timeout window.',
       payload,
     };
   }
