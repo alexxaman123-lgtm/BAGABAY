@@ -22,7 +22,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "bagabay-orders"
+      "database_name": "bagabay-orders",
+      "database_id": "72a98c44-3fbc-47b6-8931-6cf303de58e0"
     }
   ],
   "ratelimits": [
@@ -34,5 +35,27 @@
         "period": 60
       }
     }
-  ]
+  ],
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "bagabay-orders-preview",
+        "database_id": "394674be-c194-4806-96ab-2ad39d4dfde4"
+      }
+    ],
+    "ratelimits": [
+      {
+        "name": "API_RATE_LIMIT",
+        "namespace_id": "1206002",
+        "simple": {
+          "limit": 8,
+          "period": 60
+        }
+      }
+    ],
+    "vars": {
+      "CHECKOUT_ENABLED": "false"
+    }
+  }
 }
