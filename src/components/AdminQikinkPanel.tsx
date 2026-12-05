@@ -257,46 +257,46 @@ export function AdminQikinkPanel({
         )}
       </div>
 
-      {!qikink.sandboxOnly && (
       {/* Step-by-Step Setup & Launch Blueprint */}
-      <div className="bg-white rounded-xl border border-neutral-200 p-6">
-        <h3 className="font-display text-base font-extrabold text-neutral-950">
-          How to Connect Your Print Fulfillment Partner & Go Live
-        </h3>
-        <p className="text-xs text-neutral-600 mt-1">
-          API credentials remain strictly on the server (never exposed in browser code). Follow these 4 steps to connect your Sandbox and Live credentials:
-        </p>
+      {!qikink.sandboxOnly && (
+        <div className="bg-white rounded-xl border border-neutral-200 p-6">
+          <h3 className="font-display text-base font-extrabold text-neutral-950">
+            How to Connect Your Print Fulfillment Partner & Go Live
+          </h3>
+          <p className="text-xs text-neutral-600 mt-1">
+            API credentials remain strictly on the server (never exposed in browser code). Follow these 4 steps to connect your Sandbox and Live credentials:
+          </p>
 
-        <ol className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <li className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1">
-            <p className="font-bold text-neutral-950">01. Configure Server API Secrets</p>
-            <p className="text-neutral-600 leading-relaxed">
-              In Settings → Secrets, store your print partner Client ID and Client Secret so the backend can authenticate automatically.
-            </p>
-          </li>
-          <li className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1">
-            <p className="font-bold text-neutral-950">02. Mirror 8×12, 16×20 & 20×30 SKUs</p>
-            <p className="text-neutral-600 leading-relaxed">
-              Create your poster designs in your print partner dashboard for each size using the exact SKUs listed below (e.g.{' '}
-              <code className="font-mono text-neutral-900">BB-NAV-20X30</code>). Sandbox and Live maintain separate product catalogs.
-            </p>
-          </li>
-          <li className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1">
-            <p className="font-bold text-neutral-950">03. Test Sandbox Order Dispatch</p>
-            <p className="text-neutral-600 leading-relaxed">
-              Place a test order on the BagaBay Storefront, open the Orders tab, and click{' '}
-              <strong>Push to Fulfillment</strong>. BagaBay enforces ≤15-character order numbers and stringified price/quantity payloads.
-            </p>
-          </li>
-          <li className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1">
-            <p className="font-bold text-neutral-950">04. Switch to Live When Approved</p>
-            <p className="text-neutral-600 leading-relaxed">
-              Once your Live API credentials are approved, update your server secrets and flip the{' '}
-              <strong>Sandbox / Live</strong> switch above to <strong>Live</strong>.
-            </p>
-          </li>
-        </ol>
-      </div>
+          <ol className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <li className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1">
+              <p className="font-bold text-neutral-950">01. Configure Server API Secrets</p>
+              <p className="text-neutral-600 leading-relaxed">
+                In Settings → Secrets, store your print partner Client ID and Client Secret so the backend can authenticate automatically.
+              </p>
+            </li>
+            <li className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1">
+              <p className="font-bold text-neutral-950">02. Mirror 8×12, 16×20 & 20×30 SKUs</p>
+              <p className="text-neutral-600 leading-relaxed">
+                Create your poster designs in your print partner dashboard for each size using the exact SKUs listed below (e.g.{' '}
+                <code className="font-mono text-neutral-900">BB-NAV-20X30</code>). Sandbox and Live maintain separate product catalogs.
+              </p>
+            </li>
+            <li className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1">
+              <p className="font-bold text-neutral-950">03. Test Sandbox Order Dispatch</p>
+              <p className="text-neutral-600 leading-relaxed">
+                Place a test order on the BagaBay Storefront, open the Orders tab, and click{' '}
+                <strong>Push to Fulfillment</strong>. BagaBay enforces ≤15-character order numbers and stringified price/quantity payloads.
+              </p>
+            </li>
+            <li className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1">
+              <p className="font-bold text-neutral-950">04. Switch to Live When Approved</p>
+              <p className="text-neutral-600 leading-relaxed">
+                Once your Live API credentials are approved, update your server secrets and flip the{' '}
+                <strong>Sandbox / Live</strong> switch above to <strong>Live</strong>.
+              </p>
+            </li>
+          </ol>
+        </div>
       )}
 
       {/* SKU Mapping Table + Live Payload Inspector */}
