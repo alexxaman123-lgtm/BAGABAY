@@ -90,13 +90,13 @@ export function ProductDetailModal({
 
         <div className="grid grid-cols-1 md:grid-cols-12 items-stretch">
           {/* Left Stretched Canvas Preview */}
-          <div className="md:col-span-6 bg-[#FFFFFF] border-b-2 md:border-b-0 md:border-r-2 border-[#FFFFFF]/15 aspect-square md:aspect-auto md:min-h-[540px] relative flex items-center justify-center">
+          <div className="md:col-span-6 bg-[radial-gradient(circle_at_58%_42%,#2E2E3A_0%,#1D1D26_68%,#15151C_100%)] border-b-2 md:border-b-0 md:border-r-2 border-[#FFFFFF]/12 aspect-square md:aspect-auto md:min-h-[540px] p-6 sm:p-10 relative flex items-center justify-center">
             <ArtworkImage
               src={product.imageUrl}
               alt={`${product.title} gallery-wrapped stretched canvas`}
               category={product.category}
               loading="eager"
-              className="w-full h-full object-contain"
+              className="w-full h-full object-contain drop-shadow-[0_20px_30px_rgba(0,0,0,0.55)]"
             />
           </div>
 

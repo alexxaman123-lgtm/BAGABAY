@@ -30,14 +30,14 @@ interface FloatingCanvasSpec {
 }
 
 const FLOATING_CANVASES: FloatingCanvasSpec[] = [
-  // Left field (aspect ratios matched to each artwork so zero white studio margins show)
+  // Left field (transparent mockups with authentic drop shadows floating directly on red backdrop)
   {
     id: 'float-left-top',
     productSlug: 'shri-siddhivinayak-floral-canvas',
     fallbackSrc: '/assets/aistudio/ganesh_ji_e78fd731.webp',
     alt: 'Shri Siddhivinayak Floral stretched canvas',
-    positionClass: 'top-[13%] left-[3%] sm:left-[4%] lg:left-[5%]',
-    sizeClass: 'w-14 h-[74px] sm:w-[74px] sm:h-[98px] lg:w-[86px] lg:h-[114px]',
+    positionClass: 'top-[10%] left-[2%] sm:left-[3%] lg:left-[4%]',
+    sizeClass: 'w-20 h-20 sm:w-28 sm:h-28 lg:w-36 lg:h-36',
     rotateDeg: -13,
     floatY: -10,
     duration: 3.5,
@@ -48,8 +48,8 @@ const FLOATING_CANVASES: FloatingCanvasSpec[] = [
     productSlug: 'surya-dev-madhubani-chariot-canvas',
     fallbackSrc: '/assets/aistudio/suryadevmadhu_a7e92a5e.webp',
     alt: 'Surya Dev Madhubani stretched canvas',
-    positionClass: 'hidden md:block top-[27%] left-[15%] lg:left-[17%]',
-    sizeClass: 'w-[58px] h-[76px] lg:w-[68px] lg:h-[90px]',
+    positionClass: 'hidden md:block top-[25%] left-[13%] lg:left-[15%]',
+    sizeClass: 'w-24 h-24 lg:w-28 lg:h-28',
     rotateDeg: 11,
     floatY: 9,
     duration: 4.1,
@@ -60,8 +60,8 @@ const FLOATING_CANVASES: FloatingCanvasSpec[] = [
     productSlug: 'seven-white-horses-golden-sunset-canvas',
     fallbackSrc: '/assets/aistudio/HORSE_EVE_MOCK_4d8ee12d.webp',
     alt: 'Seven White Horses Golden Sunset stretched canvas',
-    positionClass: 'hidden sm:block top-[48%] left-[2%] lg:left-[3%]',
-    sizeClass: 'w-24 h-16 lg:w-32 lg:h-[82px]',
+    positionClass: 'hidden sm:block top-[45%] left-[1.5%] lg:left-[2.5%]',
+    sizeClass: 'w-28 h-28 lg:w-36 lg:h-36',
     rotateDeg: -8,
     floatY: -11,
     duration: 4.4,
@@ -72,8 +72,8 @@ const FLOATING_CANVASES: FloatingCanvasSpec[] = [
     productSlug: 'madhubani-twin-peacocks-lotus-canvas',
     fallbackSrc: '/assets/aistudio/peamadhu1_ef27d6e4.webp',
     alt: 'Madhubani Twin Peacocks stretched canvas',
-    positionClass: 'hidden lg:block bottom-[16%] left-[3.5%]',
-    sizeClass: 'w-24 h-16',
+    positionClass: 'hidden lg:block bottom-[13%] left-[2.5%]',
+    sizeClass: 'w-28 h-28',
     rotateDeg: 14,
     floatY: 8,
     duration: 3.9,
@@ -86,8 +86,8 @@ const FLOATING_CANVASES: FloatingCanvasSpec[] = [
     productSlug: 'mahadev-dhyana-stretched-canvas',
     fallbackSrc: '/assets/aistudio/shiv_ji_2_738bda76.webp',
     alt: 'Mahadev Dhyana stretched canvas',
-    positionClass: 'top-[13%] right-[3%] sm:right-[5%] lg:right-[6%]',
-    sizeClass: 'w-14 h-[74px] sm:w-[74px] sm:h-[98px] lg:w-[86px] lg:h-[114px]',
+    positionClass: 'top-[10%] right-[2%] sm:right-[4%] lg:right-[5%]',
+    sizeClass: 'w-20 h-20 sm:w-28 sm:h-28 lg:w-36 lg:h-36',
     rotateDeg: 12,
     floatY: -10,
     duration: 3.8,
@@ -98,8 +98,8 @@ const FLOATING_CANVASES: FloatingCanvasSpec[] = [
     productSlug: 'shri-krishna-makhan-lotus-canvas',
     fallbackSrc: '/assets/aistudio/krishna_ji_5583ea1f.webp',
     alt: 'Shri Krishna Makhan and Lotus stretched canvas',
-    positionClass: 'hidden md:block top-[31%] right-[14%] lg:right-[16.5%]',
-    sizeClass: 'w-[58px] h-[78px] lg:w-[68px] lg:h-[92px]',
+    positionClass: 'hidden md:block top-[29%] right-[13%] lg:right-[15.5%]',
+    sizeClass: 'w-24 h-24 lg:w-28 lg:h-28',
     rotateDeg: -10,
     floatY: 9,
     duration: 4.3,
@@ -110,8 +110,8 @@ const FLOATING_CANVASES: FloatingCanvasSpec[] = [
     productSlug: 'sacred-kashi-ghats-sunrise-canvas',
     fallbackSrc: '/assets/aistudio/kashi_06e92db8.webp',
     alt: 'Sacred Kashi Ghats Sunrise stretched canvas',
-    positionClass: 'hidden sm:block top-[49%] right-[2.5%] lg:right-[3.5%]',
-    sizeClass: 'w-24 h-16 lg:w-32 lg:h-[82px]',
+    positionClass: 'hidden sm:block top-[46%] right-[1.5%] lg:right-[2.5%]',
+    sizeClass: 'w-28 h-28 lg:w-36 lg:h-36',
     rotateDeg: 9,
     floatY: -9,
     duration: 4.0,
@@ -122,8 +122,8 @@ const FLOATING_CANVASES: FloatingCanvasSpec[] = [
     productSlug: 'serene-marble-buddha-mandala-canvas',
     fallbackSrc: '/assets/aistudio/Free_Canvas_Mockup_1-Recovered_79dae295.webp',
     alt: 'Serene Marble Buddha Mandala stretched canvas',
-    positionClass: 'bottom-[9%] right-[4%] sm:right-[10%] lg:right-[18%]',
-    sizeClass: 'w-[66px] h-[86px] sm:w-[86px] sm:h-[114px] lg:w-[100px] lg:h-[132px]',
+    positionClass: 'bottom-[7%] right-[3%] sm:right-[9%] lg:right-[16%]',
+    sizeClass: 'w-24 h-24 sm:w-32 sm:h-32 lg:w-40 lg:h-40',
     rotateDeg: -7,
     floatY: 12,
     duration: 3.5,
@@ -354,14 +354,14 @@ export function MascotPosterHero({
                     onClick={() => handleOpenCanvas(item.productSlug)}
                     aria-label={`View ${label}`}
                     style={{ transform: `rotate(${item.rotateDeg}deg)` }}
-                    className={`pointer-events-auto group block ${item.sizeClass} rounded-[6px] overflow-hidden bg-[#0A0A0C] border-2 border-[#0A0A0C] shadow-[0_14px_28px_rgba(10,10,12,0.42)] hover:scale-110 hover:border-[#FFDA24] hover:shadow-[0_18px_32px_rgba(10,10,12,0.55)] hover:z-30 transition-all duration-300 focus-visible:outline-2 focus-visible:outline-[#FFDA24]`}
+                    className={`pointer-events-auto group block ${item.sizeClass} bg-transparent hover:scale-110 hover:z-30 transition-transform duration-300 focus-visible:outline-2 focus-visible:outline-[#FFDA24]`}
                   >
                     <img
                       src={src}
                       alt={item.alt}
                       loading="eager"
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover scale-[1.32] group-hover:scale-[1.4] transition-transform duration-300"
+                      className="w-full h-full object-contain drop-shadow-[0_10px_18px_rgba(10,10,12,0.28)] group-hover:drop-shadow-[0_16px_26px_rgba(10,10,12,0.45)] transition-all duration-300"
                     />
                   </button>
                 </div>

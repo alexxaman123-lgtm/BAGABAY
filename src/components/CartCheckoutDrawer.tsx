@@ -338,11 +338,12 @@ export function CartCheckoutDrawer({
                       key={`${item.productId}-${item.size}`}
                       className="bg-[#141418] border border-[#FFFFFF]/20 rounded-[14px] p-3.5 flex gap-3.5"
                     >
-                      <div className="w-20 h-20 rounded-[10px] overflow-hidden border border-[#FFFFFF]/20 bg-[#FFFFFF] shrink-0">
+                      <div className="w-20 h-20 bg-transparent shrink-0 flex items-center justify-center">
                         <ArtworkImage
                           src={item.imageUrl}
                           alt={item.title}
                           category={prod?.category}
+                          className="w-full h-full object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.55)]"
                         />
                       </div>
                       <div className="flex-1 min-w-0 flex flex-col justify-between">

@@ -109,11 +109,12 @@ export function SearchOverlay({
                       }}
                       className="flex items-center gap-4 text-left min-w-0 flex-1 group"
                     >
-                      <div className="w-16 h-16 rounded-[10px] border border-[#FFFFFF]/20 bg-[#FFFFFF] shrink-0 overflow-hidden">
+                      <div className="w-16 h-16 bg-transparent shrink-0 flex items-center justify-center">
                         <ArtworkImage
                           src={product.imageUrl}
                           alt={product.title}
                           category={product.category}
+                          className="w-full h-full object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.55)]"
                         />
                       </div>
                       <div className="min-w-0">
@@ -328,12 +329,13 @@ export function AccountDrawer({
                           onClose();
                           onSelectProduct(product);
                         }}
-                        className="w-16 h-16 rounded-[10px] border border-[#FFFFFF]/20 bg-[#FFFFFF] shrink-0 overflow-hidden"
+                        className="w-16 h-16 bg-transparent shrink-0 flex items-center justify-center"
                       >
                         <ArtworkImage
                           src={product.imageUrl}
                           alt={product.title}
                           category={product.category}
+                          className="w-full h-full object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.55)]"
                         />
                       </button>
                       <div className="flex-1 min-w-0 flex flex-col justify-between">

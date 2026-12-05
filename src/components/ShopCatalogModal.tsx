@@ -53,7 +53,7 @@ export function ShopCatalogModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-6xl max-h-[94vh] bg-[#0A0A0C] text-[#FFFFFF] border-2 border-[#FFDA24] sm:rounded-[20px] shadow-[8px_8px_0_#7C3AED] overflow-hidden flex flex-col">
+      <div className="relative w-full max-w-6xl max-h-[94vh] bg-[#1C1C24] text-[#FFFFFF] border-2 border-[#FFDA24] sm:rounded-[20px] shadow-[8px_8px_0_#7C3AED] overflow-hidden flex flex-col">
         {/* Top Bar */}
         <div className="px-4 sm:px-8 py-4 sm:py-5 bg-[#FFDA24] text-[#0A0A0C] border-b-2 border-[#0A0A0C] flex items-center justify-between gap-4">
           <div className="min-w-0">
@@ -136,12 +136,12 @@ export function ShopCatalogModal({
                       }}
                       className="w-full text-left block focus-visible:outline-2"
                     >
-                      <div className="aspect-square rounded-[14px] overflow-hidden border-2 border-[#FFFFFF]/20 bg-[#FFFFFF] group-hover:border-[#FFDA24] group-hover:shadow-[4px_4px_0_#7C3AED] group-hover:-translate-y-1 transition-all duration-300">
+                      <div className="aspect-square bg-transparent group-hover:-translate-y-1.5 transition-transform duration-300">
                         <ArtworkImage
                           src={product.imageUrl}
                           alt={product.title}
                           category={product.category}
-                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                          className="w-full h-full object-contain drop-shadow-[0_12px_18px_rgba(0,0,0,0.45)] group-hover:drop-shadow-[0_20px_26px_rgba(0,0,0,0.68)] transition-all duration-500 group-hover:scale-[1.04]"
                         />
                       </div>
                       <h3 className="mt-2.5 text-sm sm:text-base font-semibold text-[#FFFFFF] group-hover:text-[#FFDA24] leading-snug line-clamp-2 transition-colors">

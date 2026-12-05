@@ -839,11 +839,12 @@ export function AdminCrmView({
                             <tr key={product.id} className="hover:bg-neutral-50">
                               <td className="px-4 py-3">
                                 <div className="flex items-center gap-3">
-                                  <div className="w-10 h-12 rounded-md overflow-hidden bg-neutral-100 shrink-0">
+                                  <div className="w-12 h-12 bg-transparent shrink-0 flex items-center justify-center">
                                     <ArtworkImage
                                       src={product.imageUrl}
                                       alt={product.title}
                                       category={product.category}
+                                      className="w-full h-full object-contain"
                                     />
                                   </div>
                                   <div>

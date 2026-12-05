@@ -611,11 +611,11 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
           onShopCollection={openShopAll}
         />
 
-        {/* SECTION F — Featured Stretched Canvases (8 Primary Designs, 2-Column Mobile, Square Studio Cards) */}
+        {/* SECTION F — Featured Stretched Canvases (8 Primary Designs, 2-Column Mobile, Frameless Drop-Shadow Gallery) */}
         <section
           id="featured-artworks"
           aria-labelledby="featured-heading"
-          className="scroll-mt-20 bg-[#0A0A0C] text-[#FFFFFF] py-12 sm:py-16 lg:py-20 border-b border-[#FFDA24]/20"
+          className="scroll-mt-20 bg-[#1C1C24] text-[#FFFFFF] py-12 sm:py-16 lg:py-20 border-b border-[#FFDA24]/20"
         >
           <div className="max-w-[1360px] mx-auto px-4 sm:px-8 lg:px-12">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7 sm:mb-10">
@@ -653,18 +653,12 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
                 ref={featuredGridRef}
                 className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6"
               >
-                {featuredCanvases.map((product, idx) => {
+                {featuredCanvases.map((product) => {
                   const startPrice = Math.min(
                     product.variants['8x12'].priceInr,
                     product.variants['16x20'].priceInr,
                     product.variants['20x30'].priceInr
                   );
-                  const hoverShadow =
-                    idx % 3 === 0
-                      ? 'group-hover:shadow-[7px_7px_0_#FFDA24] group-hover:border-[#FFDA24]'
-                      : idx % 3 === 1
-                        ? 'group-hover:shadow-[7px_7px_0_#EF302B] group-hover:border-[#EF302B]'
-                        : 'group-hover:shadow-[7px_7px_0_#7C3AED] group-hover:border-[#7C3AED]';
 
                   return (
                     <article
@@ -677,18 +671,16 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
                         onClick={() => setSelectedProduct(product)}
                         className="w-full text-left block focus-visible:outline-2"
                       >
-                        <div
-                          className={`relative aspect-square rounded-[16px] overflow-hidden border-2 border-[#FFFFFF]/20 bg-[#FFFFFF] shadow-[4px_4px_0_#141418] group-hover:-translate-y-2 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${hoverShadow}`}
-                        >
+                        <div className="relative aspect-square bg-transparent group-hover:-translate-y-2 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]">
                           <ArtworkImage
                             src={product.imageUrl}
                             alt={product.title}
                             category={product.category}
-                            className="w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.06]"
+                            className="w-full h-full object-contain drop-shadow-[0_14px_20px_rgba(0,0,0,0.45)] group-hover:drop-shadow-[0_24px_30px_rgba(0,0,0,0.68)] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
                           />
                           <span
                             aria-hidden="true"
-                            className="pointer-events-none absolute inset-x-3 bottom-3 py-1.5 px-3 rounded-full bg-[#0A0A0C]/90 text-[#FFDA24] border border-[#FFDA24]/40 text-[11px] font-bold tracking-wide flex items-center justify-between opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-250 ease-out"
+                            className="pointer-events-none absolute inset-x-4 bottom-3 py-1.5 px-3 rounded-full bg-[#0A0A0C]/90 text-[#FFDA24] border border-[#FFDA24]/40 text-[11px] font-bold tracking-wide flex items-center justify-between opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-250 ease-out"
                           >
                             <span>Choose Size</span>
                             <ArrowRight className="w-3.5 h-3.5" />
