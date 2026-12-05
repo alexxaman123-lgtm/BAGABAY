@@ -257,28 +257,54 @@ export function loadStore(): StoreDatabase {
             if (cleaned !== p.zodiacSign) migrated = true;
             const seed = seedById.get(p.id);
             let nextImageUrl = p.imageUrl;
+            let nextStudioAngle = p.studioAngleUrl;
+            let nextStudioCloseup = p.studioCloseupUrl;
             let nextRoomMockup = p.roomMockupUrl;
-            let nextWallMockup = p.wallMockupUrl;
+            let nextRoomMockup2 = p.roomMockup2Url;
+            let nextPaperSpec = p.paperSpec;
             if (seed) {
               if (p.imageUrl.startsWith('/assets/aistudio/')) {
                 nextImageUrl = seed.imageUrl;
                 migrated = true;
               }
-              if (!nextRoomMockup && seed.roomMockupUrl) {
+              if (seed.studioAngleUrl && nextStudioAngle !== seed.studioAngleUrl) {
+                nextStudioAngle = seed.studioAngleUrl;
+                migrated = true;
+              }
+              if (seed.studioCloseupUrl && nextStudioCloseup !== seed.studioCloseupUrl) {
+                nextStudioCloseup = seed.studioCloseupUrl;
+                migrated = true;
+              }
+              if (
+                seed.roomMockupUrl &&
+                (!nextRoomMockup || nextRoomMockup.endsWith('-room.webp'))
+              ) {
                 nextRoomMockup = seed.roomMockupUrl;
                 migrated = true;
               }
-              if (!nextWallMockup && seed.wallMockupUrl) {
-                nextWallMockup = seed.wallMockupUrl;
+              if (seed.roomMockup2Url && nextRoomMockup2 !== seed.roomMockup2Url) {
+                nextRoomMockup2 = seed.roomMockup2Url;
+                migrated = true;
+              }
+              if (nextPaperSpec !== seed.paperSpec && nextPaperSpec.includes('1.5"')) {
+                nextPaperSpec = seed.paperSpec;
                 migrated = true;
               }
             }
+            const rest = { ...p } as Product & { wallMockupUrl?: string };
+            if ('wallMockupUrl' in rest) {
+              delete rest.wallMockupUrl;
+              migrated = true;
+            }
             return {
-              ...p,
+              ...rest,
               zodiacSign: cleaned,
               imageUrl: nextImageUrl,
+              studioAngleUrl: nextStudioAngle,
+              studioCloseupUrl: nextStudioCloseup,
               roomMockupUrl: nextRoomMockup,
-              wallMockupUrl: nextWallMockup,
+              roomMockup2Url: nextRoomMockup2,
+              paperSpec: nextPaperSpec,
               isBestSeller: Boolean(p.isBestSeller),
               isHotSelling: Boolean(p.isHotSelling),
             };

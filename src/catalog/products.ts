@@ -32,19 +32,23 @@ function buildVariants(prefix: string, p8: number, p16: number, p20: number): Pr
 function buildArtworkMedia(slug: string) {
   return {
     imageUrl: `/assets/designs/${slug}.webp`,
-    roomMockupUrl: `/assets/mockups/${slug}-room.webp`,
-    wallMockupUrl: `/assets/mockups/${slug}-wall.webp`,
+    studioAngleUrl: `/assets/mockups/${slug}-angle.webp`,
+    studioCloseupUrl: `/assets/mockups/${slug}-closeup.webp`,
+    roomMockupUrl: `/assets/mockups/${slug}-room1.webp`,
+    roomMockup2Url: `/assets/mockups/${slug}-room2.webp`,
   };
 }
 
 const STRETCHED_CANVAS_SPEC =
-  '380 GSM Gallery-Wrapped Stretched Canvas · Design Wrapped Around 1.5" Solid Pinewood Sides · Ready to Hang';
+  '380 GSM Gallery-Wrapped Stretched Canvas · Design Wrapped Around Sleek 0.75" Solid Pinewood Sides · Ready to Hang';
 
 /**
  * Shared source-of-truth catalog of BagaBay's 18 primary gallery-wrapped stretched canvases.
  * - imageUrl: pure edge-to-edge design artwork only (zero background) for the storefront grid.
- * - roomMockupUrl: gallery-wrapped stretched canvas mounted in a sunlit modern room.
- * - wallMockupUrl: 3/4-angle gallery-wrapped stretched canvas on a wall showing wrapped sides.
+ * - studioAngleUrl: crisp white-studio angled view showing full stretched canvas & sleek slim edges.
+ * - studioCloseupUrl: crisp white-studio corner macro highlighting the slim gallery-wrapped edge.
+ * - roomMockupUrl: stretched canvas mounted realistically in a modern living room.
+ * - roomMockup2Url: stretched canvas mounted realistically in a contemporary lounge wall setting.
  */
 export function createInitialProducts(): Product[] {
   return [

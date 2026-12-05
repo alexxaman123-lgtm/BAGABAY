@@ -24,8 +24,10 @@ export interface Product {
   description: string;
   paperSpec: string;
   imageUrl: string;
+  studioAngleUrl?: string;
+  studioCloseupUrl?: string;
   roomMockupUrl?: string;
-  wallMockupUrl?: string;
+  roomMockup2Url?: string;
   isInHouseExclusive: boolean;
   isFeatured: boolean;
   isBestSeller: boolean;

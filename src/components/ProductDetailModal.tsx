@@ -15,8 +15,9 @@ interface ProductDetailModalProps {
 const SIZE_ORDER: PrintSizeKey[] = ['8x12', '16x20', '20x30'];
 
 interface MockupSlide {
-  id: 'room' | 'wall';
+  id: 'angle' | 'closeup' | 'room1' | 'room2';
   label: string;
+  shortLabel: string;
   caption: string;
   src: string;
   alt: string;
@@ -45,8 +46,8 @@ export function ProductDetailModal({
     if (!product) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
-      if (e.key === 'ArrowRight') setActiveMockupIdx((prev) => (prev + 1) % 2);
-      if (e.key === 'ArrowLeft') setActiveMockupIdx((prev) => (prev + 1) % 2);
+      if (e.key === 'ArrowRight') setActiveMockupIdx((prev) => (prev + 1) % 4);
+      if (e.key === 'ArrowLeft') setActiveMockupIdx((prev) => (prev + 3) % 4);
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
@@ -56,18 +57,36 @@ export function ProductDetailModal({
 
   const mockupSlides: MockupSlide[] = [
     {
-      id: 'room',
-      label: 'Modern Room',
-      caption: 'Gallery-wrapped stretched canvas styled in a sunlit modern room',
-      src: product.roomMockupUrl || product.imageUrl,
-      alt: `${product.title} gallery-wrapped stretched canvas mounted in a modern living room`,
+      id: 'angle',
+      label: 'Angled View',
+      shortLabel: 'Angled',
+      caption: 'Full gallery-wrapped stretched canvas with sleek 0.75" slim wrapped edges',
+      src: product.studioAngleUrl || product.imageUrl,
+      alt: `${product.title} stretched canvas angled view on clean white studio surface`,
     },
     {
-      id: 'wall',
-      label: 'On a Wall',
-      caption: '3/4 wall view highlighting design stretched seamlessly across the 1.5" pinewood sides',
-      src: product.wallMockupUrl || product.imageUrl,
-      alt: `${product.title} gallery-wrapped stretched canvas on a wall showing wrapped side edges`,
+      id: 'closeup',
+      label: 'Corner Detail',
+      shortLabel: 'Corner',
+      caption: 'Close-up of crisp corner fold and continuous artwork stretched around slim sides',
+      src: product.studioCloseupUrl || product.imageUrl,
+      alt: `${product.title} stretched canvas close-up corner view showing slim wrapped side edge`,
+    },
+    {
+      id: 'room1',
+      label: 'Living Room',
+      shortLabel: 'Living Room',
+      caption: 'Mounted realistically on a modern living room wall with slim profile shadow',
+      src: product.roomMockupUrl || product.imageUrl,
+      alt: `${product.title} stretched canvas mounted on a modern living room wall`,
+    },
+    {
+      id: 'room2',
+      label: 'Lounge Wall',
+      shortLabel: 'Lounge',
+      caption: 'Styled in a contemporary lounge space above a fluted white-oak credenza',
+      src: product.roomMockup2Url || product.imageUrl,
+      alt: `${product.title} stretched canvas mounted on a modern lounge wall`,
     },
   ];
 
@@ -119,9 +138,9 @@ export function ProductDetailModal({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 items-stretch">
-          {/* Left Stretched-Canvas Mockup Gallery (Modern Room + Gallery Wall with Wrapped Sides) */}
-          <div className="md:col-span-7 bg-[#141418] border-b-2 md:border-b-0 md:border-r-2 border-[#FFFFFF]/12 flex flex-col">
-            <div className="relative flex-1 min-h-[300px] sm:min-h-[380px] aspect-[4/3] md:aspect-auto w-full bg-[#1C1C24] overflow-hidden">
+          {/* Left Stretched-Canvas 4-Mockup Gallery (2 White Studio + 2 Modern Room Walls) */}
+          <div className="md:col-span-7 bg-[#141418] border-b-2 md:border-b-0 md:border-r-2 border-[#FFFFFF]/12 flex flex-col justify-between">
+            <div className="relative w-full aspect-[4/3] bg-[#F2F3F5] overflow-hidden">
               <ArtworkImage
                 key={activeMockup.src}
                 src={activeMockup.src}
@@ -131,10 +150,10 @@ export function ProductDetailModal({
                 className="w-full h-full object-cover"
               />
 
-              {/* Subtle bottom gradient scrim for mockup view caption */}
+              {/* Subtle bottom gradient scrim for legible caption across both bright studio & room scenes */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#0A0A0C]/80 via-[#0A0A0C]/25 to-transparent"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#0A0A0C]/80 via-[#0A0A0C]/35 to-transparent"
               />
 
               {/* Prev / Next Mockup Controls */}
@@ -145,7 +164,7 @@ export function ProductDetailModal({
                     setActiveMockupIdx((prev) => (prev - 1 + mockupSlides.length) % mockupSlides.length)
                   }
                   aria-label="Previous mockup view"
-                  className="pointer-events-auto w-9 h-9 rounded-full bg-[#0A0A0C]/70 hover:bg-[#FFDA24] text-[#FFFFFF] hover:text-[#0A0A0C] border border-[#FFFFFF]/20 flex items-center justify-center transition-colors"
+                  className="pointer-events-auto w-9 h-9 rounded-full bg-[#0A0A0C]/75 hover:bg-[#FFDA24] text-[#FFFFFF] hover:text-[#0A0A0C] border border-[#FFFFFF]/25 flex items-center justify-center transition-colors"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -153,14 +172,14 @@ export function ProductDetailModal({
                   type="button"
                   onClick={() => setActiveMockupIdx((prev) => (prev + 1) % mockupSlides.length)}
                   aria-label="Next mockup view"
-                  className="pointer-events-auto w-9 h-9 rounded-full bg-[#0A0A0C]/70 hover:bg-[#FFDA24] text-[#FFFFFF] hover:text-[#0A0A0C] border border-[#FFFFFF]/20 flex items-center justify-center transition-colors"
+                  className="pointer-events-auto w-9 h-9 rounded-full bg-[#0A0A0C]/75 hover:bg-[#FFDA24] text-[#FFFFFF] hover:text-[#0A0A0C] border border-[#FFFFFF]/25 flex items-center justify-center transition-colors"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
 
               <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-3">
-                <p className="text-xs text-[#FFFFFF]/90 font-medium leading-snug">
+                <p className="text-xs text-[#FFFFFF]/95 font-medium leading-snug">
                   {activeMockup.caption}
                 </p>
                 <span className="text-[11px] font-bold text-[#FFDA24] tabular-nums whitespace-nowrap shrink-0">
@@ -169,11 +188,11 @@ export function ProductDetailModal({
               </div>
             </div>
 
-            {/* Dual Mockup Switcher Thumbnails (Modern Room & On a Wall) */}
+            {/* 4-Mockup Thumbnail Switcher (2 White Studio + 2 Modern Room Walls) */}
             <div
               role="tablist"
               aria-label={`Stretched canvas mockup views for ${product.title}`}
-              className="p-3.5 sm:p-4 bg-[#111116] border-t border-[#FFFFFF]/10 grid grid-cols-2 gap-3"
+              className="p-3 sm:p-4 bg-[#111116] border-t border-[#FFFFFF]/10 grid grid-cols-4 gap-2 sm:gap-2.5"
             >
               {mockupSlides.map((slide, idx) => {
                 const isActive = idx === activeMockupIdx;
@@ -183,14 +202,15 @@ export function ProductDetailModal({
                     type="button"
                     role="tab"
                     aria-selected={isActive}
+                    aria-label={slide.label}
                     onClick={() => setActiveMockupIdx(idx)}
-                    className={`flex items-center gap-3 p-2 rounded-[12px] border-2 text-left transition-all cursor-pointer ${
+                    className={`flex flex-col gap-1.5 p-1.5 rounded-[10px] border-2 text-left transition-all cursor-pointer ${
                       isActive
                         ? 'bg-[#1B1B23] border-[#FFDA24] text-[#FFFFFF]'
                         : 'bg-[#0E0E13] border-[#FFFFFF]/12 text-[#FFFFFF]/70 hover:border-[#FFFFFF]/35 hover:text-[#FFFFFF]'
                     }`}
                   >
-                    <div className="w-16 h-12 rounded-[7px] overflow-hidden shrink-0 bg-[#1C1C24]">
+                    <div className="w-full aspect-[4/3] rounded-[6px] overflow-hidden bg-[#F2F3F5]">
                       <ArtworkImage
                         src={slide.src}
                         alt={slide.label}
@@ -199,14 +219,9 @@ export function ProductDetailModal({
                         className="w-full h-full object-cover"
                       />
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-xs sm:text-[13px] font-bold leading-tight truncate">
-                        {slide.label}
-                      </p>
-                      <p className="text-[11px] text-[#FFFFFF]/55 mt-0.5 truncate">
-                        {slide.id === 'room' ? 'Living room scale' : 'Wrapped side depth'}
-                      </p>
-                    </div>
+                    <span className="text-[11px] font-bold leading-tight text-center truncate w-full">
+                      {slide.shortLabel}
+                    </span>
                   </button>
                 );
               })}

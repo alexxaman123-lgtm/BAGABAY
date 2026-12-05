@@ -239,7 +239,7 @@ test('aggregateCustomersFromOrders combines repeat customer spend', () => {
   assert.equal(customers[0].totalSpentInr, 3397);
 });
 
-test('bundled INITIAL_PRODUCTS catalog ships all 18 active canvases with pure designs plus room and wall stretched-canvas mockups', () => {
+test('bundled INITIAL_PRODUCTS catalog ships all 18 active canvases with pure designs plus 4 sleek stretched-canvas mockups each', () => {
   assert.equal(INITIAL_PRODUCTS.length, 18);
   assert.equal(INITIAL_PRODUCTS.filter((p) => p.status === 'active').length, 18);
   assert.equal(INITIAL_PRODUCTS.filter((p) => p.isFeatured).length, 8);
@@ -250,40 +250,37 @@ test('bundled INITIAL_PRODUCTS catalog ships all 18 active canvases with pure de
       `Expected pure design image on homepage for ${product.id}`
     );
     assert.ok(
-      product.roomMockupUrl && product.roomMockupUrl.startsWith('/assets/mockups/'),
-      `Expected modern room mockup for ${product.id}`
-    );
-    assert.ok(
-      product.wallMockupUrl && product.wallMockupUrl.startsWith('/assets/mockups/'),
-      `Expected gallery wall mockup for ${product.id}`
-    );
-    assert.ok(
       fs.existsSync(path.join(publicDir, product.imageUrl.replace(/^\//, ''))),
       `Missing design asset file for ${product.id}: ${product.imageUrl}`
-    );
-    assert.ok(
-      fs.existsSync(path.join(publicDir, product.roomMockupUrl.replace(/^\//, ''))),
-      `Missing room mockup asset file for ${product.id}: ${product.roomMockupUrl}`
-    );
-    assert.ok(
-      fs.existsSync(path.join(publicDir, product.wallMockupUrl.replace(/^\//, ''))),
-      `Missing wall mockup asset file for ${product.id}: ${product.wallMockupUrl}`
     );
     assert.equal(
       validateSafeImageUrl(product.imageUrl),
       true,
       `validateSafeImageUrl rejected design URL for ${product.id}`
     );
-    assert.equal(
-      validateSafeImageUrl(product.roomMockupUrl),
-      true,
-      `validateSafeImageUrl rejected room mockup URL for ${product.id}`
-    );
-    assert.equal(
-      validateSafeImageUrl(product.wallMockupUrl),
-      true,
-      `validateSafeImageUrl rejected wall mockup URL for ${product.id}`
-    );
+
+    const mockups: Array<[string, string | undefined]> = [
+      ['studioAngleUrl', product.studioAngleUrl],
+      ['studioCloseupUrl', product.studioCloseupUrl],
+      ['roomMockupUrl', product.roomMockupUrl],
+      ['roomMockup2Url', product.roomMockup2Url],
+    ];
+    for (const [field, url] of mockups) {
+      assert.ok(
+        url && url.startsWith('/assets/mockups/'),
+        `Expected ${field} mockup path for ${product.id}`
+      );
+      assert.ok(
+        fs.existsSync(path.join(publicDir, url.replace(/^\//, ''))),
+        `Missing ${field} asset file for ${product.id}: ${url}`
+      );
+      assert.equal(
+        validateSafeImageUrl(url),
+        true,
+        `validateSafeImageUrl rejected ${field} URL for ${product.id}`
+      );
+    }
+
     assert.ok(product.variants['8x12'].qikinkSku.length > 0);
     assert.ok(product.variants['16x20'].qikinkSku.length > 0);
     assert.ok(product.variants['20x30'].qikinkSku.length > 0);
