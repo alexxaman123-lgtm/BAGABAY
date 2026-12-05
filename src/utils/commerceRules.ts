@@ -49,14 +49,38 @@ export const PRINT_SIZE_SPECS: Record<
   },
 };
 
+export interface DiscountTier {
+  thresholdInr: number;
+  rate: number;
+  label: string;
+}
+
+export const DISCOUNT_TIERS: DiscountTier[] = [
+  { thresholdInr: 999, rate: 0.05, label: '5% OFF' },
+  { thresholdInr: 1499, rate: 0.1, label: '10% OFF' },
+  { thresholdInr: 2500, rate: 0.15, label: '15% OFF' },
+];
+
 export const BUNDLE_DISCOUNT_THRESHOLD_INR = 2500;
 export const BUNDLE_DISCOUNT_RATE = 0.15;
 export const FREE_SHIPPING_THRESHOLD_INR = 1499;
 export const FLAT_SHIPPING_INR = 99;
 
+export function getActiveDiscountTier(subtotalInr: number): DiscountTier | null {
+  let active: DiscountTier | null = null;
+  for (const tier of DISCOUNT_TIERS) {
+    if (subtotalInr >= tier.thresholdInr) {
+      active = tier;
+    }
+  }
+  return active;
+}
+
 export interface OrderPricingBreakdown {
   items: OrderLineItem[];
   subtotalInr: number;
+  discountRate: number;
+  discountTierLabel: string | null;
   discountInr: number;
   shippingInr: number;
   totalInr: number;
@@ -119,17 +143,18 @@ export function calculateOrderTotals(
   }
 
   const subtotalInr = items.reduce((sum, item) => sum + item.lineTotalInr, 0);
-  const discountInr =
-    subtotalInr >= BUNDLE_DISCOUNT_THRESHOLD_INR
-      ? Math.round(subtotalInr * BUNDLE_DISCOUNT_RATE)
-      : 0;
+  const activeTier = getActiveDiscountTier(subtotalInr);
+  const discountRate = activeTier ? activeTier.rate : 0;
+  const discountInr = activeTier ? Math.round(subtotalInr * activeTier.rate) : 0;
   const afterDiscount = subtotalInr - discountInr;
-  const shippingInr = afterDiscount >= FREE_SHIPPING_THRESHOLD_INR ? 0 : FLAT_SHIPPING_INR;
+  const shippingInr = subtotalInr >= FREE_SHIPPING_THRESHOLD_INR ? 0 : FLAT_SHIPPING_INR;
   const totalInr = afterDiscount + shippingInr;
 
   return {
     items,
     subtotalInr,
+    discountRate,
+    discountTierLabel: activeTier ? activeTier.label : null,
     discountInr,
     shippingInr,
     totalInr,

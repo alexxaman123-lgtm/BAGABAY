@@ -55,7 +55,7 @@ function createSeedOrders(): Order[] {
           unitPriceInr: 3299,
           quantity: 1,
           lineTotalInr: 3299,
-          imageUrl: '/assets/aistudio/HORSE_EVE_MOCK_4d8ee12d.webp',
+          imageUrl: '/assets/designs/seven-white-horses-golden-sunset-canvas.webp',
         },
       ],
       subtotalInr: 3299,
@@ -94,7 +94,7 @@ function createSeedOrders(): Order[] {
           unitPriceInr: 1999,
           quantity: 1,
           lineTotalInr: 1999,
-          imageUrl: '/assets/aistudio/ganesh_ji_e78fd731.webp',
+          imageUrl: '/assets/designs/shri-siddhivinayak-floral-canvas.webp',
         },
         {
           productId: 'prod-sacred-kashi-ghats-canvas',
@@ -104,7 +104,7 @@ function createSeedOrders(): Order[] {
           unitPriceInr: 3299,
           quantity: 1,
           lineTotalInr: 3299,
-          imageUrl: '/assets/aistudio/kashi_06e92db8.webp',
+          imageUrl: '/assets/designs/sacred-kashi-ghats-sunrise-canvas.webp',
         },
       ],
       subtotalInr: 5298,
@@ -140,7 +140,7 @@ function createSeedOrders(): Order[] {
           unitPriceInr: 1999,
           quantity: 1,
           lineTotalInr: 1999,
-          imageUrl: '/assets/aistudio/shiv_ji_2_738bda76.webp',
+          imageUrl: '/assets/designs/mahadev-dhyana-stretched-canvas.webp',
         },
       ],
       subtotalInr: 1999,
@@ -224,14 +224,18 @@ export function loadStore(): StoreDatabase {
         if (parsed.qikinkEnv !== 'live' && parsed.qikinkEnv !== 'sandbox') {
           parsed.qikinkEnv = 'sandbox';
         }
-        // Auto-migrate legacy placeholder catalog to the 18 primary stretched canvas mockups
+        // Auto-migrate legacy placeholder catalog to the 18 primary stretched canvases
         const validCats = new Set(['Astrological Artworks', 'Religious Artworks', 'God Artworks']);
         const hasLegacyCatalog =
           parsed.products.some((p) => !validCats.has(p.category)) ||
           parsed.products.some(
             (p) => p.id === 'prod-navagraha-mandala' || p.imageUrl.startsWith('slot:')
           ) ||
-          !parsed.products.some((p) => p.imageUrl.startsWith('/assets/aistudio/'));
+          !parsed.products.some(
+            (p) =>
+              p.imageUrl.startsWith('/assets/designs/') ||
+              p.imageUrl.startsWith('/assets/aistudio/')
+          );
 
         if (hasLegacyCatalog) {
           parsed.products = createInitialProducts();
@@ -246,18 +250,40 @@ export function loadStore(): StoreDatabase {
         } else {
           const signPrefixRe =
             /^(Aries|Taurus|Gemini|Cancer|Leo|Virgo|Libra|Scorpio|Sagittarius|Capricorn|Aquarius|Pisces)\s*·\s*/i;
-          let cleanedTags = false;
+          const seedById = new Map(createInitialProducts().map((item) => [item.id, item]));
+          let migrated = false;
           parsed.products = parsed.products.map((p) => {
             const cleaned = p.zodiacSign.replace(signPrefixRe, '');
-            if (cleaned !== p.zodiacSign) cleanedTags = true;
+            if (cleaned !== p.zodiacSign) migrated = true;
+            const seed = seedById.get(p.id);
+            let nextImageUrl = p.imageUrl;
+            let nextRoomMockup = p.roomMockupUrl;
+            let nextWallMockup = p.wallMockupUrl;
+            if (seed) {
+              if (p.imageUrl.startsWith('/assets/aistudio/')) {
+                nextImageUrl = seed.imageUrl;
+                migrated = true;
+              }
+              if (!nextRoomMockup && seed.roomMockupUrl) {
+                nextRoomMockup = seed.roomMockupUrl;
+                migrated = true;
+              }
+              if (!nextWallMockup && seed.wallMockupUrl) {
+                nextWallMockup = seed.wallMockupUrl;
+                migrated = true;
+              }
+            }
             return {
               ...p,
               zodiacSign: cleaned,
+              imageUrl: nextImageUrl,
+              roomMockupUrl: nextRoomMockup,
+              wallMockupUrl: nextWallMockup,
               isBestSeller: Boolean(p.isBestSeller),
               isHotSelling: Boolean(p.isHotSelling),
             };
           });
-          if (cleanedTags) {
+          if (migrated) {
             saveStore(parsed);
           }
         }

@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import type { Product, ZodiacCategory as ProductCategory } from '../types/commerce';
-import { formatInr } from '../utils/commerceRules';
-import { ArtworkImage } from './ArtworkImage';
+import type { PrintSizeKey, Product, ZodiacCategory as ProductCategory } from '../types/commerce';
+import { CanvasProductCard } from './CanvasProductCard';
 import { MixedHeadline } from './motion/MixedHeadline';
 
 interface ShopCatalogModalProps {
   open: boolean;
   products: Product[];
+  wishlistIds?: string[];
+  onToggleWishlist?: (productId: string) => void;
+  onSelectProduct?: (product: Product) => void;
   onClose: () => void;
-  onSelectProduct: (product: Product) => void;
+  onAddToCart: (productId: string, size: PrintSizeKey, quantity: number) => void;
 }
 
 const CATEGORIES: Array<'All' | ProductCategory> = [
@@ -22,8 +24,11 @@ const CATEGORIES: Array<'All' | ProductCategory> = [
 export function ShopCatalogModal({
   open,
   products,
-  onClose,
+  wishlistIds = [],
+  onToggleWishlist,
   onSelectProduct,
+  onClose,
+  onAddToCart,
 }: ShopCatalogModalProps) {
   const [selectedCategory, setSelectedCategory] = useState<'All' | ProductCategory>('All');
 
@@ -119,41 +124,23 @@ export function ShopCatalogModal({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-6">
-              {visibleProducts.map((product) => {
-                const startPrice = Math.min(
-                  product.variants['8x12'].priceInr,
-                  product.variants['16x20'].priceInr,
-                  product.variants['20x30'].priceInr
-                );
-                return (
-                  <article key={product.id} className="group">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        onSelectProduct(product);
-                      }}
-                      className="w-full text-left block focus-visible:outline-2"
-                    >
-                      <div className="aspect-square bg-transparent group-hover:-translate-y-1.5 transition-transform duration-300">
-                        <ArtworkImage
-                          src={product.imageUrl}
-                          alt={product.title}
-                          category={product.category}
-                          className="w-full h-full object-contain drop-shadow-[0_12px_18px_rgba(0,0,0,0.45)] group-hover:drop-shadow-[0_20px_26px_rgba(0,0,0,0.68)] transition-all duration-500 group-hover:scale-[1.04]"
-                        />
-                      </div>
-                      <h3 className="mt-2.5 text-sm sm:text-base font-semibold text-[#FFFFFF] group-hover:text-[#FFDA24] leading-snug line-clamp-2 transition-colors">
-                        {product.title}
-                      </h3>
-                      <p className="mt-1 text-sm font-bold text-[#FFDA24] tabular-nums">
-                        {formatInr(startPrice)}
-                      </p>
-                    </button>
-                  </article>
-                );
-              })}
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+              {visibleProducts.map((product) => (
+                <CanvasProductCard
+                  key={product.id}
+                  product={product}
+                  isWishlisted={wishlistIds.includes(product.id)}
+                  onToggleWishlist={onToggleWishlist}
+                  onOpenProduct={(p) => {
+                    onClose();
+                    onSelectProduct?.(p);
+                  }}
+                  onAddToCart={(productId, size, qty) => {
+                    onAddToCart(productId, size, qty);
+                    onClose();
+                  }}
+                />
+              ))}
             </div>
           )}
         </div>

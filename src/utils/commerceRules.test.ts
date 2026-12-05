@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   aggregateCustomersFromOrders,
   buildQikinkOrderPayload,
@@ -74,9 +76,31 @@ test('calculateOrderTotals applies 15% bundle discount above ₹2500 and free sh
     sampleProducts
   );
   assert.equal(result.subtotalInr, 3998);
+  assert.equal(result.discountRate, 0.15);
   assert.equal(result.discountInr, 600);
   assert.equal(result.shippingInr, 0);
   assert.equal(result.totalInr, 3398);
+});
+
+test('calculateOrderTotals applies progressive 5% (₹999) and 10% (₹1499) auto-discounts', () => {
+  const tier5 = calculateOrderTotals(
+    [{ productId: 'prod-leo', size: '16x20', quantity: 1 }],
+    sampleProducts
+  );
+  assert.equal(tier5.subtotalInr, 1299);
+  assert.equal(tier5.discountRate, 0.05);
+  assert.equal(tier5.discountInr, 65);
+  assert.equal(tier5.shippingInr, 99);
+
+  const tier10 = calculateOrderTotals(
+    [{ productId: 'prod-leo', size: '20x30', quantity: 1 }],
+    sampleProducts
+  );
+  assert.equal(tier10.subtotalInr, 1999);
+  assert.equal(tier10.discountRate, 0.1);
+  assert.equal(tier10.discountInr, 200);
+  assert.equal(tier10.shippingInr, 0);
+  assert.equal(tier10.totalInr, 1799);
 });
 
 test('generateQikinkOrderNumber stays strictly <= 15 characters', () => {
@@ -215,12 +239,51 @@ test('aggregateCustomersFromOrders combines repeat customer spend', () => {
   assert.equal(customers[0].totalSpentInr, 3397);
 });
 
-test('bundled INITIAL_PRODUCTS catalog ships all 18 active stretched canvases with valid SKUs and images', () => {
+test('bundled INITIAL_PRODUCTS catalog ships all 18 active canvases with pure designs plus room and wall stretched-canvas mockups', () => {
   assert.equal(INITIAL_PRODUCTS.length, 18);
   assert.equal(INITIAL_PRODUCTS.filter((p) => p.status === 'active').length, 18);
   assert.equal(INITIAL_PRODUCTS.filter((p) => p.isFeatured).length, 8);
+  const publicDir = path.resolve(process.cwd(), 'public');
   for (const product of INITIAL_PRODUCTS) {
-    assert.ok(product.imageUrl.startsWith('/assets/aistudio/'), `Expected local canvas image for ${product.id}`);
+    assert.ok(
+      product.imageUrl.startsWith('/assets/designs/'),
+      `Expected pure design image on homepage for ${product.id}`
+    );
+    assert.ok(
+      product.roomMockupUrl && product.roomMockupUrl.startsWith('/assets/mockups/'),
+      `Expected modern room mockup for ${product.id}`
+    );
+    assert.ok(
+      product.wallMockupUrl && product.wallMockupUrl.startsWith('/assets/mockups/'),
+      `Expected gallery wall mockup for ${product.id}`
+    );
+    assert.ok(
+      fs.existsSync(path.join(publicDir, product.imageUrl.replace(/^\//, ''))),
+      `Missing design asset file for ${product.id}: ${product.imageUrl}`
+    );
+    assert.ok(
+      fs.existsSync(path.join(publicDir, product.roomMockupUrl.replace(/^\//, ''))),
+      `Missing room mockup asset file for ${product.id}: ${product.roomMockupUrl}`
+    );
+    assert.ok(
+      fs.existsSync(path.join(publicDir, product.wallMockupUrl.replace(/^\//, ''))),
+      `Missing wall mockup asset file for ${product.id}: ${product.wallMockupUrl}`
+    );
+    assert.equal(
+      validateSafeImageUrl(product.imageUrl),
+      true,
+      `validateSafeImageUrl rejected design URL for ${product.id}`
+    );
+    assert.equal(
+      validateSafeImageUrl(product.roomMockupUrl),
+      true,
+      `validateSafeImageUrl rejected room mockup URL for ${product.id}`
+    );
+    assert.equal(
+      validateSafeImageUrl(product.wallMockupUrl),
+      true,
+      `validateSafeImageUrl rejected wall mockup URL for ${product.id}`
+    );
     assert.ok(product.variants['8x12'].qikinkSku.length > 0);
     assert.ok(product.variants['16x20'].qikinkSku.length > 0);
     assert.ok(product.variants['20x30'].qikinkSku.length > 0);

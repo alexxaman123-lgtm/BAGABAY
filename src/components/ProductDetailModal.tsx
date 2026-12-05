@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Heart, Minus, Plus, ShoppingBag, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Heart, Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import type { PrintSizeKey, Product } from '../types/commerce';
 import { formatInr, PRINT_SIZE_SPECS } from '../utils/commerceRules';
 import { ArtworkImage } from './ArtworkImage';
@@ -14,6 +14,14 @@ interface ProductDetailModalProps {
 
 const SIZE_ORDER: PrintSizeKey[] = ['8x12', '16x20', '20x30'];
 
+interface MockupSlide {
+  id: 'room' | 'wall';
+  label: string;
+  caption: string;
+  src: string;
+  alt: string;
+}
+
 export function ProductDetailModal({
   product,
   isWishlisted = false,
@@ -24,17 +32,21 @@ export function ProductDetailModal({
   const [selectedSize, setSelectedSize] = useState<PrintSizeKey>('16x20');
   const [quantity, setQuantity] = useState(1);
   const [addedFeedback, setAddedFeedback] = useState(false);
+  const [activeMockupIdx, setActiveMockupIdx] = useState(0);
 
   useEffect(() => {
     setSelectedSize('16x20');
     setQuantity(1);
     setAddedFeedback(false);
+    setActiveMockupIdx(0);
   }, [product]);
 
   useEffect(() => {
     if (!product) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowRight') setActiveMockupIdx((prev) => (prev + 1) % 2);
+      if (e.key === 'ArrowLeft') setActiveMockupIdx((prev) => (prev + 1) % 2);
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
@@ -42,6 +54,24 @@ export function ProductDetailModal({
 
   if (!product) return null;
 
+  const mockupSlides: MockupSlide[] = [
+    {
+      id: 'room',
+      label: 'Modern Room',
+      caption: 'Gallery-wrapped stretched canvas styled in a sunlit modern room',
+      src: product.roomMockupUrl || product.imageUrl,
+      alt: `${product.title} gallery-wrapped stretched canvas mounted in a modern living room`,
+    },
+    {
+      id: 'wall',
+      label: 'On a Wall',
+      caption: '3/4 wall view highlighting design stretched seamlessly across the 1.5" pinewood sides',
+      src: product.wallMockupUrl || product.imageUrl,
+      alt: `${product.title} gallery-wrapped stretched canvas on a wall showing wrapped side edges`,
+    },
+  ];
+
+  const activeMockup = mockupSlides[activeMockupIdx] ?? mockupSlides[0];
   const variant = product.variants[selectedSize];
   const sizeSpec = PRINT_SIZE_SPECS[selectedSize];
 
@@ -69,7 +99,7 @@ export function ProductDetailModal({
               onClick={() => onToggleWishlist(product.id)}
               aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
               aria-pressed={isWishlisted}
-              className="w-11 h-11 rounded-full bg-[#141418] border-2 border-[#FFFFFF]/25 flex items-center justify-center hover:border-[#FFDA24] transition-colors"
+              className="w-11 h-11 rounded-full bg-[#141418]/90 border-2 border-[#FFFFFF]/25 flex items-center justify-center hover:border-[#FFDA24] transition-colors"
             >
               <Heart
                 className={`w-4 h-4 ${
@@ -89,21 +119,104 @@ export function ProductDetailModal({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 items-stretch">
-          {/* Left Stretched Canvas Preview */}
-          <div className="md:col-span-6 bg-[radial-gradient(circle_at_58%_42%,#2E2E3A_0%,#1D1D26_68%,#15151C_100%)] border-b-2 md:border-b-0 md:border-r-2 border-[#FFFFFF]/12 aspect-square md:aspect-auto md:min-h-[540px] p-6 sm:p-10 relative flex items-center justify-center">
-            <ArtworkImage
-              src={product.imageUrl}
-              alt={`${product.title} gallery-wrapped stretched canvas`}
-              category={product.category}
-              loading="eager"
-              className="w-full h-full object-contain drop-shadow-[0_20px_30px_rgba(0,0,0,0.55)]"
-            />
+          {/* Left Stretched-Canvas Mockup Gallery (Modern Room + Gallery Wall with Wrapped Sides) */}
+          <div className="md:col-span-7 bg-[#141418] border-b-2 md:border-b-0 md:border-r-2 border-[#FFFFFF]/12 flex flex-col">
+            <div className="relative flex-1 min-h-[300px] sm:min-h-[380px] aspect-[4/3] md:aspect-auto w-full bg-[#1C1C24] overflow-hidden">
+              <ArtworkImage
+                key={activeMockup.src}
+                src={activeMockup.src}
+                alt={activeMockup.alt}
+                category={product.category}
+                loading="eager"
+                className="w-full h-full object-cover"
+              />
+
+              {/* Subtle bottom gradient scrim for mockup view caption */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#0A0A0C]/80 via-[#0A0A0C]/25 to-transparent"
+              />
+
+              {/* Prev / Next Mockup Controls */}
+              <div className="absolute inset-x-3 top-1/2 -translate-y-1/2 flex items-center justify-between pointer-events-none">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveMockupIdx((prev) => (prev - 1 + mockupSlides.length) % mockupSlides.length)
+                  }
+                  aria-label="Previous mockup view"
+                  className="pointer-events-auto w-9 h-9 rounded-full bg-[#0A0A0C]/70 hover:bg-[#FFDA24] text-[#FFFFFF] hover:text-[#0A0A0C] border border-[#FFFFFF]/20 flex items-center justify-center transition-colors"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveMockupIdx((prev) => (prev + 1) % mockupSlides.length)}
+                  aria-label="Next mockup view"
+                  className="pointer-events-auto w-9 h-9 rounded-full bg-[#0A0A0C]/70 hover:bg-[#FFDA24] text-[#FFFFFF] hover:text-[#0A0A0C] border border-[#FFFFFF]/20 flex items-center justify-center transition-colors"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-3">
+                <p className="text-xs text-[#FFFFFF]/90 font-medium leading-snug">
+                  {activeMockup.caption}
+                </p>
+                <span className="text-[11px] font-bold text-[#FFDA24] tabular-nums whitespace-nowrap shrink-0">
+                  {activeMockupIdx + 1} / {mockupSlides.length}
+                </span>
+              </div>
+            </div>
+
+            {/* Dual Mockup Switcher Thumbnails (Modern Room & On a Wall) */}
+            <div
+              role="tablist"
+              aria-label={`Stretched canvas mockup views for ${product.title}`}
+              className="p-3.5 sm:p-4 bg-[#111116] border-t border-[#FFFFFF]/10 grid grid-cols-2 gap-3"
+            >
+              {mockupSlides.map((slide, idx) => {
+                const isActive = idx === activeMockupIdx;
+                return (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveMockupIdx(idx)}
+                    className={`flex items-center gap-3 p-2 rounded-[12px] border-2 text-left transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-[#1B1B23] border-[#FFDA24] text-[#FFFFFF]'
+                        : 'bg-[#0E0E13] border-[#FFFFFF]/12 text-[#FFFFFF]/70 hover:border-[#FFFFFF]/35 hover:text-[#FFFFFF]'
+                    }`}
+                  >
+                    <div className="w-16 h-12 rounded-[7px] overflow-hidden shrink-0 bg-[#1C1C24]">
+                      <ArtworkImage
+                        src={slide.src}
+                        alt={slide.label}
+                        category={product.category}
+                        loading="eager"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-[13px] font-bold leading-tight truncate">
+                        {slide.label}
+                      </p>
+                      <p className="text-[11px] text-[#FFFFFF]/55 mt-0.5 truncate">
+                        {slide.id === 'room' ? 'Living room scale' : 'Wrapped side depth'}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Right Purchase Details (Specs live on PDP, keeping homepage clean) */}
-          <div className="md:col-span-6 p-5 sm:p-8 flex flex-col justify-between gap-6">
+          {/* Right Purchase Details */}
+          <div className="md:col-span-5 p-5 sm:p-7 flex flex-col justify-between gap-6">
             <div>
-              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#FFFFFF]/70 mb-2.5 pr-20 md:pr-12">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#FFFFFF]/70 mb-2 pr-20 md:pr-14">
                 <span>{product.category}</span>
                 <span aria-hidden="true">·</span>
                 <span className="text-[#FFDA24] font-semibold">{product.zodiacSign}</span>
@@ -111,20 +224,20 @@ export function ProductDetailModal({
 
               <h2
                 id="pdp-title"
-                className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-[#FFFFFF] leading-tight"
+                className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#FFFFFF] leading-tight"
               >
                 {product.title}
               </h2>
-              <p className="font-editorial-italic text-base sm:text-lg text-[#EF302B] mt-1">
+              <p className="font-editorial-italic text-base text-[#EF302B] mt-1">
                 {product.subtitle}
               </p>
 
-              <div className="mt-4 pb-4 border-b border-[#FFFFFF]/15 flex items-baseline gap-3">
+              <div className="mt-4 pb-4 border-b border-[#FFFFFF]/15 flex items-baseline justify-between gap-3">
                 <span className="font-display text-2xl sm:text-3xl font-bold text-[#FFDA24] tabular-nums">
                   {formatInr(variant.priceInr)}
                 </span>
-                <span className="text-xs text-[#FFFFFF]/65">
-                  Gallery-wrapped stretched canvas · Ready to hang
+                <span className="text-xs text-[#FFFFFF]/65 whitespace-nowrap">
+                  Stretched Canvas · Ready to Hang
                 </span>
               </div>
 
@@ -133,8 +246,8 @@ export function ProductDetailModal({
               </p>
 
               {/* Canvas Size Selector */}
-              <div className="mt-6">
-                <div className="flex items-center justify-between mb-2.5">
+              <div className="mt-5">
+                <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold tracking-[0.1em] uppercase text-[#FFFFFF]">
                     Select Canvas Size
                   </span>
@@ -143,7 +256,7 @@ export function ProductDetailModal({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-3 gap-2">
                   {SIZE_ORDER.map((sizeKey) => {
                     const v = product.variants[sizeKey];
                     const active = selectedSize === sizeKey;
@@ -152,13 +265,15 @@ export function ProductDetailModal({
                         key={sizeKey}
                         type="button"
                         onClick={() => setSelectedSize(sizeKey)}
-                        className={`min-h-[60px] px-3 py-2.5 rounded-[12px] border-2 text-left transition-all ${
+                        className={`min-h-[58px] px-2.5 py-2 rounded-[12px] border-2 text-left transition-all ${
                           active
                             ? 'bg-[#7C3AED] text-[#FFFFFF] border-[#FFDA24] shadow-[3px_3px_0_#FFDA24]'
                             : 'bg-[#141418] text-[#FFFFFF] border-[#FFFFFF]/20 hover:border-[#FFDA24]'
                         }`}
                       >
-                        <div className="text-sm font-bold whitespace-nowrap">{v.label}</div>
+                        <div className="text-xs sm:text-sm font-bold whitespace-nowrap">
+                          {v.label}
+                        </div>
                         <div
                           className={`text-xs font-semibold mt-0.5 tabular-nums ${
                             active ? 'text-[#FFDA24]' : 'text-[#FFFFFF]/70'
@@ -170,30 +285,30 @@ export function ProductDetailModal({
                     );
                   })}
                 </div>
-                <p className="text-xs text-[#FFFFFF]/65 mt-3">{product.paperSpec}</p>
+                <p className="text-xs text-[#FFFFFF]/65 mt-3 leading-relaxed">{product.paperSpec}</p>
               </div>
             </div>
 
             {/* Desktop Quantity & Primary CTA */}
-            <div className="hidden sm:flex pt-5 border-t border-[#FFFFFF]/15 flex-col gap-3">
+            <div className="hidden sm:flex pt-4 border-t border-[#FFFFFF]/15 flex-col gap-3">
               <div className="flex items-center gap-3">
                 <div className="inline-flex items-center rounded-[12px] border-2 border-[#FFFFFF]/25 bg-[#141418] overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                     aria-label="Decrease quantity"
-                    className="w-11 h-12 flex items-center justify-center text-[#FFFFFF] hover:bg-[#FFDA24] hover:text-[#0A0A0C]"
+                    className="w-10 h-12 flex items-center justify-center text-[#FFFFFF] hover:bg-[#FFDA24] hover:text-[#0A0A0C]"
                   >
                     <Minus className="w-4 h-4" />
                   </button>
-                  <span className="w-10 text-center text-sm font-bold tabular-nums">
+                  <span className="w-9 text-center text-sm font-bold tabular-nums">
                     {quantity}
                   </span>
                   <button
                     type="button"
                     onClick={() => setQuantity((q) => Math.min(20, q + 1))}
                     aria-label="Increase quantity"
-                    className="w-11 h-12 flex items-center justify-center text-[#FFFFFF] hover:bg-[#FFDA24] hover:text-[#0A0A0C]"
+                    className="w-10 h-12 flex items-center justify-center text-[#FFFFFF] hover:bg-[#FFDA24] hover:text-[#0A0A0C]"
                   >
                     <Plus className="w-4 h-4" />
                   </button>
@@ -202,7 +317,7 @@ export function ProductDetailModal({
                 <button
                   type="button"
                   onClick={handleAdd}
-                  className="flex-1 h-12 px-6 rounded-[12px] border-2 border-[#0A0A0C] bg-[#EF302B] hover:bg-[#FFDA24] text-[#FFFFFF] hover:text-[#0A0A0C] font-bold text-sm flex items-center justify-center gap-2 shadow-[4px_4px_0_#FFDA24] transition-colors whitespace-nowrap"
+                  className="flex-1 h-12 px-5 rounded-[12px] border-2 border-[#0A0A0C] bg-[#EF302B] hover:bg-[#FFDA24] text-[#FFFFFF] hover:text-[#0A0A0C] font-bold text-sm flex items-center justify-center gap-2 shadow-[4px_4px_0_#FFDA24] transition-colors whitespace-nowrap"
                 >
                   {addedFeedback ? (
                     <>
@@ -218,7 +333,7 @@ export function ProductDetailModal({
                 </button>
               </div>
               <p className="text-xs text-[#FFFFFF]/65">
-                15% off astrological bundles above ₹2,500 · Free India delivery above ₹1,499
+                Auto-discounts up to 15% off · Free India delivery above ₹1,499
               </p>
             </div>
           </div>

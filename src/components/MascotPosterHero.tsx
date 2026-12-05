@@ -30,12 +30,12 @@ interface FloatingCanvasSpec {
 }
 
 const FLOATING_CANVASES: FloatingCanvasSpec[] = [
-  // Left field (transparent mockups with authentic drop shadows floating directly on red backdrop)
+  // Left field (pure edge-to-edge designs floating directly on red backdrop)
   {
     id: 'float-left-top',
     productSlug: 'shri-siddhivinayak-floral-canvas',
-    fallbackSrc: '/assets/aistudio/ganesh_ji_e78fd731.webp',
-    alt: 'Shri Siddhivinayak Floral stretched canvas',
+    fallbackSrc: '/assets/designs/shri-siddhivinayak-floral-canvas.webp',
+    alt: 'Shri Siddhivinayak Floral design',
     positionClass: 'top-[10%] left-[2%] sm:left-[3%] lg:left-[4%]',
     sizeClass: 'w-20 h-20 sm:w-28 sm:h-28 lg:w-36 lg:h-36',
     rotateDeg: -13,
@@ -46,8 +46,8 @@ const FLOATING_CANVASES: FloatingCanvasSpec[] = [
   {
     id: 'float-left-upper',
     productSlug: 'surya-dev-madhubani-chariot-canvas',
-    fallbackSrc: '/assets/aistudio/suryadevmadhu_a7e92a5e.webp',
-    alt: 'Surya Dev Madhubani stretched canvas',
+    fallbackSrc: '/assets/designs/surya-dev-madhubani-chariot-canvas.webp',
+    alt: 'Surya Dev Madhubani design',
     positionClass: 'hidden md:block top-[25%] left-[13%] lg:left-[15%]',
     sizeClass: 'w-24 h-24 lg:w-28 lg:h-28',
     rotateDeg: 11,
@@ -58,8 +58,8 @@ const FLOATING_CANVASES: FloatingCanvasSpec[] = [
   {
     id: 'float-left-mid',
     productSlug: 'seven-white-horses-golden-sunset-canvas',
-    fallbackSrc: '/assets/aistudio/HORSE_EVE_MOCK_4d8ee12d.webp',
-    alt: 'Seven White Horses Golden Sunset stretched canvas',
+    fallbackSrc: '/assets/designs/seven-white-horses-golden-sunset-canvas.webp',
+    alt: 'Seven White Horses Golden Sunset design',
     positionClass: 'hidden sm:block top-[45%] left-[1.5%] lg:left-[2.5%]',
     sizeClass: 'w-28 h-28 lg:w-36 lg:h-36',
     rotateDeg: -8,
@@ -70,8 +70,8 @@ const FLOATING_CANVASES: FloatingCanvasSpec[] = [
   {
     id: 'float-left-low',
     productSlug: 'madhubani-twin-peacocks-lotus-canvas',
-    fallbackSrc: '/assets/aistudio/peamadhu1_ef27d6e4.webp',
-    alt: 'Madhubani Twin Peacocks stretched canvas',
+    fallbackSrc: '/assets/designs/madhubani-twin-peacocks-lotus-canvas.webp',
+    alt: 'Madhubani Twin Peacocks design',
     positionClass: 'hidden lg:block bottom-[13%] left-[2.5%]',
     sizeClass: 'w-28 h-28',
     rotateDeg: 14,
@@ -84,8 +84,8 @@ const FLOATING_CANVASES: FloatingCanvasSpec[] = [
   {
     id: 'float-right-top',
     productSlug: 'mahadev-dhyana-stretched-canvas',
-    fallbackSrc: '/assets/aistudio/shiv_ji_2_738bda76.webp',
-    alt: 'Mahadev Dhyana stretched canvas',
+    fallbackSrc: '/assets/designs/mahadev-dhyana-stretched-canvas.webp',
+    alt: 'Mahadev Dhyana design',
     positionClass: 'top-[10%] right-[2%] sm:right-[4%] lg:right-[5%]',
     sizeClass: 'w-20 h-20 sm:w-28 sm:h-28 lg:w-36 lg:h-36',
     rotateDeg: 12,
@@ -96,8 +96,8 @@ const FLOATING_CANVASES: FloatingCanvasSpec[] = [
   {
     id: 'float-right-upper',
     productSlug: 'shri-krishna-makhan-lotus-canvas',
-    fallbackSrc: '/assets/aistudio/krishna_ji_5583ea1f.webp',
-    alt: 'Shri Krishna Makhan and Lotus stretched canvas',
+    fallbackSrc: '/assets/designs/shri-krishna-makhan-lotus-canvas.webp',
+    alt: 'Shri Krishna Makhan and Lotus design',
     positionClass: 'hidden md:block top-[29%] right-[13%] lg:right-[15.5%]',
     sizeClass: 'w-24 h-24 lg:w-28 lg:h-28',
     rotateDeg: -10,
@@ -108,8 +108,8 @@ const FLOATING_CANVASES: FloatingCanvasSpec[] = [
   {
     id: 'float-right-mid',
     productSlug: 'sacred-kashi-ghats-sunrise-canvas',
-    fallbackSrc: '/assets/aistudio/kashi_06e92db8.webp',
-    alt: 'Sacred Kashi Ghats Sunrise stretched canvas',
+    fallbackSrc: '/assets/designs/sacred-kashi-ghats-sunrise-canvas.webp',
+    alt: 'Sacred Kashi Ghats Sunrise design',
     positionClass: 'hidden sm:block top-[46%] right-[1.5%] lg:right-[2.5%]',
     sizeClass: 'w-28 h-28 lg:w-36 lg:h-36',
     rotateDeg: 9,
@@ -120,8 +120,8 @@ const FLOATING_CANVASES: FloatingCanvasSpec[] = [
   {
     id: 'float-right-foreground',
     productSlug: 'serene-marble-buddha-mandala-canvas',
-    fallbackSrc: '/assets/aistudio/Free_Canvas_Mockup_1-Recovered_79dae295.webp',
-    alt: 'Serene Marble Buddha Mandala stretched canvas',
+    fallbackSrc: '/assets/designs/serene-marble-buddha-mandala-canvas.webp',
+    alt: 'Serene Marble Buddha Mandala design',
     positionClass: 'bottom-[7%] right-[3%] sm:right-[9%] lg:right-[16%]',
     sizeClass: 'w-24 h-24 sm:w-32 sm:h-32 lg:w-40 lg:h-40',
     rotateDeg: -7,

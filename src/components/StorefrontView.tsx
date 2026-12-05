@@ -13,7 +13,6 @@ import {
   X,
 } from 'lucide-react';
 import type { CartItem, PrintSizeKey, Product } from '../types/commerce';
-import { formatInr } from '../utils/commerceRules';
 import { SmoothScrollProvider, useSmoothScroll } from './motion/SmoothScrollProvider';
 import { MixedHeadline } from './motion/MixedHeadline';
 import { MagneticButton } from './motion/MagneticButton';
@@ -23,7 +22,7 @@ import { TopHeroCarousel } from './TopHeroCarousel';
 import { HeroSlideshow } from './HeroSlideshow';
 import { BrandMarquee } from './BrandMarquee';
 import { FourPointStar, RadiantSunDoodle, SaturnDoodle } from './CelestialDoodles';
-import { ArtworkImage } from './ArtworkImage';
+import { CanvasProductCard } from './CanvasProductCard';
 import { ProductDetailModal } from './ProductDetailModal';
 import { CartCheckoutDrawer } from './CartCheckoutDrawer';
 import { AccountDrawer, SearchOverlay } from './AccountSearchOverlays';
@@ -274,6 +273,7 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
       return [...prev, { productId, size, quantity }];
     });
     setSelectedProduct(null);
+    setShopModalOpen(false);
     setCartOpen(true);
   };
 
@@ -418,7 +418,7 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
             </nav>
           </div>
 
-          {/* Center Zone: Stacked Expressive BagaBay Wordmark */}
+          {/* Center Zone: Straight Single-Line BagaBay Wordmark */}
           <div className="flex justify-center">
             <a
               href="#top"
@@ -426,13 +426,10 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
                 e.preventDefault();
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="inline-flex flex-col items-center leading-[0.86] font-display font-extrabold tracking-tight text-[#FFFFFF] hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0 -rotate-2"
+              className="inline-flex items-center gap-1.5 font-display text-xl sm:text-2xl font-extrabold uppercase tracking-[0.02em] leading-none text-[#FFFFFF] hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0"
             >
-              <span className="text-lg sm:text-xl uppercase tracking-[0.02em]">Baga</span>
-              <span className="inline-flex items-center gap-1 text-xl sm:text-2xl uppercase tracking-[-0.02em]">
-                <span>Bay</span>
-                <FourPointStar className="w-3.5 h-3.5" fill="#FFDA24" />
-              </span>
+              <span>BagaBay</span>
+              <FourPointStar className="w-3.5 h-3.5 shrink-0" fill="#FFDA24" />
             </a>
           </div>
 
@@ -635,7 +632,7 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
                 />
               </div>
               <p className="text-sm text-[#FFFFFF]/70 max-w-xs">
-                Stretched on solid pinewood and ready to hang. Tap any canvas to choose your size.
+                Tap any design to preview stretched canvas room &amp; wall mockups, or pick a size to add straight to cart.
               </p>
             </div>
 
@@ -651,51 +648,18 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
             ) : (
               <div
                 ref={featuredGridRef}
-                className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6"
+                className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-7"
               >
-                {featuredCanvases.map((product) => {
-                  const startPrice = Math.min(
-                    product.variants['8x12'].priceInr,
-                    product.variants['16x20'].priceInr,
-                    product.variants['20x30'].priceInr
-                  );
-
-                  return (
-                    <article
-                      key={product.id}
-                      data-artwork-card="true"
-                      className="group will-change-transform"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setSelectedProduct(product)}
-                        className="w-full text-left block focus-visible:outline-2"
-                      >
-                        <div className="relative aspect-square bg-transparent group-hover:-translate-y-2 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]">
-                          <ArtworkImage
-                            src={product.imageUrl}
-                            alt={product.title}
-                            category={product.category}
-                            className="w-full h-full object-contain drop-shadow-[0_14px_20px_rgba(0,0,0,0.45)] group-hover:drop-shadow-[0_24px_30px_rgba(0,0,0,0.68)] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]"
-                          />
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-x-4 bottom-3 py-1.5 px-3 rounded-full bg-[#0A0A0C]/90 text-[#FFDA24] border border-[#FFDA24]/40 text-[11px] font-bold tracking-wide flex items-center justify-between opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-250 ease-out"
-                          >
-                            <span>Choose Size</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </span>
-                        </div>
-                        <h3 className="mt-3 text-sm sm:text-base font-semibold text-[#FFFFFF] group-hover:text-[#FFDA24] leading-snug line-clamp-2 transition-colors duration-200">
-                          {product.title}
-                        </h3>
-                        <p className="mt-1 text-sm sm:text-[15px] font-bold text-[#FFDA24] tabular-nums">
-                          {formatInr(startPrice)}
-                        </p>
-                      </button>
-                    </article>
-                  );
-                })}
+                {featuredCanvases.map((product) => (
+                  <CanvasProductCard
+                    key={product.id}
+                    product={product}
+                    isWishlisted={wishlistIds.includes(product.id)}
+                    onToggleWishlist={toggleWishlist}
+                    onOpenProduct={(p) => setSelectedProduct(p)}
+                    onAddToCart={handleAddToCart}
+                  />
+                ))}
               </div>
             )}
 
@@ -934,8 +898,11 @@ function StorefrontInner({ products, loading }: StorefrontViewProps) {
       <ShopCatalogModal
         open={shopModalOpen}
         products={activeProducts}
-        onClose={() => setShopModalOpen(false)}
+        wishlistIds={wishlistIds}
+        onToggleWishlist={toggleWishlist}
         onSelectProduct={(p) => setSelectedProduct(p)}
+        onClose={() => setShopModalOpen(false)}
+        onAddToCart={handleAddToCart}
       />
 
       {/* Product Detail Page Modal (with Sticky Mobile Add to Cart) */}
