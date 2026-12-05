@@ -8,26 +8,20 @@ import type {
   CartItem,
   Order,
   OrderStatus,
-  PrintSizeKey,
   Product,
   ShippingAddress,
-  ZodiacCategory,
 } from './src/types/commerce';
 import {
   aggregateCustomersFromOrders,
   buildQikinkOrderPayload,
   calculateOrderTotals,
   generateQikinkOrderNumber,
-  PRINT_SIZE_SPECS,
-  validateSafeImageUrl,
   validateShippingAddress,
 } from './src/utils/commerceRules';
 import {
   sanitizeEmail,
-  sanitizeMultilineText,
   sanitizePhone,
   sanitizePinCode,
-  sanitizeSku,
   sanitizeText,
 } from './src/utils/sanitize';
 import {
@@ -56,17 +50,13 @@ import {
   verifyOrderOwnership,
 } from './server/security';
 
+import { parseProductBody } from './server/product';
+
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 const UPLOADS_DIR = path.resolve(process.cwd(), 'public', 'uploads');
 const MAX_UPLOAD_BYTES = 6 * 1024 * 1024; // 6 MB
-
-const VALID_CATEGORIES: ZodiacCategory[] = [
-  'Astrological Artworks',
-  'Religious Artworks',
-  'God Artworks',
-];
 
 const VALID_ORDER_STATUSES: OrderStatus[] = [
   'pending',
@@ -103,94 +93,6 @@ function noStoreCache(_req: Request, res: Response, next: NextFunction): void {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   res.setHeader('Pragma', 'no-cache');
   next();
-}
-
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
-}
-
-function parseProductBody(
-  body: Record<string, unknown>,
-  existing?: Product
-): Product | { error: string } {
-  const title = sanitizeText(body.title, 80);
-  const subtitle = sanitizeText(body.subtitle, 120);
-  const zodiacSign = sanitizeText(body.zodiacSign, 40);
-  const description = sanitizeMultilineText(body.description, 800);
-  const paperSpec =
-    sanitizeText(body.paperSpec, 120) ||
-    '380 GSM Gallery-Wrapped Stretched Canvas · Solid Pinewood Frame · Ready to Hang';
-  const imageUrl = typeof body.imageUrl === 'string' ? body.imageUrl.trim() : '';
-  const category = VALID_CATEGORIES.includes(body.category as ZodiacCategory)
-    ? (body.category as ZodiacCategory)
-    : 'Astrological Artworks';
-  const status = body.status === 'draft' ? 'draft' : 'active';
-  const isInHouseExclusive = body.isInHouseExclusive !== false;
-  const isFeatured = Boolean(body.isFeatured ?? true);
-  const isBestSeller = Boolean(body.isBestSeller);
-  const isHotSelling = Boolean(body.isHotSelling);
-
-  if (title.length < 2 || title.length > 80) {
-    return { error: 'Artwork title must be between 2 and 80 characters.' };
-  }
-  if (zodiacSign.length < 2 || zodiacSign.length > 40) {
-    return { error: 'Please specify a theme or deity/sign label (2–40 chars).' };
-  }
-  if (!validateSafeImageUrl(imageUrl)) {
-    return { error: 'Image must be an uploaded design, a studio slot, or a valid public https:// URL.' };
-  }
-
-  const rawVariants = (body.variants || {}) as Record<
-    string,
-    { priceInr?: unknown; qikinkSku?: unknown; inStock?: unknown }
-  >;
-  const sizes: PrintSizeKey[] = ['8x12', '16x20', '20x30'];
-  const variants = {} as Product['variants'];
-
-  for (const size of sizes) {
-    const incoming = rawVariants[size] || {};
-    const priceNum = Number(incoming.priceInr);
-    if (!Number.isFinite(priceNum) || priceNum < 99 || priceNum > 99999) {
-      return { error: `Price for ${PRINT_SIZE_SPECS[size].label} must be between ₹99 and ₹99,999.` };
-    }
-    const cleanedSku = sanitizeSku(incoming.qikinkSku);
-    const sku =
-      cleanedSku || `BB-${slugify(title).slice(0, 5).toUpperCase() || 'ART'}-${size.toUpperCase()}`;
-
-    variants[size] = {
-      size,
-      label: PRINT_SIZE_SPECS[size].label,
-      dimensionsCm: PRINT_SIZE_SPECS[size].dimensionsCm,
-      priceInr: Math.round(priceNum),
-      qikinkSku: sku,
-      inStock: incoming.inStock !== false,
-    };
-  }
-
-  return {
-    id: existing ? existing.id : `prod-${crypto.randomBytes(4).toString('hex')}`,
-    slug: existing ? existing.slug : slugify(title) || `art-${Date.now()}`,
-    title,
-    subtitle: subtitle || `${zodiacSign} Exclusive Wall Print`,
-    zodiacSign,
-    category,
-    description:
-      description ||
-      'Exclusive in-house artwork designed by the BagaBay studio and printed on gallery-wrapped stretched canvas.',
-    paperSpec,
-    imageUrl,
-    isInHouseExclusive,
-    isFeatured,
-    isBestSeller,
-    isHotSelling,
-    status,
-    variants,
-    createdAt: existing ? existing.createdAt : new Date().toISOString(),
-  };
 }
 
 async function startServer(): Promise<void> {
@@ -272,6 +174,10 @@ async function startServer(): Promise<void> {
   );
 
   // --- Public Storefront API ---
+  app.get('/api/checkout/status', (_req, res) => {
+    res.json({ enabled: true, codOnly: false });
+  });
+
   app.get('/api/products', (_req, res) => {
     const db = loadStore();
     const activeProducts = db.products.filter((p) => p.status === 'active');

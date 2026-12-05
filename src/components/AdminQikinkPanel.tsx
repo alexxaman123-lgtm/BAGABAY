@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CheckCircle2, Code2, RefreshCw, Server, XCircle } from 'lucide-react';
 import type { Order, Product, QikinkStatusSummary } from '../types/commerce';
 import { buildQikinkOrderPayload, formatInr } from '../utils/commerceRules';
@@ -24,6 +24,8 @@ export function AdminQikinkPanel({
     message: string;
     baseUrl: string;
   } | null>(null);
+  const [creatingTest, setCreatingTest] = useState(false);
+  const testKey = useRef<string | null>(null);
   const [togglingAuto, setTogglingAuto] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string>(orders[0]?.id || '');
 
@@ -58,6 +60,31 @@ export function AdminQikinkPanel({
       });
     } finally {
       setTesting(false);
+    }
+  };
+
+  const handleCreateSandboxOrder = async () => {
+    setCreatingTest(true);
+    setTestResult(null);
+    testKey.current ??= crypto.randomUUID();
+    try {
+      const response = await fetch('/api/admin/orders/sandbox', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': testKey.current },
+      });
+      const result = (await response.json()) as { order?: Order; error?: string };
+      if (!response.ok || !result.order) {
+        setTestResult({ ok: false, message: result.error || 'Could not create the sandbox order.', baseUrl: '' });
+        return;
+      }
+      testKey.current = null;
+      setSelectedOrderId(result.order.id);
+      setTestResult({ ok: true, message: `Test order #${result.order.orderNumber} saved. Open it in Orders to send it to Qikink Sandbox.`, baseUrl: '' });
+      onRefresh();
+    } catch {
+      setTestResult({ ok: false, message: 'Could not confirm the saved test order. Try again.', baseUrl: '' });
+    } finally {
+      setCreatingTest(false);
     }
   };
 
@@ -116,6 +143,14 @@ export function AdminQikinkPanel({
             </div>
           </div>
 
+          <div className="flex flex-wrap gap-2">
+          {qikink.sandboxOnly && (
+            <button type="button" onClick={handleCreateSandboxOrder}
+              disabled={creatingTest || !qikink.sandboxSkuConfigured}
+              className="h-10 px-4 rounded-xl border border-neutral-300 disabled:opacity-60 text-xs font-bold">
+              {creatingTest ? 'Creating…' : 'Create Sandbox Test Order'}
+            </button>
+          )}
           <button
             type="button"
             onClick={handleTestConnection}
@@ -125,6 +160,7 @@ export function AdminQikinkPanel({
             <RefreshCw className={`w-3.5 h-3.5 ${testing ? 'animate-spin' : ''}`} />
             {testing ? 'Testing Token...' : 'Test Fulfillment Connection'}
           </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-5">
@@ -140,6 +176,7 @@ export function AdminQikinkPanel({
           </div>
           <div>
             <p className="text-xs text-neutral-500">Environment</p>
+            {qikink.sandboxOnly ? <p className="text-sm font-bold mt-1">Sandbox</p> : (
             <div className="mt-1 inline-flex rounded-lg border border-neutral-300 overflow-hidden">
               <button
                 type="button"
@@ -166,11 +203,13 @@ export function AdminQikinkPanel({
                 Live
               </button>
             </div>
+            )}
           </div>
           <div>
             <p className="text-xs text-neutral-500">Client ID (Masked)</p>
             <p className="text-sm font-mono text-neutral-900 mt-1">{qikink.clientIdMasked}</p>
           </div>
+          {!qikink.sandboxOnly && (
           <div>
             <p className="text-xs text-neutral-500">Auto-Push New Orders</p>
             <div className="mt-1 flex items-center gap-2">
@@ -190,8 +229,12 @@ export function AdminQikinkPanel({
               </button>
             </div>
           </div>
+          )}
         </div>
 
+        {qikink.sandboxOnly && !qikink.sandboxSkuConfigured && (
+          <p className="mt-4 text-sm text-neutral-600">Set QIKINK_SANDBOX_SKU in Cloudflare to create a test order.</p>
+        )}
         {testResult && (
           <div
             role="status"
@@ -207,13 +250,14 @@ export function AdminQikinkPanel({
               <XCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
             )}
             <div>
-              <p className="font-semibold">{testResult.ok ? 'Connection Verified' : 'Action Required'}</p>
+              <p className="font-semibold">{testResult.ok ? 'Success' : 'Action Required'}</p>
               <p className="mt-0.5 leading-relaxed">{testResult.message}</p>
             </div>
           </div>
         )}
       </div>
 
+      {!qikink.sandboxOnly && (
       {/* Step-by-Step Setup & Launch Blueprint */}
       <div className="bg-white rounded-xl border border-neutral-200 p-6">
         <h3 className="font-display text-base font-extrabold text-neutral-950">
@@ -253,6 +297,7 @@ export function AdminQikinkPanel({
           </li>
         </ol>
       </div>
+      )}
 
       {/* SKU Mapping Table + Live Payload Inspector */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
