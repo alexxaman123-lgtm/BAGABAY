@@ -22,6 +22,7 @@ export interface InfoPageMeta {
   title: string;
   subtitle: string;
   lastUpdated: string;
+  effectiveDate?: string;
   summaryPoints: string[];
   sections: PolicySection[];
 }
@@ -46,6 +47,8 @@ export const STORE_LEGAL_ENTITY = {
   lastUpdated: 'December 2026',
 };
 
+const POLICY_EFFECTIVE_DATE = '6 December 2026';
+
 export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
   'privacy-policy': {
     slug: 'privacy-policy',
@@ -57,8 +60,9 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
     subtitle:
       'How BagaBay collects, uses, safeguards, and respects your personal information across India.',
     lastUpdated: STORE_LEGAL_ENTITY.lastUpdated,
+    effectiveDate: POLICY_EFFECTIVE_DATE,
     summaryPoints: [
-      'We only collect details strictly needed to craft, ship, and support your canvas order.',
+      'We use contact and delivery details to fulfill orders and respond to support requests.',
       'Payment card and UPI credentials are never stored on BagaBay servers.',
       'We never sell, rent, or trade your personal contact information to third parties.',
     ],
@@ -66,12 +70,13 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
       {
         heading: '01. Information We Collect',
         paragraphs: [
-          'When you browse BagaBay (bagabay.com), place an order, look up an order status, or contact our support team, we collect only the information required to fulfill your request reliably.',
+          'When you browse BagaBay (bagabay.com), place or look up an order, or contact our support team, we collect information needed to operate the store, fulfill your order, and help with your request.',
         ],
         bullets: [
           'Contact & Delivery Details: Full name, email address, 10-digit Indian mobile number, complete shipping address, city, state, and 6-digit PIN code.',
           'Order Information: Selected stretched canvas artworks, sizes (8×12", 16×20", or 20×30"), quantities, order number, and payment method (Prepaid or Cash on Delivery).',
-          'Browser Preferences: Saved wishlist selections stored locally on your own device via browser storage so your favorite artworks remain accessible between visits.',
+          'Support Messages: The contact and order details you provide when you email us, along with any information or photos you share about your request.',
+          'Browser Storage: Wishlist selections are saved on your device so you can access them between visits.',
         ],
       },
       {
@@ -81,38 +86,39 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
         ],
         bullets: [
           'Printing, hand-stretching, packing, and dispatching your custom canvas orders across India.',
-          'Sending order confirmations, shipping updates, delivery alerts, and Cash on Delivery (COD) verification messages.',
-          'Verifying ownership when you check your order status or request a 7-day damage replacement or refund.',
+          'Communicating with you about your order, delivery, or payment method when needed.',
+          'Verifying your order when you check its status or request help with a damaged delivery, defect, or refund.',
           'Preventing fraudulent orders, unauthorized account access, and payment abuse.',
         ],
       },
       {
         heading: '03. Payment Security',
         paragraphs: [
-          'All prepaid transactions (UPI, Credit/Debit Cards, NetBanking, and Wallets) are encrypted in transit via HTTPS/TLS and processed through PCI-DSS compliant Indian payment gateway partners. BagaBay does not collect, view, or store your full card number, CVV, bank credentials, or UPI PIN.',
+          'BagaBay records the payment method selected for your order. If you pay through a third-party payment service, that provider handles the payment details. BagaBay does not collect or store full card numbers, CVVs, banking passwords, or UPI PINs.',
         ],
       },
       {
         heading: '04. Sharing with Trusted Fulfillment Partners',
         paragraphs: [
-          'We do not sell or monetize customer data. We share strictly necessary delivery details only with vetted operational partners under confidentiality obligations:',
+          'We do not sell personal information. We share information needed to provide our services or meet our legal obligations.',
         ],
         bullets: [
           'Studio & Print Fulfillment Partners: To produce, quality-check, and pack your gallery-wrapped stretched canvases.',
-          'Courier & Logistics Carriers: To deliver parcels to your doorstep and provide shipment tracking across Indian PIN codes.',
+          'Courier & Logistics Carriers: To deliver parcels and provide tracking where available.',
+          'Website & Payment Service Providers: To deliver site resources or process payments where applicable.',
           'Legal & Regulatory Authorities: Only when required by applicable Indian law, court order, or valid governmental request.',
         ],
       },
       {
         heading: '05. Cookies & Local Storage',
         paragraphs: [
-          'BagaBay uses essential browser storage to keep your shopping bag and saved wishlist intact while you explore the collection. You may clear browser storage or disable cookies in your browser settings at any time without blocking storefront browsing.',
+          'BagaBay uses browser storage to remember your wishlist on this device. You can clear that storage in your browser settings. The site also loads fonts from an external provider, which may receive technical information such as your IP address when your browser requests those resources.',
         ],
       },
       {
         heading: '06. Data Retention & Your Rights (DPDP Act, 2023)',
         paragraphs: [
-          'We retain order and invoicing records for the duration required under Indian tax, accounting, and consumer protection regulations. In accordance with India’s Digital Personal Data Protection Act, 2023 (DPDP Act), you have the right to request access to, correction of, or erasure of your personal data, or to withdraw consent for promotional messages.',
+          'We keep order and invoicing records for as long as needed to fulfill orders, resolve disputes, and meet applicable tax, accounting, and consumer protection obligations. You may ask us to access, correct, or delete your personal information, or to withdraw consent where processing relies on your consent. We handle requests under applicable law, including the Digital Personal Data Protection Act, 2023 (DPDP Act), as its provisions come into effect.',
           `To exercise any privacy right or contact our Grievance Officer, email ${STORE_LEGAL_ENTITY.supportEmail} with the subject line "Privacy Request" and your order email or mobile number. We respond within 24 business hours and resolve formal grievances within statutory timelines.`,
         ],
       },
@@ -155,7 +161,7 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
         ],
         bullets: [
           'Progressive Cart Discounts: 5% off on orders above ₹999, 10% off on orders above ₹1,499, and 15% off on orders above ₹2,500 apply automatically at checkout without coupon codes.',
-          'Shipping Charges: Free pan-India delivery on orders above ₹1,499; flat ₹99 standard shipping on orders below ₹1,499.',
+          'Shipping Charges: Free standard shipping at a merchandise subtotal of ₹1,499 or more before discounts. Standard shipping is ₹99 below that amount.',
           'Payment Modes: We accept Prepaid online payments and Cash on Delivery (COD) across serviceable Indian PIN codes. BagaBay reserves the right to verify COD orders via phone or SMS before studio dispatch.',
         ],
       },
@@ -191,16 +197,17 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
     subtitle:
       'Made-to-order stretched canvases packed with gallery-grade protection and delivered across India.',
     lastUpdated: STORE_LEGAL_ENTITY.lastUpdated,
+    effectiveDate: POLICY_EFFECTIVE_DATE,
     summaryPoints: [
-      'Free pan-India shipping on orders above ₹1,499 (₹99 flat below ₹1,499).',
-      'Printed, hand-stretched, and dispatched within 48 business hours.',
-      'Delivered in 3–5 business days (metros) and 5–7 business days (rest of India).',
+      'Free shipping on serviceable orders with a merchandise subtotal of ₹1,499 or more before discounts. Shipping is ₹99 below that amount.',
+      'Estimated dispatch within 2 business days of order confirmation.',
+      'After dispatch, allow 3–5 business days for major metros, 5–7 for other cities, or 7–10 for remote locations.',
     ],
     sections: [
       {
         heading: '01. Studio Processing & Dispatch Time',
         paragraphs: [
-          'Each BagaBay stretched canvas is printed to order on 380 GSM archival canvas, hand-stretched onto a sleek 0.75-inch solid pinewood stretcher frame, inspected for crisp corner folds, and dispatched within 48 business hours (2 business days) of order confirmation, excluding Sundays and national public holidays.',
+          'We print, stretch, and inspect each canvas to order. We aim to dispatch within 2 business days (48 business hours) of order confirmation, excluding Sundays and national public holidays. Transit estimates start after dispatch.',
         ],
       },
       {
@@ -220,8 +227,8 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
           'We keep shipping straightforward with zero hidden handling fees:',
         ],
         bullets: [
-          'Orders above ₹1,499: FREE pan-India shipping.',
-          'Orders below ₹1,499: Flat ₹99 shipping charge across India.',
+          'Free standard shipping on serviceable orders with a merchandise subtotal of ₹1,499 or more before discounts.',
+          'A flat ₹99 standard shipping charge applies below that subtotal.',
           'Both Prepaid and Cash on Delivery (COD) orders qualify for the same transparent shipping rates.',
         ],
       },
@@ -234,7 +241,7 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
       {
         heading: '05. Order Tracking & Delivery Attempts',
         paragraphs: [
-          'As soon as your canvas leaves our studio, tracking details are emailed to your checkout email address. You can also check real-time status anytime using the "Track an Order" drawer with your BagaBay Order Number and email/phone.',
+          'Use the "Track an Order" option with your BagaBay order number and the email address or mobile number you used at checkout. Contact BagaBay support if you need a courier tracking number or if your order is past its estimated delivery date.',
           'Courier partners make up to 3 delivery attempts. Please ensure your 10-digit mobile number and complete address with PIN code are accurate at checkout. If a parcel returns to origin (RTO) due to an incorrect address or unanswered delivery attempts, we can arrange re-dispatch upon confirmation of updated address details.',
         ],
       },
@@ -249,42 +256,49 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
     kicker: '7-Day Damage Protection',
     title: 'Refund, Return & Cancellation Policy',
     subtitle:
-      'Hassle-free 7-day replacements for damaged or defective deliveries, clear cancellation windows, and transparent refund timelines.',
+      'How to report a damaged or faulty canvas, request an eligible refund, or cancel an order before production.',
     lastUpdated: STORE_LEGAL_ENTITY.lastUpdated,
+    effectiveDate: POLICY_EFFECTIVE_DATE,
     summaryPoints: [
-      '7-day free replacement or full refund for transit damage, print defects, or wrong items.',
+      'For delivered orders, we offer a free replacement or a refund for damage or defects. Your legal rights also apply.',
       'Free cancellation within 6 hours of ordering before custom studio printing begins.',
       'Approved refunds settle in 5–7 business days to your original payment method or UPI/bank.',
     ],
     sections: [
       {
-        heading: '01. 7-Day Damage & Defect Replacement Guarantee',
+        heading: '01. Damaged or Faulty Artwork',
         paragraphs: [
-          'Your wall art should arrive spotless. If your BagaBay stretched canvas arrives with transit damage, frame breakage, a printing defect, or if you received the wrong artwork or size, we will arrange a free priority replacement or full refund.',
+          'If your canvas arrives damaged or faulty, contact us to request a free replacement or a full refund. Transit damage, a broken frame, and printing defects are examples of eligible issues.',
         ],
         bullets: [
-          `Report Window: Email ${STORE_LEGAL_ENTITY.supportEmail} within 7 calendar days of delivery.`,
-          'Verification Proof: Attach your Order Number along with 2–3 clear photos (or a brief unboxing video) showing the outer shipping box and the affected canvas area.',
-          'Fast Resolution: Once verified (typically within 24 business hours), we dispatch a brand-new replacement at zero extra cost or initiate your refund.',
+          `Email ${STORE_LEGAL_ENTITY.supportEmail} within 7 calendar days of delivery so we can review the issue promptly. This reporting window does not limit rights under applicable law.`,
+          'Include your order number, a short description, and clear photos of the canvas and packaging if available.',
+          'If we need the affected item returned for an approved claim, we will provide return instructions and cover the return shipping.',
         ],
       },
       {
         heading: '02. Made-to-Order Return Policy',
         paragraphs: [
-          'Because every BagaBay canvas is individually printed and hand-stretched to order in your selected size (8×12", 16×20", or 20×30"), we do not accept general returns or exchanges for change of mind or incorrect size selection once the order has been dispatched. Please review the centimeter dimensions listed on every product card before placing your order.',
+          'Each canvas is made to order. We do not accept post-delivery returns, exchanges, or refunds for change of mind, personal preference, or an artwork or size you selected by mistake.',
         ],
       },
       {
-        heading: '03. Order Cancellation Policy',
+        heading: '03. Your Consumer Rights',
+        paragraphs: [
+          'Your rights under applicable consumer protection law still apply, including where you receive the wrong item, the item materially differs from what was advertised or agreed, or a delivery misses the stated schedule in circumstances where the law provides a remedy.',
+        ],
+      },
+      {
+        heading: '04. Order Cancellation Policy',
         paragraphs: [
           'You may request a full cancellation free of charge within 6 hours of placing your order, provided your artwork has not yet entered studio printing or been handed to the courier.',
           `To cancel, email ${STORE_LEGAL_ENTITY.supportEmail} with your Order Number and "Cancel Order" in the subject line. Orders that have already entered production or shipped cannot be cancelled.`,
         ],
       },
       {
-        heading: '04. Refund Processing Timelines',
+        heading: '05. Refund Processing Timelines',
         paragraphs: [
-          'Once a cancellation or damaged-item refund is approved, refunds are processed smoothly:',
+          'We aim to process approved refunds within 5–7 business days. Your payment provider may need additional time to post the credit.',
         ],
         bullets: [
           'Prepaid Orders (UPI, Cards, NetBanking): Credited back to the original payment source within 5–7 business days (subject to your bank’s clearing cycle).',
@@ -304,8 +318,9 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
     subtitle:
       'Good vibes. Great walls. An in-house Indian art studio crafting gallery-wrapped devotional, Vastu, and cosmic stretched canvases.',
     lastUpdated: STORE_LEGAL_ENTITY.lastUpdated,
+    effectiveDate: POLICY_EFFECTIVE_DATE,
     summaryPoints: [
-      '100% original in-house astrological, devotional, and contemporary Indian artworks.',
+      'Around 90% of our designs are created in-house and available exclusively through BagaBay.',
       '380 GSM archival matte canvas hand-stretched over sleek 0.75" solid pinewood frames.',
       'Continuous side-wrapped edges delivered ready to hang across India.',
     ],
@@ -314,7 +329,7 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
         heading: '01. Why We Started BagaBay',
         paragraphs: [
           'Modern Indian homes deserve wall art that feels deeply rooted in culture, devotion, and Vastu symbolism — without looking dated or mass-produced. BagaBay was created to bridge timeless sacred iconography with clean contemporary gallery presentation.',
-          'From serene portraits of Mahadev, Shri Ganesha, Maa Lakshmi, and Shri Krishna to auspicious Vastu Seven Horses, Sacred Kashi Ghats, Madhubani folk motifs, and modern meditative ink studies, every edition in our 18-piece collection is curated and finished in-house.',
+          'Our collection spans portraits of Mahadev, Shri Ganesha, Maa Lakshmi, and Shri Krishna, along with Vastu Seven Horses, Kashi Ghats, Madhubani-inspired designs, and meditative ink studies. Most designs come from our own studio.',
         ],
       },
       {
@@ -419,14 +434,14 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: 'Shipping & Delivery',
     question: 'How do the automatic cart discounts and free shipping work?',
     answer:
-      'Discounts unlock automatically in your cart with zero coupon codes: get 5% off above ₹999, 10% off above ₹1,499, and 15% off above ₹2,500. Pan-India shipping is completely free on orders above ₹1,499 (flat ₹99 below ₹1,499).',
+      'Discounts unlock automatically in your cart with zero coupon codes: get 5% off above ₹999, 10% off above ₹1,499, and 15% off above ₹2,500. Standard shipping is free at a merchandise subtotal of ₹1,499 or more before discounts and ₹99 below that amount.',
   },
   {
     id: 'delivery-time',
     category: 'Shipping & Delivery',
     question: 'How fast will my order arrive across India?',
     answer:
-      'Your canvas is printed, stretched, quality-checked, and dispatched within 48 business hours. Delivery typically takes 3–5 business days for metro cities and 5–7 business days for the rest of India.',
+      'We aim to dispatch within 2 business days of order confirmation. After dispatch, delivery typically takes 3–5 business days for major metros, 5–7 for other cities, and 7–10 for remote locations.',
   },
   {
     id: 'cod-prepaid',
@@ -440,7 +455,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: 'Orders & Refunds',
     question: 'What if my canvas arrives damaged during shipping?',
     answer:
-      'You are covered by our 7-Day Damage & Defect Replacement Guarantee. Email hello@bagabay.in within 7 days of delivery with your Order Number and photos of the package/artwork, and we will ship a free replacement or process a full refund within 5–7 business days.',
+      `Email ${STORE_LEGAL_ENTITY.supportEmail} within 7 calendar days of delivery with your order number and photos if available. We offer a free replacement or refund for eligible damage or defects. Your legal rights also apply.`,
   },
   {
     id: 'cancel-order',
