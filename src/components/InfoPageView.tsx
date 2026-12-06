@@ -348,7 +348,7 @@ export function InfoPageView({
                     <MapPin className="w-5 h-5 text-[#FFDA24]" />
                     <h2 className="font-display text-base font-bold text-[#FFFFFF]">Shipping Coverage</h2>
                     <p className="text-sm text-[#FFFFFF]/85">Pan-India Fulfillment</p>
-                    <p className="text-xs text-[#FFFFFF]/65">Prepaid &amp; COD nationwide</p>
+                    <p className="text-xs text-[#FFFFFF]/65">Online payments nationwide</p>
                   </div>
                 </div>
 
