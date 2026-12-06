@@ -189,7 +189,7 @@ export function buildQikinkOrderPayload(
     gateway: order.gateway,
     total_order_value: String(Math.round(order.totalInr)),
     line_items: order.items.map((item) => ({
-      search_from_my_products: env === 'live' ? 1 : 0,
+      search_from_my_products: env === 'live' || order.isTest === true ? 1 : 0,
       sku: item.sku,
       quantity: String(item.quantity),
       price: String(Math.round(item.unitPriceInr)),
