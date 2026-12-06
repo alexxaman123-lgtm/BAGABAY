@@ -445,10 +445,10 @@ export function AdminProductModal({
                       onChange={(e) =>
                         setVariants((prev) => ({
                           ...prev,
-                          [sizeKey]: { ...prev[sizeKey], qikinkSku: e.target.value.toUpperCase() },
+                          [sizeKey]: { ...prev[sizeKey], qikinkSku: e.target.value },
                         }))
                       }
-                      className="w-full h-9 px-2.5 rounded-lg bg-white border border-neutral-300 text-xs font-mono uppercase"
+                      className="w-full h-9 px-2.5 rounded-lg bg-white border border-neutral-300 text-xs font-mono"
                     />
                   </div>
                 </div>

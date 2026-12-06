@@ -61,7 +61,11 @@ export function parseProductBody(
     if (!Number.isFinite(priceNum) || priceNum < 99 || priceNum > 99999) {
       return { error: `Price for ${PRINT_SIZE_SPECS[size].label} must be between ₹99 and ₹99,999.` };
     }
-    const cleanedSku = sanitizeSku(incoming.qikinkSku);
+    const inputSku = incoming.qikinkSku;
+    const cleanedSku = sanitizeSku(inputSku);
+    if (inputSku != null && inputSku !== '' && !cleanedSku) {
+      return { error: `Enter a valid fulfillment SKU for ${PRINT_SIZE_SPECS[size].label}. Copy the exact Store SKU from Qikink.` };
+    }
     const sku =
       cleanedSku || `BB-${slugify(title).slice(0, 5).toUpperCase() || 'ART'}-${size.toUpperCase()}`;
 
