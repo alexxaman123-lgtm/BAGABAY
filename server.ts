@@ -175,7 +175,7 @@ async function startServer(): Promise<void> {
 
   // --- Public Storefront API ---
   app.get('/api/checkout/status', (_req, res) => {
-    res.json({ enabled: true, codOnly: false });
+    res.json({ enabled: false, codOnly: false, onlineOnly: true, mode: 'test' });
   });
 
   app.get('/api/products', (_req, res) => {
@@ -218,114 +218,8 @@ async function startServer(): Promise<void> {
     });
   });
 
-  app.post('/api/orders', orderCreateLimiter, async (req, res) => {
-    try {
-      const body = (req.body || {}) as {
-        items?: CartItem[];
-        shippingAddress?: Partial<ShippingAddress>;
-        gateway?: unknown;
-      };
-
-      if (!Array.isArray(body.items) || body.items.length === 0) {
-        res.status(400).json({ error: 'Your bag is empty.' });
-        return;
-      }
-
-      const addrError = validateShippingAddress(body.shippingAddress || {});
-      if (addrError) {
-        res.status(400).json({ error: addrError });
-        return;
-      }
-
-      const gateway = body.gateway === 'COD' ? 'COD' : 'Prepaid';
-      const db = loadStore();
-      const pricing = calculateOrderTotals(body.items, db.products);
-
-      const seq = db.orderSequence;
-      db.orderSequence += 1;
-      const orderNumber = generateQikinkOrderNumber(seq);
-      const nowIso = new Date().toISOString();
-
-      const addr = body.shippingAddress as ShippingAddress;
-      const sanitizedAddress: ShippingAddress = {
-        firstName: sanitizeText(addr.firstName, 60),
-        lastName: sanitizeText(addr.lastName, 60),
-        email: sanitizeEmail(addr.email),
-        phone: sanitizePhone(addr.phone),
-        address1: sanitizeText(addr.address1, 160),
-        address2: sanitizeText(addr.address2 || '', 120),
-        city: sanitizeText(addr.city, 80),
-        province: sanitizeText(addr.province, 80),
-        zip: sanitizePinCode(addr.zip),
-        countryCode: 'IN',
-      };
-
-      const order: Order = {
-        id: `ord-${crypto.randomBytes(5).toString('hex')}`,
-        orderNumber,
-        createdAt: nowIso,
-        gateway,
-        status: 'pending',
-        items: pricing.items,
-        subtotalInr: pricing.subtotalInr,
-        discountInr: pricing.discountInr,
-        shippingInr: pricing.shippingInr,
-        totalInr: pricing.totalInr,
-        shippingAddress: sanitizedAddress,
-        qikinkSyncState: 'not_synced',
-      };
-
-      if (db.autoSyncQikink) {
-        const syncResult = await dispatchOrderToQikink(order, db.qikinkEnv, false);
-        order.qikinkSyncState = syncResult.syncState;
-        order.qikinkOrderId = syncResult.qikinkOrderId;
-        order.qikinkLastResponse = syncResult.message;
-        if (syncResult.ok) {
-          order.status = 'synced_to_qikink';
-          order.qikinkSyncedAt = new Date().toISOString();
-        }
-      }
-
-      db.orders.unshift(order);
-      const itemSummary = order.items
-        .map((i) => `${i.quantity}× ${i.title} (${i.size}")`)
-        .join(', ');
-
-      db.notifications.unshift({
-        id: `notif-${crypto.randomBytes(4).toString('hex')}`,
-        type: 'new_order',
-        title: `New Order #${order.orderNumber}`,
-        message: `${order.shippingAddress.firstName} ${order.shippingAddress.lastName} ordered ${itemSummary} — ₹${order.totalInr.toLocaleString('en-IN')} (${order.gateway}).`,
-        orderId: order.id,
-        orderNumber: order.orderNumber,
-        createdAt: nowIso,
-        read: false,
-      });
-
-      saveStore(db);
-
-      // Return customer-safe order receipt without internal fulfillment diagnostics
-      res.status(201).json({
-        order: {
-          id: order.id,
-          orderNumber: order.orderNumber,
-          createdAt: order.createdAt,
-          gateway: order.gateway,
-          status: order.status,
-          items: order.items,
-          subtotalInr: order.subtotalInr,
-          discountInr: order.discountInr,
-          shippingInr: order.shippingInr,
-          totalInr: order.totalInr,
-          shippingAddress: order.shippingAddress,
-          qikinkSyncState: order.qikinkSyncState,
-        },
-      });
-    } catch (err) {
-      res.status(400).json({
-        error: err instanceof Error ? err.message : 'Could not create order.',
-      });
-    }
+  app.post('/api/orders', orderCreateLimiter, (_req, res) => {
+    res.status(503).json({ error: 'Online payments run on the deployed Cloudflare Worker.' });
   });
 
   // --- Admin Auth API ---
