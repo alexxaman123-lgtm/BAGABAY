@@ -340,10 +340,10 @@ export function AdminProductModal({
                     className="h-9 px-3.5 rounded-lg bg-[#141210] hover:bg-neutral-800 disabled:opacity-60 text-[#FFD426] text-xs font-bold inline-flex items-center gap-1.5"
                   >
                     <Upload className="w-3.5 h-3.5" />
-                    <span>{uploading ? 'Uploading...' : 'Upload Your Design / Mockup'}</span>
+                    <span>{uploading ? 'Uploading...' : 'Upload Product Image or Mockup'}</span>
                   </button>
                   <span className="text-[11px] text-neutral-500">
-                    PNG, JPG, or WEBP (max 6 MB)
+                    PNG, JPG, or WEBP up to 6 MB. Anyone with the image link can view it.
                   </span>
                 </div>
 
