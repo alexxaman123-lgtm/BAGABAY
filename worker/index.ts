@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AdminNotification, CartItem, Order, OrderStatus, QikinkOrderPayload, ShippingAddress } from '../src/types/commerce';
 import { aggregateCustomersFromOrders, buildQikinkOrderPayload, calculateOrderTotals, validateSafeImageUrl, validateShippingAddress } from '../src/utils/commerceRules';
@@ -5,11 +6,24 @@ import { sanitizeEmail, sanitizePhone, sanitizePinCode, sanitizeText } from '../
 import { INITIAL_PRODUCTS } from '../src/catalog/products';
 import { parseProductBody } from '../server/product';
 import { dispatchOrderToQikink, getQikinkStatusSummary, testQikinkConnection } from '../server/qikink';
-import { verifyOrderOwnership } from '../server/security';
+import { verifyImageMagicBytes, verifyOrderOwnership } from '../server/security';
 import { initializeDatabase, notificationStatement, readCatalog, readOrder, writeCatalogOverride, type Database, type StoredOrder } from './database';
+
+interface StoredArtwork {
+  body?: ReadableStream;
+  httpEtag: string;
+  size: number;
+}
+
+interface ArtworkBucket {
+  put(key: string, bytes: Uint8Array, options: { httpMetadata: { contentType: string } }): Promise<unknown>;
+  get(key: string): Promise<StoredArtwork | null>;
+  head(key: string): Promise<StoredArtwork | null>;
+}
 
 interface Env {
   DB: Database;
+  ARTWORK_MEDIA?: ArtworkBucket;
   ASSETS: { fetch(request: Request): Promise<Response> };
   API_RATE_LIMIT: { limit(options: { key: string }): Promise<{ success: boolean }> };
   ADMIN_PASSWORD?: string;
@@ -23,6 +37,13 @@ interface Env {
 const ADMIN_DOMAIN = 'admin@bagabay.in';
 const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
 const MAX_JSON_BYTES = 100 * 1024;
+const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
+const MAX_UPLOAD_JSON_BYTES = Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 1024;
+const IMAGE_CONTENT_TYPES = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  webp: 'image/webp',
+} as const;
 const ORDER_STATUSES: OrderStatus[] = ['pending', 'synced_to_qikink', 'in_production', 'shipped', 'delivered', 'cancelled'];
 const TEST_ADDRESS: ShippingAddress = {
   firstName: 'BagaBay', lastName: 'Sandbox Test', email: 'order-test@example.com', phone: '9999999999',
@@ -45,11 +66,11 @@ function json(value: unknown, status = 200, headers?: HeadersInit): Response {
   return Response.json(value, { status, headers: responseHeaders });
 }
 
-async function readBody<T extends object>(request: Request): Promise<T> {
+async function readBody<T extends object>(request: Request, maxBytes = MAX_JSON_BYTES): Promise<T> {
   if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
     throw new ApiError(415, 'Send this request as JSON.');
   }
-  if (Number(request.headers.get('Content-Length')) > MAX_JSON_BYTES) {
+  if (Number(request.headers.get('Content-Length')) > maxBytes) {
     throw new ApiError(413, 'This request is too large.');
   }
   const reader = request.body?.getReader();
@@ -61,7 +82,7 @@ async function readBody<T extends object>(request: Request): Promise<T> {
     const { done, value } = await reader.read();
     if (done) break;
     bytes += value.byteLength;
-    if (bytes > MAX_JSON_BYTES) {
+    if (bytes > maxBytes) {
       await reader.cancel();
       throw new ApiError(413, 'This request is too large.');
     }
@@ -313,6 +334,59 @@ async function syncSandboxOrder(row: StoredOrder, order: Order, request: Request
   return json({ ok: result.ok, order: updated, message: result.message, payload: result.payload }, result.ok ? 200 : 502);
 }
 
+async function uploadArtwork(request: Request, env: Env): Promise<Response> {
+  const bucket = env.ARTWORK_MEDIA;
+  if (!bucket) throw new ApiError(503, 'Artwork storage is unavailable.');
+
+  const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
+  const limit = await env.API_RATE_LIMIT.limit({ key: 'admin-upload:' + ip });
+  if (!limit.success) {
+    return json({ error: 'Too many uploads. Try again in a minute.' }, 429, { 'Retry-After': '60' });
+  }
+
+  const { dataUrl } = await readBody<{ dataUrl?: unknown }>(request, MAX_UPLOAD_JSON_BYTES);
+  const match = typeof dataUrl === 'string'
+    ? /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl)
+    : null;
+  if (!match) throw new ApiError(400, 'Please upload a valid PNG, JPG, or WEBP image.');
+
+  const extension = (match[1] === 'jpeg' ? 'jpg' : match[1]) as keyof typeof IMAGE_CONTENT_TYPES;
+  const contentType = IMAGE_CONTENT_TYPES[extension];
+  const bytes = Buffer.from(match[2], 'base64');
+  if (bytes.length > MAX_IMAGE_BYTES) throw new ApiError(413, 'Image file must be 6 MB or less.');
+  if (!verifyImageMagicBytes(bytes, contentType)) {
+    throw new ApiError(400, 'Uploaded file does not match a valid PNG, JPG, or WEBP image.');
+  }
+
+  const key = 'artwork-' + randomBytes(16).toString('hex') + '.' + extension;
+  await bucket.put(key, bytes, { httpMetadata: { contentType } });
+  return json({ url: '/uploads/' + key }, 201);
+}
+
+async function serveArtwork(
+  method: string,
+  key: string,
+  extension: keyof typeof IMAGE_CONTENT_TYPES,
+  bucket?: ArtworkBucket,
+): Promise<Response> {
+  if (method !== 'GET' && method !== 'HEAD') {
+    return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
+  const object = method === 'HEAD' ? await bucket?.head(key) : await bucket?.get(key);
+  if (!object) return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+
+  return new Response(object.body ?? null, {
+    headers: {
+      'Content-Type': IMAGE_CONTENT_TYPES[extension],
+      'Content-Length': String(object.size),
+      'Content-Disposition': 'inline',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      ETag: object.httpEtag,
+    },
+  });
+}
+
 async function handleAdminApi(request: Request, path: string, env: Env): Promise<Response> {
   const db = env.DB;
   const method = request.method;
@@ -342,9 +416,7 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
   }
   if (!await hasSession(db, key)) throw new ApiError(401, 'Sign in to the BagaBay Admin CRM.');
   if (method === 'GET' && path === '/api/admin/dashboard') return dashboard(env);
-  if (method === 'POST' && path === '/api/admin/upload') {
-    throw new ApiError(503, 'File uploads require image storage. Use an existing image or a public HTTPS image URL.');
-  }
+  if (method === 'POST' && path === '/api/admin/upload') return uploadArtwork(request, env);
   if (method === 'POST' && path === '/api/admin/qikink/test') return json(await testQikinkConnection('sandbox', env));
   if (method === 'POST' && path === '/api/admin/qikink/settings') {
     return json({ qikink: qikinkSummary(env), error: 'This deployment supports manual Sandbox dispatch.' }, 409);
@@ -404,8 +476,12 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
-    if (path !== '/api' && !path.startsWith('/api/')) return env.ASSETS.fetch(request);
+    const artwork = /^\/uploads\/(artwork-[a-f0-9]{32}\.(png|jpg|webp))$/.exec(path);
     try {
+      if (artwork) {
+        return await serveArtwork(request.method, artwork[1], artwork[2] as keyof typeof IMAGE_CONTENT_TYPES, env.ARTWORK_MEDIA);
+      }
+      if (path !== '/api' && !path.startsWith('/api/')) return env.ASSETS.fetch(request);
       const origin = request.headers.get('Origin');
       if (origin && origin !== url.origin) throw new ApiError(403, 'Cross-origin requests are blocked.');
       if (request.method === 'GET' && path === '/api/checkout/status') {

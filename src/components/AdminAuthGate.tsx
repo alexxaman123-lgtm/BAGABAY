@@ -218,7 +218,9 @@ export function AdminAuthGate({ onAuthenticated, onBackToStore }: AdminAuthGateP
               <div className="mt-6 pt-5 border-t border-neutral-200 flex items-start gap-2.5 text-xs text-neutral-500">
                 <ShieldCheck className="w-4 h-4 text-neutral-700 shrink-0 mt-0.5" />
                 <p>
-                  Your admin password is salted and hashed on the server—set it once here and sign in anytime from bagabay.in/admin.
+                  {status?.envManaged
+                    ? 'Your admin password is managed in Cloudflare Secrets.'
+                    : 'Your admin password is salted and hashed on the server.'}
                 </p>
               </div>
             </>

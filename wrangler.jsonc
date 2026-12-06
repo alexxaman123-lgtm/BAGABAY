@@ -11,7 +11,8 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": [
       "/api",
-      "/api/*"
+      "/api/*",
+      "/uploads/*"
     ]
   },
   "main": "worker/index.ts",
@@ -24,6 +25,12 @@
       "binding": "DB",
       "database_name": "bagabay-orders",
       "database_id": "72a98c44-3fbc-47b6-8931-6cf303de58e0"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "ARTWORK_MEDIA",
+      "bucket_name": "bagabay-artwork"
     }
   ],
   "ratelimits": [
@@ -42,6 +49,12 @@
         "binding": "DB",
         "database_name": "bagabay-orders-preview",
         "database_id": "394674be-c194-4806-96ab-2ad39d4dfde4"
+      }
+    ],
+    "r2_buckets": [
+      {
+        "binding": "ARTWORK_MEDIA",
+        "bucket_name": "bagabay-artwork-preview"
       }
     ],
     "ratelimits": [
