@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AdminNotification, CartItem, Order, OrderStatus, ShippingAddress } from '../src/types/commerce';
 import { aggregateCustomersFromOrders, buildQikinkOrderPayload, calculateOrderTotals, validateShippingAddress } from '../src/utils/commerceRules';
-import { sanitizeEmail, sanitizePhone, sanitizePinCode, sanitizeSku, sanitizeText } from '../src/utils/sanitize';
+import { sanitizeEmail, sanitizePhone, sanitizePinCode, sanitizeText } from '../src/utils/sanitize';
 import { INITIAL_PRODUCTS } from '../src/catalog/products';
 import { parseProductBody } from '../server/product';
 import { dispatchOrderToQikink, getQikinkStatusSummary, testQikinkConnection } from '../server/qikink';
@@ -176,11 +176,16 @@ async function lookupOrder(db: Database, request: Request): Promise<Response> {
   });
 }
 
+function getSandboxSku(env: Env): string | undefined {
+  const sku = env.QIKINK_SANDBOX_SKU?.trim();
+  return sku && /^[A-Za-z0-9_-]{1,128}$/.test(sku) ? sku : undefined;
+}
+
 function qikinkSummary(env: Env) {
   return {
     ...getQikinkStatusSummary(false, 'sandbox', env),
     sandboxOnly: true,
-    sandboxSkuConfigured: Boolean(sanitizeSku(env.QIKINK_SANDBOX_SKU)),
+    sandboxSkuConfigured: Boolean(getSandboxSku(env)),
   };
 }
 
@@ -218,6 +223,10 @@ async function syncSandboxOrder(row: StoredOrder, order: Order, request: Request
   }
   if (row.dispatch_state === 'done') {
     return json({ ok: true, order, message: `Already sent to Qikink Sandbox (${order.qikinkOrderId}).` });
+  }
+  const sku = getSandboxSku(env);
+  if (!sku || order.items.some((item) => item.sku !== sku)) {
+    throw new ApiError(409, 'Create a new test order with the currently configured Qikink Sandbox SKU.');
   }
   const db = env.DB;
   const claimed = await db.prepare(`UPDATE orders SET dispatch_state = 'sending'
@@ -279,7 +288,7 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
     return json({ qikink: qikinkSummary(env), error: 'This deployment supports manual Sandbox dispatch.' }, 409);
   }
   if (method === 'POST' && path === '/api/admin/orders/sandbox') {
-    const sku = sanitizeSku(env.QIKINK_SANDBOX_SKU);
+    const sku = getSandboxSku(env);
     if (!sku) throw new ApiError(503, 'Set QIKINK_SANDBOX_SKU to a product SKU accepted by Qikink Sandbox.');
     return saveNewOrder(db, request.headers.get('Idempotency-Key') ?? '',
       [{ productId: INITIAL_PRODUCTS[0].id, size: '8x12', quantity: 1 }], TEST_ADDRESS, sku);
