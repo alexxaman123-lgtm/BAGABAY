@@ -460,7 +460,7 @@ export function AdminCrmView({
                                 }}
                               >
                                 <td className="px-4 py-3 font-mono font-semibold text-neutral-900">
-                                  #{order.orderNumber}{order.isTest ? ' · Sandbox test' : ''}
+                                  #{order.orderNumber}{order.isTest ? (order.paymentProvider === 'razorpay' ? ' · Razorpay test' : ' · Sandbox test') : ''}
                                 </td>
                                 <td className="px-4 py-3 text-neutral-700">
                                   {order.shippingAddress.firstName} {order.shippingAddress.lastName}
@@ -629,9 +629,9 @@ export function AdminCrmView({
                                     }`}
                                   >
                                     <td className="px-4 py-3 font-mono font-semibold text-neutral-950 whitespace-nowrap">
-                                      #{order.orderNumber}{order.isTest ? ' · Sandbox test' : ''}
+                                      #{order.orderNumber}{order.isTest ? (order.paymentProvider === 'razorpay' ? ' · Razorpay test' : ' · Sandbox test') : ''}
                                       <div className="text-[11px] font-normal text-neutral-500">
-                                        {order.gateway}
+                                        {order.gateway}{order.paymentStatus ? ' · ' + order.paymentStatus : ''}
                                       </div>
                                     </td>
                                     <td className="px-4 py-3">
@@ -677,9 +677,11 @@ export function AdminCrmView({
                             <div>
                               <p className="text-xs font-mono text-neutral-500">
                                 {formatDateShort(selectedOrder.createdAt)} · {selectedOrder.gateway}
+                                {selectedOrder.paymentStatus ? ' · Payment ' + selectedOrder.paymentStatus : ''}
+                                {selectedOrder.razorpayPaymentId ? ' · ' + selectedOrder.razorpayPaymentId : ''}
                               </p>
                               <h2 className="font-display text-xl font-extrabold text-neutral-950 mt-0.5">
-                                Order #{selectedOrder.orderNumber}{selectedOrder.isTest ? ' · Sandbox test' : ''}
+                                Order #{selectedOrder.orderNumber}{selectedOrder.isTest ? (selectedOrder.paymentProvider === 'razorpay' ? ' · Razorpay test' : ' · Sandbox test') : ''}
                               </h2>
                             </div>
 
@@ -766,7 +768,7 @@ export function AdminCrmView({
                             <div className="flex flex-col sm:flex-row gap-2">
                               <button
                                 type="button"
-                                disabled={syncingOrderId === selectedOrder.id || (data.qikink.sandboxOnly && (!selectedOrder.isTest || !data.qikink.configured || selectedOrder.qikinkSyncState === 'synced_sandbox'))}
+                                disabled={selectedOrder.paymentProvider === 'razorpay' || syncingOrderId === selectedOrder.id || (data.qikink.sandboxOnly && (!selectedOrder.isTest || !data.qikink.configured || selectedOrder.qikinkSyncState === 'synced_sandbox'))}
                                 onClick={() => handleQikinkSync(selectedOrder.id, false)}
                                 className="flex-1 h-10 px-3 rounded-xl bg-[#BC1E22] hover:bg-[#9C161A] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                               >

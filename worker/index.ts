@@ -1,3 +1,5 @@
+import { ApiError, json, readBody } from './http';
+import { checkoutStatus, createPaymentCheckout, paymentWebhook, verifyPayment, type PaymentEnv } from './payments';
 import { Buffer } from 'node:buffer';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AdminNotification, CartItem, Order, OrderStatus, QikinkOrderPayload, ShippingAddress } from '../src/types/commerce';
@@ -21,7 +23,7 @@ interface ArtworkBucket {
   head(key: string): Promise<StoredArtwork | null>;
 }
 
-interface Env {
+interface Env extends PaymentEnv {
   DB: Database;
   ARTWORK_MEDIA?: ArtworkBucket;
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -36,7 +38,6 @@ interface Env {
 
 const ADMIN_DOMAIN = 'admin@bagabay.in';
 const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
-const MAX_JSON_BYTES = 100 * 1024;
 const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
 const MAX_UPLOAD_JSON_BYTES = Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 1024;
 const IMAGE_CONTENT_TYPES = {
@@ -49,53 +50,6 @@ const TEST_ADDRESS: ShippingAddress = {
   firstName: 'BagaBay', lastName: 'Sandbox Test', email: 'order-test@example.com', phone: '9999999999',
   address1: '100 Sandbox Test Street', address2: '', city: 'Bengaluru', province: 'Karnataka', zip: '560001', countryCode: 'IN',
 };
-
-class ApiError extends Error {
-  readonly status: number;
-
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-
-function json(value: unknown, status = 200, headers?: HeadersInit): Response {
-  const responseHeaders = new Headers(headers);
-  responseHeaders.set('Cache-Control', 'no-store');
-  responseHeaders.set('X-Content-Type-Options', 'nosniff');
-  return Response.json(value, { status, headers: responseHeaders });
-}
-
-async function readBody<T extends object>(request: Request, maxBytes = MAX_JSON_BYTES): Promise<T> {
-  if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
-    throw new ApiError(415, 'Send this request as JSON.');
-  }
-  if (Number(request.headers.get('Content-Length')) > maxBytes) {
-    throw new ApiError(413, 'This request is too large.');
-  }
-  const reader = request.body?.getReader();
-  if (!reader) throw new ApiError(400, 'A JSON request body is required.');
-  let bytes = 0;
-  let text = '';
-  const decoder = new TextDecoder();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    bytes += value.byteLength;
-    if (bytes > maxBytes) {
-      await reader.cancel();
-      throw new ApiError(413, 'This request is too large.');
-    }
-    text += decoder.decode(value, { stream: true });
-  }
-  try {
-    const parsed = JSON.parse(text + decoder.decode()) as T;
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
-  } catch {
-    // Respond consistently to malformed JSON.
-  }
-  throw new ApiError(400, 'Send a valid JSON object.');
-}
 
 function digest(value: string) {
   return createHash('sha256').update(value).digest();
@@ -193,7 +147,7 @@ async function lookupOrder(db: Database, request: Request): Promise<Response> {
   }
   return json({
     orderNumber: order.orderNumber, status: order.status, createdAt: order.createdAt,
-    totalInr: order.totalInr, gateway: order.gateway,
+    totalInr: order.totalInr, gateway: order.gateway, paymentStatus: order.paymentStatus,
     items: order.items.map(({ title, size, quantity }) => ({ title, size, quantity })),
   });
 }
@@ -296,7 +250,7 @@ async function dashboard(env: Env): Promise<Response> {
 }
 
 async function syncSandboxOrder(row: StoredOrder, order: Order, request: Request, env: Env): Promise<Response> {
-  if (!order.isTest || order.status === 'cancelled') {
+  if (!order.isTest || order.paymentProvider === 'razorpay' || order.status === 'cancelled') {
     throw new ApiError(409, 'Only active sandbox test orders can be sent to Qikink Sandbox.');
   }
   const { simulate } = await readBody<{ simulate?: boolean }>(request);
@@ -485,14 +439,16 @@ export default {
       const origin = request.headers.get('Origin');
       if (origin && origin !== url.origin) throw new ApiError(403, 'Cross-origin requests are blocked.');
       if (request.method === 'GET' && path === '/api/checkout/status') {
-        return json({ enabled: env.CHECKOUT_ENABLED === 'true', codOnly: true });
+        return json(checkoutStatus(env));
       }
-      if (request.method === 'POST' && ['/api/orders', '/api/orders/lookup', '/api/admin/login'].includes(path)) {
+      if (request.method === 'POST' && ['/api/orders', '/api/orders/lookup', '/api/admin/login', '/api/payments/verify'].includes(path)) {
         const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
         const limit = await env.API_RATE_LIMIT.limit({ key: `${path}:${ip}` });
         if (!limit.success) return json({ error: 'Too many requests. Try again in a minute.' }, 429, { 'Retry-After': '60' });
       }
       await initializeDatabase(env.DB);
+      if (request.method === 'POST' && path === '/api/payments/razorpay/webhook') return await paymentWebhook(env, request);
+      if (request.method === 'POST' && path === '/api/payments/verify') return await verifyPayment(env, request);
       if (request.method === 'GET' && path === '/api/products') {
         return json({ products: (await readCatalog(env.DB)).filter((p) => p.status === 'active') });
       }
@@ -500,8 +456,8 @@ export default {
       if (request.method === 'POST' && path === '/api/orders') {
         if (env.CHECKOUT_ENABLED !== 'true') throw new ApiError(503, 'Online ordering is temporarily unavailable.');
         const payload = await readBody<{ items: CartItem[]; shippingAddress?: Partial<ShippingAddress>; gateway?: string }>(request);
-        if (payload.gateway !== 'COD') throw new ApiError(400, 'Cash on Delivery is the available payment method.');
-        return await saveNewOrder(env.DB, request.headers.get('Idempotency-Key') ?? '', payload.items, normalizeAddress(payload.shippingAddress));
+        if (payload.gateway !== 'Prepaid') throw new ApiError(400, 'Please pay online to complete your order.');
+        return await createPaymentCheckout(env, request, payload.items, normalizeAddress(payload.shippingAddress));
       }
       if (path.startsWith('/api/admin/')) return await handleAdminApi(request, path, env);
       throw new ApiError(404, 'API route not found.');

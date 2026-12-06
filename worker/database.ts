@@ -61,12 +61,26 @@ const SCHEMA = [
   'INSERT OR IGNORE INTO bagabay_schema (version) VALUES (1)',
 ];
 
+const PAYMENT_SCHEMA = [
+  "CREATE TABLE IF NOT EXISTS payment_checkouts ("
+    + "id TEXT PRIMARY KEY, request_key TEXT NOT NULL UNIQUE, request_hash TEXT NOT NULL, "
+    + "mode TEXT NOT NULL CHECK (mode IN ('test', 'live')), key_id TEXT NOT NULL, "
+    + "razorpay_order_id TEXT UNIQUE, payment_id TEXT UNIQUE, "
+    + "state TEXT NOT NULL CHECK (state IN ('creating', 'pending', 'paid', 'review')), "
+    + "order_payload TEXT NOT NULL CHECK (json_valid(order_payload)), created_at TEXT NOT NULL)",
+  'INSERT OR IGNORE INTO bagabay_schema (version) VALUES (2)',
+];
+
 // Wrangler provisions the database during the first deploy. Create the schema in an atomic batch.
 export async function initializeDatabase(db: Database): Promise<void> {
   const schema = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'bagabay_schema'")
     .first<{ name: string }>();
   if (!schema) {
     await db.batch(SCHEMA.map((sql) => db.prepare(sql)));
+  }
+  const payments = await db.prepare('SELECT version FROM bagabay_schema WHERE version = 2').first();
+  if (!payments) {
+    await db.batch(PAYMENT_SCHEMA.map((sql) => db.prepare(sql)));
   }
 }
 

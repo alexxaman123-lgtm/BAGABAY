@@ -31,6 +31,7 @@ import {
   sanitizePinCode,
   sanitizeText,
 } from '../utils/sanitize';
+import { payWithRazorpay, type RazorpayCheckout } from '../utils/razorpay';
 import { ArtworkImage } from './ArtworkImage';
 
 interface CartCheckoutDrawerProps {
@@ -84,7 +85,6 @@ export function CartCheckoutDrawer({
 }: CartCheckoutDrawerProps) {
   const [step, setStep] = useState<'bag' | 'checkout' | 'confirmed'>('bag');
   const [address, setAddress] = useState<ShippingAddress>(EMPTY_ADDRESS);
-  const [gateway, setGateway] = useState<'Prepaid' | 'COD'>('Prepaid');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
@@ -94,11 +94,12 @@ export function CartCheckoutDrawer({
   const [totalsExpanded, setTotalsExpanded] = useState(false);
 
   const [checkingCheckout, setCheckingCheckout] = useState(false);
-  const [codOnly, setCodOnly] = useState(false);
+  const [testMode, setTestMode] = useState(false);
   const requestRef = useRef<{ body: string; key: string } | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   const handleClose = () => {
+    if (submitting) return;
     if (step === 'confirmed') {
       setStep('bag');
       setConfirmedOrder(null);
@@ -111,11 +112,11 @@ export function CartCheckoutDrawer({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleClose();
+      if (e.key === 'Escape' && !submitting) handleClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, step]);
+  }, [open, step, submitting]);
 
   useGSAP(
     () => {
@@ -171,13 +172,12 @@ export function CartCheckoutDrawer({
     setError(null);
     try {
       const response = await fetch('/api/checkout/status');
-      const status = (await response.json()) as { enabled?: boolean; codOnly?: boolean };
+      const status = (await response.json()) as { enabled?: boolean; mode?: 'test' | 'live' };
       if (!response.ok || status.enabled !== true) {
         setError('Online ordering is temporarily unavailable.');
         return;
       }
-      setCodOnly(status.codOnly === true);
-      setGateway(status.codOnly === true ? 'COD' : 'Prepaid');
+      setTestMode(status.mode === 'test');
       setStep('checkout');
     } catch {
       setError('Could not confirm checkout availability. Please try again.');
@@ -210,7 +210,7 @@ export function CartCheckoutDrawer({
     }
 
     if (submitting) return;
-    const body = JSON.stringify({ items: cart, shippingAddress: sanitizedAddress, gateway });
+    const body = JSON.stringify({ items: cart, shippingAddress: sanitizedAddress, gateway: 'Prepaid' });
     if (requestRef.current?.body !== body) {
       requestRef.current = { body, key: crypto.randomUUID() };
     }
@@ -222,19 +222,20 @@ export function CartCheckoutDrawer({
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': requestKey },
         body,
       });
-      const data = (await response.json()) as { order?: Order; error?: string };
-      if (!response.ok || !data.order) {
+      const data = (await response.json()) as { order?: Order; checkout?: RazorpayCheckout; error?: string };
+      if (!response.ok || (!data.order && !data.checkout)) {
         setError(data.error || 'Could not place order. Please review your details.');
         return;
       }
 
+      const order = data.order ?? await payWithRazorpay(data.checkout!, sanitizedAddress, requestKey);
       requestRef.current = null;
-      setConfirmedOrder(data.order);
+      setConfirmedOrder(order);
       setStep('confirmed');
       setAddress(EMPTY_ADDRESS);
-      onOrderPlaced(data.order);
-    } catch {
-      setError('Network error while placing your order. Please try again.');
+      onOrderPlaced(order);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not complete your payment. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -261,6 +262,7 @@ export function CartCheckoutDrawer({
               <button
                 type="button"
                 onClick={() => {
+                  if (submitting) return;
                   setStep('bag');
                   setError(null);
                 }}
@@ -273,7 +275,7 @@ export function CartCheckoutDrawer({
             <h2 className="font-display text-sm sm:text-base font-extrabold tracking-[0.06em] uppercase">
               {step === 'bag' && `YOUR CART (${totalUnits})`}
               {step === 'checkout' && 'ONE-STEP CHECKOUT'}
-              {step === 'confirmed' && 'ORDER CONFIRMED'}
+              {step === 'confirmed' && (confirmedOrder?.isTest ? 'TEST PAYMENT CONFIRMED' : 'ORDER CONFIRMED')}
             </h2>
           </div>
 
@@ -302,14 +304,15 @@ export function CartCheckoutDrawer({
               <div className="bg-[#18181E] border border-[#FFDA24]/40 rounded-[16px] p-6 text-center">
                 <CheckCircle2 className="w-10 h-10 text-[#FFDA24] mx-auto mb-3" />
                 <p className="text-xs font-bold tracking-[0.12em] uppercase text-[#EF302B]">
-                  Order Received · Studio Queue
+                  {confirmedOrder.isTest ? 'Razorpay Test Mode' : 'Payment received'}
                 </p>
                 <h3 className="font-display text-2xl font-bold mt-1 text-[#FFFFFF]">
                   Order #{confirmedOrder.orderNumber}
                 </h3>
                 <p className="text-sm text-[#FFFFFF]/75 mt-2 leading-relaxed">
-                  Thank you, {confirmedOrder.shippingAddress.firstName}! Your BagaBay stretched
-                  canvas order is confirmed and being prepared for dispatch.
+                  {confirmedOrder.isTest
+                    ? 'Your test payment was confirmed. This test order will not be printed or shipped.'
+                    : 'Thank you, ' + confirmedOrder.shippingAddress.firstName + '! Your payment is confirmed and your order is saved.'}
                 </p>
               </div>
 
@@ -342,7 +345,7 @@ export function CartCheckoutDrawer({
                     <span className="font-semibold text-[#FFFFFF]">{confirmedOrder.gateway}</span>
                   </div>
                   <div className="flex justify-between font-bold text-base pt-1">
-                    <span>Total Paid</span>
+                    <span>{confirmedOrder.isTest ? 'Test Amount' : 'Total Paid'}</span>
                     <span className="text-[#FFDA24] tabular-nums">
                       {formatInr(confirmedOrder.totalInr)}
                     </span>
@@ -777,51 +780,15 @@ export function CartCheckoutDrawer({
                 </div>
               </div>
 
-              <fieldset className="pt-1">
-                <legend className="text-xs font-semibold mb-2 text-[#FFFFFF]/80">
-                  Payment Method
-                </legend>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {!codOnly && (
-                    <button
-                      type="button"
-                      onClick={() => setGateway('Prepaid')}
-                      className={`p-3 rounded-[12px] border text-left transition-colors ${
-                        gateway === 'Prepaid'
-                          ? 'bg-[#7C3AED] text-[#FFFFFF] border-[#FFDA24]'
-                          : 'bg-[#18181E] text-[#FFFFFF] border-[#FFFFFF]/15 hover:border-[#FFFFFF]/35'
-                      }`}
-                    >
-                      <div className="text-xs sm:text-sm font-bold">Prepaid (UPI / Card)</div>
-                      <div
-                        className={`text-[11px] mt-0.5 ${
-                          gateway === 'Prepaid' ? 'text-[#FFDA24]' : 'text-[#FFFFFF]/55'
-                        }`}
-                      >
-                        Fastest dispatch
-                      </div>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setGateway('COD')}
-                    className={`p-3 rounded-[12px] border text-left transition-colors ${
-                      gateway === 'COD'
-                        ? 'bg-[#7C3AED] text-[#FFFFFF] border-[#FFDA24]'
-                        : 'bg-[#18181E] text-[#FFFFFF] border-[#FFFFFF]/15 hover:border-[#FFFFFF]/35'
-                    }`}
-                  >
-                    <div className="text-xs sm:text-sm font-bold">Cash on Delivery</div>
-                    <div
-                      className={`text-[11px] mt-0.5 ${
-                        gateway === 'COD' ? 'text-[#FFDA24]' : 'text-[#FFFFFF]/55'
-                      }`}
-                    >
-                      Pay at doorstep
-                    </div>
-                  </button>
-                </div>
-              </fieldset>
+              <div className="rounded-[12px] border border-[#FFFFFF]/15 bg-[#18181E] p-3">
+                <p className="text-sm font-bold">Pay online with Razorpay</p>
+                <p className="mt-1 text-xs text-[#FFFFFF]/65">
+                  Choose from the payment methods available in Razorpay Checkout.
+                </p>
+                {testMode && <p role="status" className="mt-2 text-xs font-semibold text-[#FFDA24]">
+                  Test Mode. Payments are simulated and orders will not be shipped.
+                </p>}
+              </div>
             </form>
           )}
         </div>
@@ -830,7 +797,7 @@ export function CartCheckoutDrawer({
         {breakdown && breakdown.items.length > 0 && step !== 'confirmed' && (
           <div className="shrink-0 border-t border-[#FFFFFF]/10 bg-[#0D0D11]">
             <div className="bg-[#08080A] px-4 py-2 text-center text-[11px] font-semibold text-[#FFFFFF]/85 border-b border-[#FFFFFF]/8">
-              COD available. Ships within 24–48 hours.
+              Online payments through Razorpay.
             </div>
 
             <div className="px-4 sm:px-5 py-3.5 space-y-3">
@@ -917,10 +884,10 @@ export function CartCheckoutDrawer({
                 >
                   <span>
                     {submitting
-                      ? 'Confirming Order...'
-                      : `Complete ${gateway} Order · ${formatInr(breakdown.totalInr)}`}
+                      ? 'Processing payment...'
+                      : `${testMode ? 'Test Payment' : 'Pay Now'} · ${formatInr(breakdown.totalInr)}`}
                   </span>
-                  {!codOnly && <PaymentMethodBadges />}
+                  <PaymentMethodBadges />
                 </button>
               )}
             </div>

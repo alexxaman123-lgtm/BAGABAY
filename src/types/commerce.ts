@@ -90,6 +90,11 @@ export interface Order {
   totalInr: number;
   shippingAddress: ShippingAddress;
   isTest?: boolean;
+  paymentProvider?: 'razorpay';
+  paymentStatus?: 'pending' | 'paid';
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
+  paidAt?: string;
   qikinkSyncState: QikinkSyncState;
   qikinkOrderId?: string;
   qikinkLastResponse?: string;
