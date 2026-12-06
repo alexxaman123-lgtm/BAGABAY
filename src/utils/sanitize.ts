@@ -52,11 +52,8 @@ export function sanitizePinCode(value: unknown): string {
 
 export function sanitizeSku(value: unknown): string {
   if (typeof value !== 'string') return '';
-  return value
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9_-]/g, '')
-    .slice(0, 32);
+  const sku = value.trim();
+  return /^[A-Za-z0-9_-]{1,128}$/.test(sku) ? sku : '';
 }
 
 export function isPrivateOrLoopbackHost(hostname: string): boolean {
