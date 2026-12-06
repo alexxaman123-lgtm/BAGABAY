@@ -1,4 +1,4 @@
-import type { Order, QikinkStatusSummary } from '../src/types/commerce';
+import type { Order, QikinkOrderPayload, QikinkStatusSummary } from '../src/types/commerce';
 import { buildQikinkOrderPayload } from '../src/utils/commerceRules';
 import { sanitizeText } from '../src/utils/sanitize';
 
@@ -154,7 +154,8 @@ export async function dispatchOrderToQikink(
   order: Order,
   env: 'sandbox' | 'live',
   allowSimulation = false,
-  secrets?: QikinkSecrets
+  secrets?: QikinkSecrets,
+  sandboxPayload?: QikinkOrderPayload
 ): Promise<{
   ok: boolean;
   syncState: 'synced_live' | 'synced_sandbox' | 'simulated' | 'failed';
@@ -164,7 +165,7 @@ export async function dispatchOrderToQikink(
   payload: ReturnType<typeof buildQikinkOrderPayload>;
 }> {
   const { clientId, configured } = getQikinkCredentials(env, secrets);
-  const payload = buildQikinkOrderPayload(order, env);
+  const payload = env === 'sandbox' && sandboxPayload ? sandboxPayload : buildQikinkOrderPayload(order, env);
 
   if (allowSimulation) {
     const simId = `FP-SIM-${order.orderNumber.slice(-6)}`;

@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { AdminNotification, CartItem, Order, OrderStatus, ShippingAddress } from '../src/types/commerce';
-import { aggregateCustomersFromOrders, buildQikinkOrderPayload, calculateOrderTotals, validateShippingAddress } from '../src/utils/commerceRules';
+import type { AdminNotification, CartItem, Order, OrderStatus, QikinkOrderPayload, ShippingAddress } from '../src/types/commerce';
+import { aggregateCustomersFromOrders, buildQikinkOrderPayload, calculateOrderTotals, validateSafeImageUrl, validateShippingAddress } from '../src/utils/commerceRules';
 import { sanitizeEmail, sanitizePhone, sanitizePinCode, sanitizeText } from '../src/utils/sanitize';
 import { INITIAL_PRODUCTS } from '../src/catalog/products';
 import { parseProductBody } from '../server/product';
@@ -17,6 +17,7 @@ interface Env {
   QIKINK_CLIENT_ID?: string;
   QIKINK_CLIENT_SECRET?: string;
   QIKINK_SANDBOX_SKU?: string;
+  QIKINK_SANDBOX_CATALOG_ITEM?: string;
 }
 
 const ADMIN_DOMAIN = 'admin@bagabay.in';
@@ -181,6 +182,66 @@ function getSandboxSku(env: Env): string | undefined {
   return sku && /^[A-Za-z0-9_-]{1,128}$/.test(sku) ? sku : undefined;
 }
 
+interface SandboxCatalogItem {
+  storeSku: string;
+  catalogSku: string;
+  printTypeId: number;
+  designCode: string;
+  width: number;
+  height: number;
+  placementSku: string;
+  designUrl: string;
+  mockupUrl: string;
+}
+
+function readSandboxCatalogItem(raw: string): SandboxCatalogItem {
+  const error = () => new ApiError(503, 'Check the QIKINK_SANDBOX_CATALOG_ITEM settings in Cloudflare.');
+  let mapped: SandboxCatalogItem;
+  try {
+    mapped = JSON.parse(raw) as SandboxCatalogItem;
+  } catch {
+    throw error();
+  }
+  const isSku = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,50}$/.test(value);
+  const isUrl = (value: unknown) => typeof value === 'string' && value.startsWith('https://')
+    && value.length <= 512 && validateSafeImageUrl(value);
+  const validPrintTypes = [1, 2, 3, 5, 6, 7, 12, 13, 14, 15, 17, 23];
+  if (!mapped || !isSku(mapped.storeSku) || !isSku(mapped.catalogSku)
+    || !validPrintTypes.includes(mapped.printTypeId)
+    || typeof mapped.designCode !== 'string' || !/^[A-Za-z0-9_-]{1,20}$/.test(mapped.designCode)
+    || !Number.isFinite(mapped.width) || mapped.width <= 0
+    || !Number.isFinite(mapped.height) || mapped.height <= 0
+    || typeof mapped.placementSku !== 'string' || !/^[A-Za-z0-9_-]+$/.test(mapped.placementSku)
+    || !isUrl(mapped.designUrl) || !isUrl(mapped.mockupUrl)) {
+    throw error();
+  }
+  return mapped;
+}
+
+function buildSandboxOrderPayload(order: Order, env: Env): QikinkOrderPayload {
+  const payload = buildQikinkOrderPayload(order, 'sandbox');
+  if (!order.isTest || !env.QIKINK_SANDBOX_CATALOG_ITEM) return payload;
+
+  const mapped = readSandboxCatalogItem(env.QIKINK_SANDBOX_CATALOG_ITEM);
+  return {
+    ...payload,
+    line_items: payload.line_items.map((item) => item.sku === mapped.storeSku ? {
+      ...item,
+      search_from_my_products: 0,
+      sku: mapped.catalogSku,
+      print_type_id: mapped.printTypeId,
+      designs: [{
+        design_code: mapped.designCode,
+        width_inches: String(mapped.width),
+        height_inches: String(mapped.height),
+        placement_sku: mapped.placementSku,
+        design_link: mapped.designUrl,
+        mockup_link: mapped.mockupUrl,
+      }],
+    } : item),
+  };
+}
+
 function qikinkSummary(env: Env) {
   return {
     ...getQikinkStatusSummary(false, 'sandbox', env),
@@ -219,7 +280,7 @@ async function syncSandboxOrder(row: StoredOrder, order: Order, request: Request
   }
   const { simulate } = await readBody<{ simulate?: boolean }>(request);
   if (simulate) {
-    return json({ ok: true, order, message: 'Sandbox payload preview created.', payload: buildQikinkOrderPayload(order, 'sandbox') });
+    return json({ ok: true, order, message: 'Sandbox payload preview created.', payload: buildSandboxOrderPayload(order, env) });
   }
   if (row.dispatch_state === 'done') {
     return json({ ok: true, order, message: `Already sent to Qikink Sandbox (${order.qikinkOrderId}).` });
@@ -228,6 +289,7 @@ async function syncSandboxOrder(row: StoredOrder, order: Order, request: Request
   if (!sku || order.items.some((item) => item.sku !== sku)) {
     throw new ApiError(409, 'Create a new test order with the currently configured Qikink Sandbox SKU.');
   }
+  const payload = buildSandboxOrderPayload(order, env);
   const db = env.DB;
   const claimed = await db.prepare(`UPDATE orders SET dispatch_state = 'sending'
     WHERE id = ? AND dispatch_state = 'ready' AND json_extract(payload, '$.status') = 'pending'`)
@@ -236,7 +298,7 @@ async function syncSandboxOrder(row: StoredOrder, order: Order, request: Request
     throw new ApiError(409, 'Check the order number in Qikink before attempting another dispatch.');
   }
 
-  const result = await dispatchOrderToQikink(order, 'sandbox', false, env);
+  const result = await dispatchOrderToQikink(order, 'sandbox', false, env, payload);
   const updated: Order = {
     ...order, qikinkSyncState: result.syncState, qikinkLastResponse: result.message,
     ...(result.ok ? {
@@ -324,7 +386,7 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
     const row = await db.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first<StoredOrder>();
     if (!row) throw new ApiError(404, 'Order not found.');
     const order = readOrder(row);
-    if (method === 'GET' && action === 'qikink-payload') return json({ env: 'sandbox', payload: buildQikinkOrderPayload(order, 'sandbox') });
+    if (method === 'GET' && action === 'qikink-payload') return json({ env: 'sandbox', payload: buildSandboxOrderPayload(order, env) });
     if (method === 'POST' && action === 'qikink-sync') return syncSandboxOrder(row, order, request, env);
     if (method === 'PATCH' && action === 'status') {
       const { status } = await readBody<{ status: OrderStatus }>(request);

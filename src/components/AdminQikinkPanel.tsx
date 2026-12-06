@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Code2, RefreshCw, Server, XCircle } from 'lucide-react';
-import type { Order, Product, QikinkStatusSummary } from '../types/commerce';
+import type { Order, Product, QikinkOrderPayload, QikinkStatusSummary } from '../types/commerce';
 import { buildQikinkOrderPayload, formatInr } from '../utils/commerceRules';
 
 interface AdminQikinkPanelProps {
@@ -30,7 +30,26 @@ export function AdminQikinkPanel({
   const [selectedOrderId, setSelectedOrderId] = useState<string>(orders[0]?.id || '');
 
   const previewOrder = orders.find((o) => o.id === selectedOrderId) || orders[0] || null;
-  const rawPayload = previewOrder ? buildQikinkOrderPayload(previewOrder, qikink.env) : null;
+  const [sandboxPreview, setSandboxPreview] = useState<{ id: string; payload: QikinkOrderPayload | null } | null>(null);
+  const previewId = previewOrder?.id;
+  useEffect(() => {
+    if (!qikink.sandboxOnly || !previewId) return;
+    const controller = new AbortController();
+    fetch(`/api/admin/orders/${encodeURIComponent(previewId)}/qikink-payload`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    }).then(async (response) => {
+      const data = response.ok ? await response.json() as { payload: QikinkOrderPayload } : null;
+      if (!controller.signal.aborted) setSandboxPreview({ id: previewId, payload: data?.payload ?? null });
+    }).catch(() => {
+      if (!controller.signal.aborted) setSandboxPreview({ id: previewId, payload: null });
+    });
+    return () => controller.abort();
+  }, [previewId, qikink.sandboxOnly, token]);
+
+  const rawPayload = qikink.sandboxOnly
+    ? sandboxPreview?.id === previewId ? sandboxPreview?.payload : null
+    : previewOrder ? buildQikinkOrderPayload(previewOrder, qikink.env) : null;
   const previewPayload = rawPayload
     ? {
         order_number: rawPayload.order_number,
