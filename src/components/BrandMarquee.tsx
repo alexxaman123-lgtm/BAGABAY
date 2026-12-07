@@ -84,7 +84,7 @@ export function BrandMarquee() {
       aria-label="BagaBay brand highlights"
       onMouseEnter={handleSlowDown}
       onMouseLeave={handleResumeSpeed}
-      className="bg-[#0A0A0C] text-[#FFFFFF] border-b border-[#FFDA24]/25 overflow-hidden py-3.5 sm:py-4 select-none"
+      className="bg-[#231F1C] text-[#F7F2E9] border-b border-[#D8BE91]/25 overflow-hidden py-3.5 sm:py-4 select-none"
     >
       <div ref={trackRef} className="flex items-center w-max will-change-transform">
         {[0, 1].map((dup) => (
@@ -98,8 +98,8 @@ export function BrandMarquee() {
                 <span
                   className={
                     item.italic
-                      ? 'font-editorial-italic text-lg sm:text-xl text-[#FFDA24] px-4 sm:px-6 whitespace-nowrap'
-                      : 'font-display font-bold text-base sm:text-lg tracking-tight text-[#FFFFFF] px-4 sm:px-6 whitespace-nowrap'
+                      ? 'font-editorial-italic text-lg sm:text-xl text-[#D8BE91] px-4 sm:px-6 whitespace-nowrap'
+                      : 'font-display font-bold text-base sm:text-lg tracking-tight text-[#F7F2E9] px-4 sm:px-6 whitespace-nowrap'
                   }
                 >
                   {item.text}
@@ -107,7 +107,7 @@ export function BrandMarquee() {
                 <span data-marquee-star="true" className="inline-flex items-center justify-center">
                   <FourPointStar
                     className="w-4 h-4 shrink-0"
-                    fill={idx % 3 === 0 ? '#EF302B' : idx % 3 === 1 ? '#FFDA24' : '#7C3AED'}
+                    fill={idx % 3 === 0 ? '#71342F' : idx % 3 === 1 ? '#D8BE91' : '#35483E'}
                   />
                 </span>
               </div>

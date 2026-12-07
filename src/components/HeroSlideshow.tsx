@@ -30,23 +30,23 @@ export interface HeroSlideConfig {
   controlTone: 'dark' | 'light';
 }
 
-// Strictly Yellow (#FFDA24), Red (#EF302B), and Purple (#7C3AED)
+// Strictly Yellow (#D8BE91), Red (#71342F), and Purple (#35483E)
 const HERO_SLIDES: HeroSlideConfig[] = [
   {
     id: 'slide-yellow',
     slideNumber: '01',
-    bgClass: 'bg-[#FFDA24]',
+    bgClass: 'bg-[#D8BE91]',
     eyebrow: 'BagaBay · Gallery-Wrapped Stretched Canvases',
-    eyebrowClass: 'text-[#0A0A0C]/80',
+    eyebrowClass: 'text-[#231F1C]/80',
     uprightHeadline: 'Good vibes.',
     italicHeadline: 'Great walls.',
-    uprightClass: 'text-[#0A0A0C]',
-    italicClass: 'text-[#EF302B]',
+    uprightClass: 'text-[#231F1C]',
+    italicClass: 'text-[#71342F]',
     subcopy: 'Hand-stretched pinewood-frame canvases designed in-house and shipped ready to hang.',
-    subcopyClass: 'text-[#0A0A0C]/85',
+    subcopyClass: 'text-[#231F1C]/85',
     ctaLabel: 'Explore Canvases',
     ctaClass:
-      'bg-[#0A0A0C] text-[#FFFFFF] hover:bg-[#EF302B] hover:text-[#FFFFFF] border-[#0A0A0C]',
+      'bg-[#231F1C] text-[#F7F2E9] hover:bg-[#71342F] hover:text-[#F7F2E9] border-[#231F1C]',
     ctaAction: 'featured',
     imageSrc: midRoomGanesha,
     imageAlt: 'Shri Siddhivinayak Floral stretched canvas hanging above a teak console in a modern foyer',
@@ -55,18 +55,18 @@ const HERO_SLIDES: HeroSlideConfig[] = [
   {
     id: 'slide-red',
     slideNumber: '02',
-    bgClass: 'bg-[#EF302B]',
+    bgClass: 'bg-[#71342F]',
     eyebrow: 'Auspicious Art · Zero Boring Decor',
-    eyebrowClass: 'text-[#FFFFFF]/90',
+    eyebrowClass: 'text-[#F7F2E9]/90',
     uprightHeadline: 'Sacred vibes.',
     italicHeadline: 'Bold walls.',
-    uprightClass: 'text-[#FFFFFF]',
-    italicClass: 'text-[#FFDA24]',
+    uprightClass: 'text-[#F7F2E9]',
+    italicClass: 'text-[#D8BE91]',
     subcopy: 'Devotional & Vastu stretched canvases crafted for rich color and instant wall presence.',
-    subcopyClass: 'text-[#FFFFFF]/90',
+    subcopyClass: 'text-[#F7F2E9]/90',
     ctaLabel: 'Browse Collections',
     ctaClass:
-      'bg-[#FFDA24] text-[#0A0A0C] hover:bg-[#0A0A0C] hover:text-[#FFDA24] border-[#0A0A0C]',
+      'bg-[#D8BE91] text-[#231F1C] hover:bg-[#231F1C] hover:text-[#D8BE91] border-[#231F1C]',
     ctaAction: 'shopAll',
     imageSrc: midRoomKrishna,
     imageAlt: 'Shri Krishna Makhan and Lotus stretched canvas hanging above a mustard velvet chair in a reading corner',
@@ -75,18 +75,18 @@ const HERO_SLIDES: HeroSlideConfig[] = [
   {
     id: 'slide-purple',
     slideNumber: '03',
-    bgClass: 'bg-[#7C3AED]',
+    bgClass: 'bg-[#35483E]',
     eyebrow: 'A Little Cosmic · A Lot Iconic',
-    eyebrowClass: 'text-[#FFFFFF]/90',
+    eyebrowClass: 'text-[#F7F2E9]/90',
     uprightHeadline: 'Your art.',
     italicHeadline: 'Your space.',
-    uprightClass: 'text-[#FFFFFF]',
-    italicClass: 'text-[#FFDA24]',
+    uprightClass: 'text-[#F7F2E9]',
+    italicClass: 'text-[#D8BE91]',
     subcopy: 'Museum-depth 380 GSM stretched canvases made for living rooms, foyers, and calm sanctuaries.',
-    subcopyClass: 'text-[#FFFFFF]/90',
+    subcopyClass: 'text-[#F7F2E9]/90',
     ctaLabel: 'Shop the Collection',
     ctaClass:
-      'bg-[#FFDA24] text-[#0A0A0C] hover:bg-[#0A0A0C] hover:text-[#FFDA24] border-[#0A0A0C]',
+      'bg-[#D8BE91] text-[#231F1C] hover:bg-[#231F1C] hover:text-[#D8BE91] border-[#231F1C]',
     ctaAction: 'shopAll',
     imageSrc: midRoomBuddha,
     imageAlt: 'Serene Marble Buddha Mandala stretched canvas hanging in a calm sunlit yoga sanctuary',
@@ -229,7 +229,7 @@ export function HeroSlideshow({
       onMouseLeave={() => setHovered(false)}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className={`relative overflow-hidden border-y-2 border-[#0A0A0C] transition-colors duration-700 ease-out ${slide.bgClass}`}
+      className={`relative overflow-hidden border-y-2 border-[#231F1C] transition-colors duration-700 ease-out ${slide.bgClass}`}
     >
       {/* Floating Celestial Doodles (strictly Yellow, Red, Purple, Black) */}
       <div
@@ -240,22 +240,22 @@ export function HeroSlideshow({
         <div data-float="true" className="hidden sm:block absolute top-8 left-[45%] opacity-90">
           <FourPointStar
             className="w-7 h-7"
-            fill={activeSlide === 0 ? '#EF302B' : '#FFDA24'}
+            fill={activeSlide === 0 ? '#71342F' : '#D8BE91'}
           />
         </div>
         <div data-float="true" className="hidden lg:block absolute top-6 left-8 opacity-90">
           <SaturnDoodle
             className="w-20 h-14"
-            planetColor={activeSlide === 1 ? '#FFDA24' : '#EF302B'}
-            ringColor="#0A0A0C"
-            stripeColor={activeSlide === 1 ? '#7C3AED' : '#FFDA24'}
+            planetColor={activeSlide === 1 ? '#D8BE91' : '#71342F'}
+            ringColor="#231F1C"
+            stripeColor={activeSlide === 1 ? '#35483E' : '#D8BE91'}
           />
         </div>
         <div data-float="true" className="hidden lg:block absolute top-10 right-10 opacity-90">
           <CrescentMoonDoodle
             className="w-12 h-12"
-            fill={activeSlide === 0 ? '#7C3AED' : '#FFDA24'}
-            stroke="#0A0A0C"
+            fill={activeSlide === 0 ? '#35483E' : '#D8BE91'}
+            stroke="#231F1C"
           />
         </div>
       </div>
@@ -293,7 +293,7 @@ export function HeroSlideshow({
               <MagneticButton
                 type="button"
                 onClick={handleCta}
-                className={`min-h-[46px] sm:min-h-[52px] px-6 sm:px-7 border-2 font-semibold text-sm sm:text-[15px] inline-flex items-center gap-2.5 shadow-[4px_4px_0_#0A0A0C] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#0A0A0C] transition-all whitespace-nowrap ${slide.ctaClass}`}
+                className={`min-h-[46px] sm:min-h-[52px] px-6 sm:px-7 border-2 font-semibold text-sm sm:text-[15px] inline-flex items-center gap-2.5 shadow-sm active:translate-x-[2px] active:translate-y-[2px] active:shadow-sm transition-all whitespace-nowrap ${slide.ctaClass}`}
               >
                 <span>{slide.ctaLabel}</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
@@ -305,7 +305,7 @@ export function HeroSlideshow({
           <div className="lg:col-span-6 order-1 lg:order-2 relative overflow-hidden p-1">
             <div
               ref={frameRef}
-              className="relative aspect-[4/3] max-h-[300px] sm:max-h-[400px] lg:max-h-[450px] w-full overflow-hidden rounded-[18px] border-2 border-[#0A0A0C] bg-[#0A0A0C] shadow-[6px_6px_0_#0A0A0C]"
+              className="relative aspect-[4/3] max-h-[300px] sm:max-h-[400px] lg:max-h-[450px] w-full overflow-hidden rounded-[18px] border-2 border-[#231F1C] bg-[#231F1C] shadow-sm"
             >
               <img
                 src={slide.imageSrc}
@@ -322,8 +322,8 @@ export function HeroSlideshow({
                   text="GOOD VIBES ✦ GREAT WALLS ✦ ORIGINAL ART ✦ "
                   size={96}
                   spinDuration={18}
-                  textColor="#0A0A0C"
-                  centerFill="#FFDA24"
+                  textColor="#231F1C"
+                  centerFill="#D8BE91"
                 />
               </div>
             )}
@@ -331,9 +331,9 @@ export function HeroSlideshow({
             {activeSlide === 1 && (
               <div
                 aria-hidden="true"
-                className="hidden sm:flex absolute top-3 right-3 z-20 w-14 h-14 rounded-full bg-[#FFDA24] border-2 border-[#0A0A0C] items-center justify-center shadow-[3px_3px_0_#0A0A0C]"
+                className="hidden sm:flex absolute top-3 right-3 z-20 w-14 h-14 rounded-full bg-[#D8BE91] border-2 border-[#231F1C] items-center justify-center shadow-sm"
               >
-                <FourPointStar className="w-6 h-6 animate-slow-spin" fill="#0A0A0C" />
+                <FourPointStar className="w-6 h-6 animate-slow-spin" fill="#231F1C" />
               </div>
             )}
           </div>
@@ -355,14 +355,14 @@ export function HeroSlideshow({
                   className="h-9 flex items-center px-0.5"
                 >
                   <span
-                    className={`block h-2.5 rounded-full border border-[#0A0A0C] transition-all duration-300 ${
+                    className={`block h-2.5 rounded-full border border-[#231F1C] transition-all duration-300 ${
                       isCurrent
                         ? isLightText
-                          ? 'w-10 bg-[#FFDA24]'
-                          : 'w-10 bg-[#0A0A0C]'
+                          ? 'w-10 bg-[#D8BE91]'
+                          : 'w-10 bg-[#231F1C]'
                         : isLightText
-                          ? 'w-2.5 bg-[#FFFFFF]/40 hover:bg-[#FFFFFF]'
-                          : 'w-2.5 bg-[#0A0A0C]/30 hover:bg-[#0A0A0C]'
+                          ? 'w-2.5 bg-[#F7F2E9]/40 hover:bg-[#F7F2E9]'
+                          : 'w-2.5 bg-[#231F1C]/30 hover:bg-[#231F1C]'
                     }`}
                   />
                 </button>
@@ -370,7 +370,7 @@ export function HeroSlideshow({
             })}
             <span
               className={`ml-2 text-xs font-semibold tabular-nums ${
-                isLightText ? 'text-[#FFFFFF]/85' : 'text-[#0A0A0C]/80'
+                isLightText ? 'text-[#F7F2E9]/85' : 'text-[#231F1C]/80'
               }`}
             >
               0{activeSlide + 1} / 0{HERO_SLIDES.length}
@@ -383,10 +383,10 @@ export function HeroSlideshow({
               onClick={() => setPaused((p) => !p)}
               aria-pressed={paused}
               aria-label={paused ? 'Play showcase slideshow' : 'Pause showcase slideshow'}
-              className={`w-10 h-10 rounded-full border-2 border-[#0A0A0C] flex items-center justify-center transition-colors ${
+              className={`w-10 h-10 rounded-full border-2 border-[#231F1C] flex items-center justify-center transition-colors ${
                 isLightText
-                  ? 'bg-[#0A0A0C]/30 text-[#FFFFFF] hover:bg-[#FFDA24] hover:text-[#0A0A0C]'
-                  : 'bg-[#0A0A0C] text-[#FFDA24] hover:bg-[#EF302B] hover:text-[#FFFFFF]'
+                  ? 'bg-[#231F1C]/30 text-[#F7F2E9] hover:bg-[#D8BE91] hover:text-[#231F1C]'
+                  : 'bg-[#231F1C] text-[#D8BE91] hover:bg-[#71342F] hover:text-[#F7F2E9]'
               }`}
             >
               {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
@@ -395,10 +395,10 @@ export function HeroSlideshow({
               type="button"
               onClick={goPrev}
               aria-label="Previous showcase slide"
-              className={`w-10 h-10 rounded-full border-2 border-[#0A0A0C] flex items-center justify-center transition-colors ${
+              className={`w-10 h-10 rounded-full border-2 border-[#231F1C] flex items-center justify-center transition-colors ${
                 isLightText
-                  ? 'bg-[#0A0A0C] text-[#FFFFFF] hover:bg-[#FFDA24] hover:text-[#0A0A0C]'
-                  : 'bg-[#0A0A0C] text-[#FFFFFF] hover:bg-[#EF302B]'
+                  ? 'bg-[#231F1C] text-[#F7F2E9] hover:bg-[#D8BE91] hover:text-[#231F1C]'
+                  : 'bg-[#231F1C] text-[#F7F2E9] hover:bg-[#71342F]'
               }`}
             >
               <ArrowLeft className="w-4 h-4" />
@@ -407,10 +407,10 @@ export function HeroSlideshow({
               type="button"
               onClick={goNext}
               aria-label="Next showcase slide"
-              className={`w-10 h-10 rounded-full border-2 border-[#0A0A0C] flex items-center justify-center transition-colors ${
+              className={`w-10 h-10 rounded-full border-2 border-[#231F1C] flex items-center justify-center transition-colors ${
                 isLightText
-                  ? 'bg-[#0A0A0C] text-[#FFFFFF] hover:bg-[#FFDA24] hover:text-[#0A0A0C]'
-                  : 'bg-[#0A0A0C] text-[#FFFFFF] hover:bg-[#EF302B]'
+                  ? 'bg-[#231F1C] text-[#F7F2E9] hover:bg-[#D8BE91] hover:text-[#231F1C]'
+                  : 'bg-[#231F1C] text-[#F7F2E9] hover:bg-[#71342F]'
               }`}
             >
               <ArrowRight className="w-4 h-4" />

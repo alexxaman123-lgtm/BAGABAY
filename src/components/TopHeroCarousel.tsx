@@ -28,10 +28,10 @@ const TOP_BANNER_SLIDES: BannerSlideSlot[] = [
   {
     id: 'shopify-hero-1',
     slideNumber: '01',
-    accentHex: '#FFDA24',
-    accentBorder: 'border-[#FFDA24]/55',
-    accentText: 'text-[#FFDA24]',
-    ctaBg: 'bg-[#FFDA24] text-[#0A0A0C] hover:bg-[#EF302B] hover:text-[#FFFFFF]',
+    accentHex: '#D8BE91',
+    accentBorder: 'border-[#D8BE91]/55',
+    accentText: 'text-[#D8BE91]',
+    ctaBg: 'bg-[#D8BE91] text-[#231F1C] hover:bg-[#71342F] hover:text-[#F7F2E9]',
     ctaLabel: 'Explore Canvases',
     ctaAction: 'featured',
     roomTag: 'Living Room · Gallery Stretched Canvas',
@@ -42,10 +42,10 @@ const TOP_BANNER_SLIDES: BannerSlideSlot[] = [
   {
     id: 'shopify-hero-2',
     slideNumber: '02',
-    accentHex: '#EF302B',
-    accentBorder: 'border-[#EF302B]/65',
-    accentText: 'text-[#EF302B]',
-    ctaBg: 'bg-[#EF302B] text-[#FFFFFF] hover:bg-[#FFDA24] hover:text-[#0A0A0C]',
+    accentHex: '#71342F',
+    accentBorder: 'border-[#71342F]/65',
+    accentText: 'text-[#71342F]',
+    ctaBg: 'bg-[#71342F] text-[#F7F2E9] hover:bg-[#D8BE91] hover:text-[#231F1C]',
     ctaLabel: 'Browse Collections',
     ctaAction: 'shopAll',
     roomTag: 'Sanctuary Lounge · Gallery Stretched Canvas',
@@ -56,10 +56,10 @@ const TOP_BANNER_SLIDES: BannerSlideSlot[] = [
   {
     id: 'shopify-hero-3',
     slideNumber: '03',
-    accentHex: '#7C3AED',
-    accentBorder: 'border-[#7C3AED]/65',
-    accentText: 'text-[#A78BFA]',
-    ctaBg: 'bg-[#7C3AED] text-[#FFFFFF] hover:bg-[#FFDA24] hover:text-[#0A0A0C]',
+    accentHex: '#35483E',
+    accentBorder: 'border-[#35483E]/65',
+    accentText: 'text-[#D8BE91]',
+    ctaBg: 'bg-[#35483E] text-[#F7F2E9] hover:bg-[#D8BE91] hover:text-[#231F1C]',
     ctaLabel: 'Shop All 18 Canvases',
     ctaAction: 'shopAll',
     roomTag: 'Dining Lounge · Gallery Stretched Canvas',
@@ -192,7 +192,7 @@ export function TopHeroCarousel({
       onMouseLeave={() => setHovered(false)}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="relative bg-[#0A0A0C] border-b border-[#FFDA24]/20 overflow-hidden"
+      className="relative bg-[#231F1C] border-b border-[#D8BE91]/20 overflow-hidden"
     >
       {/* Horizontal Right-to-Left Sliding Track (Shopify style) */}
       <div ref={trackWrapRef} className="will-change-transform">
@@ -205,10 +205,10 @@ export function TopHeroCarousel({
             return (
               <div
                 key={slide.id}
-                className="w-full shrink-0 h-[56svh] sm:h-[64svh] lg:h-[72vh] max-h-[680px] min-h-[380px] relative bg-[#0A0A0C] flex items-center justify-center p-4 sm:p-8 lg:p-10"
+                className="w-full shrink-0 h-[56svh] sm:h-[64svh] lg:h-[72vh] max-h-[680px] min-h-[380px] relative bg-[#231F1C] flex items-center justify-center p-4 sm:p-8 lg:p-10"
               >
                 <div
-                  className={`w-full h-full max-w-[1360px] mx-auto rounded-[18px] overflow-hidden border-2 ${slide.accentBorder} bg-[#141418] relative`}
+                  className={`w-full h-full max-w-[1360px] mx-auto rounded-[18px] overflow-hidden border-2 ${slide.accentBorder} bg-[#302925] relative`}
                 >
                   <span
                     aria-hidden="true"
@@ -227,17 +227,17 @@ export function TopHeroCarousel({
                   {/* Subtle bottom scrim for room caption legibility */}
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#0A0A0C]/85 via-[#0A0A0C]/35 to-transparent"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#231F1C]/85 via-[#231F1C]/35 to-transparent"
                   />
                   <div
                     data-room-caption={idx}
                     className="absolute bottom-4 left-4 sm:bottom-6 sm:left-6 right-4 z-10 flex items-end justify-between gap-4 will-change-transform"
                   >
                     <div>
-                      <p className="text-[11px] sm:text-xs font-bold tracking-[0.14em] uppercase text-[#FFDA24]">
+                      <p className="text-[11px] sm:text-xs font-bold tracking-[0.14em] uppercase text-[#D8BE91]">
                         {slide.roomTag}
                       </p>
-                      <p className="font-display text-lg sm:text-2xl font-bold text-[#FFFFFF] leading-tight mt-0.5">
+                      <p className="font-display text-lg sm:text-2xl font-bold text-[#F7F2E9] leading-tight mt-0.5">
                         {slide.artworkCaption}
                       </p>
                     </div>
@@ -274,7 +274,7 @@ export function TopHeroCarousel({
               </button>
             );
           })}
-          <span className="ml-2 text-xs font-semibold tabular-nums text-[#FFFFFF]/70">
+          <span className="ml-2 text-xs font-semibold tabular-nums text-[#F7F2E9]/70">
             {currentSlide.slideNumber} / 0{TOP_BANNER_SLIDES.length}
           </span>
         </div>
@@ -294,7 +294,7 @@ export function TopHeroCarousel({
             onClick={() => setPaused((p) => !p)}
             aria-pressed={paused}
             aria-label={paused ? 'Play top slideshow' : 'Pause top slideshow'}
-            className="w-10 h-10 rounded-full border border-[#FFFFFF]/25 bg-[#141418] text-[#FFFFFF] hover:border-[#FFDA24] hover:text-[#FFDA24] flex items-center justify-center transition-colors"
+            className="w-10 h-10 rounded-full border border-[#F7F2E9]/25 bg-[#302925] text-[#F7F2E9] hover:border-[#D8BE91] hover:text-[#D8BE91] flex items-center justify-center transition-colors"
           >
             {paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
           </button>
@@ -302,7 +302,7 @@ export function TopHeroCarousel({
             type="button"
             onClick={goPrev}
             aria-label="Previous hero banner"
-            className="w-10 h-10 rounded-full border border-[#FFFFFF]/25 bg-[#141418] text-[#FFFFFF] hover:border-[#FFDA24] hover:text-[#FFDA24] flex items-center justify-center transition-colors"
+            className="w-10 h-10 rounded-full border border-[#F7F2E9]/25 bg-[#302925] text-[#F7F2E9] hover:border-[#D8BE91] hover:text-[#D8BE91] flex items-center justify-center transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
@@ -310,7 +310,7 @@ export function TopHeroCarousel({
             type="button"
             onClick={goNext}
             aria-label="Next hero banner"
-            className="w-10 h-10 rounded-full border border-[#FFFFFF]/25 bg-[#141418] text-[#FFFFFF] hover:border-[#FFDA24] hover:text-[#FFDA24] flex items-center justify-center transition-colors"
+            className="w-10 h-10 rounded-full border border-[#F7F2E9]/25 bg-[#302925] text-[#F7F2E9] hover:border-[#D8BE91] hover:text-[#D8BE91] flex items-center justify-center transition-colors"
           >
             <ArrowRight className="w-4 h-4" />
           </button>

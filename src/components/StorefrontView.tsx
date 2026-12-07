@@ -17,13 +17,14 @@ import { SmoothScrollProvider, useSmoothScroll } from './motion/SmoothScrollProv
 import { MixedHeadline } from './motion/MixedHeadline';
 import { MagneticButton } from './motion/MagneticButton';
 import { VantaBackground } from './motion/VantaBackground';
-import { MascotPosterHero } from './MascotPosterHero';
 import { TopHeroCarousel } from './TopHeroCarousel';
 import { HeroSlideshow } from './HeroSlideshow';
 import { BrandMarquee } from './BrandMarquee';
 import { FourPointStar, RadiantSunDoodle, SaturnDoodle } from './CelestialDoodles';
 import { CanvasProductCard } from './CanvasProductCard';
-import { ProductDetailModal } from './ProductDetailModal';
+import { ProductPageView } from './ProductPageView';
+import { CatalogPage } from './CatalogPage';
+import { GalleryHero } from './GalleryHero';
 import { CartCheckoutDrawer } from './CartCheckoutDrawer';
 import { AccountDrawer, SearchOverlay } from './AccountSearchOverlays';
 import { ShopCatalogModal } from './ShopCatalogModal';
@@ -34,10 +35,16 @@ gsap.registerPlugin(ScrollTrigger);
 interface StorefrontViewProps {
   products: Product[];
   loading: boolean;
+  page: 'home' | 'shop' | 'product' | 'notFound';
+  productSlug?: string;
+  onNavigateProduct: (product: Product) => void;
+  onNavigateShop: () => void;
+  onNavigateHome: () => void;
   onNavigatePage: (slug: InfoPageSlug) => void;
 }
 
 const WISHLIST_STORAGE_KEY = 'bagabay_wishlist_ids_v1';
+const CART_STORAGE_KEY = 'bagabay_cart_v1';
 
 const TOP_PROMO_REPEATS = [
   'GET 15% OFF ON ORDERS ABOVE ₹2500',
@@ -47,10 +54,18 @@ const TOP_PROMO_REPEATS = [
   'GET 15% OFF ON ORDERS ABOVE ₹2500',
 ];
 
-function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewProps) {
+function StorefrontInner({ products, loading, page, productSlug, onNavigateProduct, onNavigateShop, onNavigateHome, onNavigatePage }: StorefrontViewProps) {
   const { scrollToTarget } = useSmoothScroll();
 
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem(CART_STORAGE_KEY) || '[]');
+      return Array.isArray(saved) ? saved.filter((item) => item && typeof item.productId === 'string'
+        && /^[a-z0-9_-]{3,80}$/i.test(item.productId) && ['8x12','16x20','20x30'].includes(item.size)
+        && Number.isInteger(item.quantity) && item.quantity > 0 && item.quantity <= 20).slice(0, 50) : [];
+    } catch { return []; }
+  });
+  useEffect(() => { try { window.sessionStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart)); } catch { /* Storage may be disabled. */ } }, [cart]);
   const [wishlistIds, setWishlistIds] = useState<string[]>(() => {
     try {
       const saved = window.localStorage.getItem(WISHLIST_STORAGE_KEY);
@@ -68,7 +83,9 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
     return [];
   });
 
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const openProduct = (product: Product) => { setSearchOpen(false); setAccountOpen(false); setShopModalOpen(false); onNavigateProduct(product); };
+  const selectedProduct = products.find(p => p.slug === productSlug && p.status === 'active');
+  const goToSection = (target: string) => { if (page !== 'home') { onNavigateHome(); requestAnimationFrame(() => document.querySelector(target)?.scrollIntoView({ behavior: 'smooth' })); } else scrollToTarget(target); };
   const [cartOpen, setCartOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -274,7 +291,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
       }
       return [...prev, { productId, size, quantity }];
     });
-    setSelectedProduct(null);
+    
     setShopModalOpen(false);
     setCartOpen(true);
   };
@@ -318,13 +335,13 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
   };
 
   const openShopAll = () => {
-    setShopModalOpen(true);
+    onNavigateShop();
   };
 
   return (
-    <div id="top" className="min-h-screen bg-[#0A0A0C] text-[#FFFFFF]">
+    <div id="top" className={`storefront-shell premium-theme min-h-screen bg-[#231F1C] text-[#F7F2E9] ${page !== 'home' ? 'inner-page' : ''}`}>
       {/* SECTION A — Continuous Repeating Top Promo Bar (matches Must Be Nuts layout) */}
-      <div className="bg-[#7C3AED] text-[#FFFFFF] h-9 overflow-hidden flex items-center border-b border-[#FFFFFF]/25">
+      <div className="bg-[#35483E] text-[#F7F2E9] h-9 overflow-hidden flex items-center border-b border-[#F7F2E9]/25">
         <div className="animate-marquee-track flex w-max items-center">
           {[0, 1].map((copyIdx) => (
             <div
@@ -349,7 +366,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
       <header
         className={`fixed inset-x-0 z-30 h-16 transition-all duration-200 ${
           headerScrolled
-            ? 'top-0 bg-[#0A0A0C]/95 backdrop-blur-sm border-b border-[#FFDA24]/25 shadow-lg'
+            ? 'top-0 bg-[#231F1C]/95 backdrop-blur-sm border-b border-[#D8BE91]/25 shadow-lg'
             : 'top-9 bg-transparent'
         }`}
       >
@@ -361,19 +378,19 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
-              className="lg:hidden w-11 h-11 -ml-2 flex items-center justify-center text-[#FFFFFF] hover:text-[#FFDA24] transition-colors shrink-0"
+              className="lg:hidden w-11 h-11 -ml-2 flex items-center justify-center text-[#F7F2E9] hover:text-[#D8BE91] transition-colors shrink-0"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
 
             <nav
               aria-label="Primary navigation"
-              className="hidden lg:flex items-center gap-6 text-sm font-bold text-[#FFFFFF]"
+              className="hidden lg:flex items-center gap-6 text-sm font-bold text-[#F7F2E9]"
             >
               <button
                 type="button"
                 onClick={openShopAll}
-                className="nav-link-underline py-1 hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0"
+                className="nav-link-underline py-1 hover:text-[#D8BE91] transition-colors whitespace-nowrap shrink-0"
               >
                 Products
               </button>
@@ -381,9 +398,9 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                 href="#featured-artworks"
                 onClick={(e) => {
                   e.preventDefault();
-                  scrollToTarget('#featured-artworks');
+                  goToSection('#featured-artworks');
                 }}
-                className="nav-link-underline py-1 hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0"
+                className="nav-link-underline py-1 hover:text-[#D8BE91] transition-colors whitespace-nowrap shrink-0"
               >
                 Featured
               </a>
@@ -391,9 +408,9 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                 href="#room-gallery"
                 onClick={(e) => {
                   e.preventDefault();
-                  scrollToTarget('#room-gallery');
+                  goToSection('#room-gallery');
                 }}
-                className="nav-link-underline py-1 hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0"
+                className="nav-link-underline py-1 hover:text-[#D8BE91] transition-colors whitespace-nowrap shrink-0"
               >
                 Rooms
               </a>
@@ -401,9 +418,9 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                 href="#mid-showcase"
                 onClick={(e) => {
                   e.preventDefault();
-                  scrollToTarget('#mid-showcase');
+                  goToSection('#mid-showcase');
                 }}
-                className="nav-link-underline py-1 hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0"
+                className="nav-link-underline py-1 hover:text-[#D8BE91] transition-colors whitespace-nowrap shrink-0"
               >
                 Showcase
               </a>
@@ -411,9 +428,9 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                 href="#about"
                 onClick={(e) => {
                   e.preventDefault();
-                  scrollToTarget('#about');
+                  goToSection('#about');
                 }}
-                className="nav-link-underline py-1 hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0"
+                className="nav-link-underline py-1 hover:text-[#D8BE91] transition-colors whitespace-nowrap shrink-0"
               >
                 Our Story
               </a>
@@ -423,15 +440,15 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
           {/* Center Zone: Straight Single-Line BagaBay Wordmark */}
           <div className="flex justify-center">
             <a
-              href="#top"
+              href="/"
               onClick={(e) => {
                 e.preventDefault();
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                onNavigateHome();
               }}
-              className="inline-flex items-center gap-1.5 font-display text-xl sm:text-2xl font-extrabold uppercase tracking-[0.02em] leading-none text-[#FFFFFF] hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 font-display text-xl sm:text-2xl font-extrabold uppercase tracking-[0.02em] leading-none text-[#F7F2E9] hover:text-[#D8BE91] transition-colors whitespace-nowrap shrink-0"
             >
               <span>BagaBay</span>
-              <FourPointStar className="w-3.5 h-3.5 shrink-0" fill="#FFDA24" />
+              <FourPointStar className="w-3.5 h-3.5 shrink-0" fill="#D8BE91" />
             </a>
           </div>
 
@@ -441,7 +458,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Search artworks"
-              className="hidden sm:flex w-10 h-10 rounded-full items-center justify-center text-[#FFFFFF] hover:bg-[#0A0A0C]/30 hover:text-[#FFDA24] transition-colors"
+              className="hidden sm:flex w-10 h-10 rounded-full items-center justify-center text-[#F7F2E9] hover:bg-[#231F1C]/30 hover:text-[#D8BE91] transition-colors"
             >
               <Search className="w-[18px] h-[18px]" />
             </button>
@@ -450,11 +467,11 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
               type="button"
               onClick={() => setAccountOpen(true)}
               aria-label={`Open account and wishlist (${wishlistIds.length} saved)`}
-              className="relative w-10 h-10 rounded-full flex items-center justify-center text-[#FFFFFF] hover:bg-[#0A0A0C]/30 hover:text-[#FFDA24] transition-colors"
+              className="relative w-10 h-10 rounded-full flex items-center justify-center text-[#F7F2E9] hover:bg-[#231F1C]/30 hover:text-[#D8BE91] transition-colors"
             >
               <User className="w-[19px] h-[19px]" />
               {wishlistIds.length > 0 && (
-                <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#FFDA24] text-[#0A0A0C] text-[10px] font-extrabold flex items-center justify-center leading-none">
+                <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#D8BE91] text-[#231F1C] text-[10px] font-extrabold flex items-center justify-center leading-none">
                   {wishlistIds.length}
                 </span>
               )}
@@ -464,12 +481,12 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
               type="button"
               onClick={() => setCartOpen(true)}
               aria-label={`Open shopping bag with ${cartCount} items`}
-              className="relative w-10 h-10 rounded-full flex items-center justify-center text-[#FFFFFF] hover:bg-[#0A0A0C]/30 hover:text-[#FFDA24] transition-colors shrink-0"
+              className="relative w-10 h-10 rounded-full flex items-center justify-center text-[#F7F2E9] hover:bg-[#231F1C]/30 hover:text-[#D8BE91] transition-colors shrink-0"
             >
               <ShoppingBag className="w-[19px] h-[19px]" />
               <span
                 ref={cartBadgeRef}
-                className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#0A0A0C] text-[#FFDA24] border border-[#FFDA24]/60 text-[10px] font-extrabold tabular-nums flex items-center justify-center leading-none will-change-transform"
+                className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#231F1C] text-[#D8BE91] border border-[#D8BE91]/60 text-[10px] font-extrabold tabular-nums flex items-center justify-center leading-none will-change-transform"
               >
                 {cartCount}
               </span>
@@ -479,13 +496,13 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
         {/* Smooth compositor-only scroll progress bar along sticky header bottom */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] bg-[#FFFFFF]/10 transition-opacity duration-200 ${
+          className={`pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] bg-[#F7F2E9]/10 transition-opacity duration-200 ${
             headerScrolled ? 'opacity-100' : 'opacity-0'
           }`}
         >
           <div
             ref={progressBarRef}
-            className="h-full w-full origin-left bg-gradient-to-r from-[#FFDA24] via-[#EF302B] to-[#7C3AED] will-change-transform"
+            className="h-full w-full origin-left bg-gradient-to-r from-[#D8BE91] via-[#71342F] to-[#35483E] will-change-transform"
             style={{ transform: 'scaleX(0)' }}
           />
         </div>
@@ -498,7 +515,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
           role="dialog"
           aria-modal="true"
           aria-label="Mobile navigation menu"
-          className="lg:hidden fixed inset-x-0 top-[100px] bottom-0 z-40 bg-[#0A0A0C] text-[#FFFFFF] border-t-2 border-[#FFDA24] p-6 flex flex-col justify-between overflow-y-auto"
+          className="lg:hidden fixed inset-x-0 top-[100px] bottom-0 z-40 bg-[#231F1C] text-[#F7F2E9] border-t-2 border-[#D8BE91] p-6 flex flex-col justify-between overflow-y-auto"
         >
           <nav className="space-y-3">
             <button
@@ -508,10 +525,10 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                 setMobileMenuOpen(false);
                 openShopAll();
               }}
-              className="w-full py-3.5 px-4 rounded-[14px] bg-[#FFDA24] text-[#0A0A0C] border-2 border-[#0A0A0C] shadow-[4px_4px_0_#EF302B] flex items-center justify-between font-display font-bold text-2xl text-left"
+              className="w-full py-3.5 px-4 rounded-[14px] bg-[#D8BE91] text-[#231F1C] border-2 border-[#231F1C] shadow-sm flex items-center justify-between font-display font-bold text-2xl text-left"
             >
               <span>Shop All Artworks</span>
-              <ArrowRight className="w-5 h-5 text-[#0A0A0C]" />
+              <ArrowRight className="w-5 h-5 text-[#231F1C]" />
             </button>
 
             <button
@@ -519,12 +536,12 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
               data-mobile-nav-item="true"
               onClick={() => {
                 setMobileMenuOpen(false);
-                scrollToTarget('#featured-artworks');
+                goToSection('#featured-artworks');
               }}
-              className="w-full py-3.5 px-4 rounded-[14px] bg-[#141418] text-[#FFFFFF] border-2 border-[#7C3AED] shadow-[4px_4px_0_#7C3AED] flex items-center justify-between font-display font-bold text-2xl text-left"
+              className="w-full py-3.5 px-4 rounded-[14px] bg-[#302925] text-[#F7F2E9] border-2 border-[#35483E] shadow-sm flex items-center justify-between font-display font-bold text-2xl text-left"
             >
               <span>Featured Canvases</span>
-              <ArrowRight className="w-5 h-5 text-[#FFDA24]" />
+              <ArrowRight className="w-5 h-5 text-[#D8BE91]" />
             </button>
 
             <button
@@ -532,12 +549,12 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
               data-mobile-nav-item="true"
               onClick={() => {
                 setMobileMenuOpen(false);
-                scrollToTarget('#mid-showcase');
+                goToSection('#mid-showcase');
               }}
-              className="w-full py-3.5 px-4 rounded-[14px] bg-[#141418] text-[#FFFFFF] border-2 border-[#EF302B] shadow-[4px_4px_0_#EF302B] flex items-center justify-between font-display font-bold text-2xl text-left"
+              className="w-full py-3.5 px-4 rounded-[14px] bg-[#302925] text-[#F7F2E9] border-2 border-[#71342F] shadow-sm flex items-center justify-between font-display font-bold text-2xl text-left"
             >
               <span>Showcase</span>
-              <ArrowRight className="w-5 h-5 text-[#EF302B]" />
+              <ArrowRight className="w-5 h-5 text-[#71342F]" />
             </button>
 
             <button
@@ -545,12 +562,12 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
               data-mobile-nav-item="true"
               onClick={() => {
                 setMobileMenuOpen(false);
-                scrollToTarget('#about');
+                goToSection('#about');
               }}
-              className="w-full py-3.5 px-4 rounded-[14px] bg-[#141418] text-[#FFFFFF] border-2 border-[#FFDA24]/45 flex items-center justify-between font-display font-bold text-2xl text-left"
+              className="w-full py-3.5 px-4 rounded-[14px] bg-[#302925] text-[#F7F2E9] border-2 border-[#D8BE91]/45 flex items-center justify-between font-display font-bold text-2xl text-left"
             >
               <span>About BagaBay</span>
-              <ArrowRight className="w-5 h-5 text-[#FFDA24]" />
+              <ArrowRight className="w-5 h-5 text-[#D8BE91]" />
             </button>
 
             <div data-mobile-nav-item="true" className="grid grid-cols-2 gap-3 pt-2">
@@ -560,9 +577,9 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                   setMobileMenuOpen(false);
                   setSearchOpen(true);
                 }}
-                className="min-h-[48px] px-4 rounded-[12px] bg-[#7C3AED] text-[#FFFFFF] font-semibold text-sm flex items-center justify-center gap-2"
+                className="min-h-[48px] px-4 rounded-[12px] bg-[#35483E] text-[#F7F2E9] font-semibold text-sm flex items-center justify-center gap-2"
               >
-                <Search className="w-4 h-4 text-[#FFDA24]" />
+                <Search className="w-4 h-4 text-[#D8BE91]" />
                 <span>Search</span>
               </button>
               <button
@@ -571,26 +588,27 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                   setMobileMenuOpen(false);
                   setAccountOpen(true);
                 }}
-                className="min-h-[48px] px-4 rounded-[12px] bg-[#EF302B] text-[#FFFFFF] font-semibold text-sm flex items-center justify-center gap-2"
+                className="min-h-[48px] px-4 rounded-[12px] bg-[#71342F] text-[#F7F2E9] font-semibold text-sm flex items-center justify-center gap-2"
               >
-                <User className="w-4 h-4 text-[#FFDA24]" />
+                <User className="w-4 h-4 text-[#D8BE91]" />
                 <span>Account</span>
               </button>
             </div>
           </nav>
 
-          <p className="text-xs font-semibold text-[#FFDA24]/80 pt-6">
+          <p className="text-xs font-semibold text-[#D8BE91]/80 pt-6">
             A little cosmic. A lot iconic.
           </p>
         </div>
       )}
 
       <main>
+        {page === 'product' && selectedProduct ? <ProductPageView key={selectedProduct.id} product={selectedProduct} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onShop={onNavigateShop} onAddToCart={handleAddToCart}/> : page === 'shop' ? <CatalogPage products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onAddToCart={handleAddToCart}/> : page === 'notFound' || page === 'product' ? <section className="not-found premium-content"><p className="eyebrow">BagaBay</p><h1>Something moved.<br/><em>Beautiful art is still here.</em></h1><p>This page or artwork is no longer available.</p><a className="premium-button" href="/shop" onClick={e => { e.preventDefault(); onNavigateShop(); }}>Explore all canvases <ArrowRight size={16}/></a></section> : <>
         {/* SECTION B — Full-Bleed Must-Be-Nuts-Layout Hero with B&W Woodcut Baga Lion & Floating Stretched Canvases */}
-        <MascotPosterHero
+        <GalleryHero
           products={activeProducts}
-          onShopNow={() => scrollToTarget('#featured-artworks')}
-          onSelectProduct={(p) => setSelectedProduct(p)}
+          onShopNow={onNavigateShop}
+          onSelectProduct={openProduct}
         />
 
         {/* SECTION C — Compact Animated Brand Marquee */}
@@ -599,14 +617,14 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
         {/* SECTION D — Realistic Room Gallery Right-to-Left Slideshow */}
         <div id="room-gallery" className="scroll-mt-16">
           <TopHeroCarousel
-            onExploreArtworks={() => scrollToTarget('#featured-artworks')}
+            onExploreArtworks={() => goToSection('#featured-artworks')}
             onShopCollection={openShopAll}
           />
         </div>
 
         {/* SECTION E — Mid-Page 3-Slide Color-Blocked Editorial Slideshow (Yellow / Red / Purple) */}
         <HeroSlideshow
-          onExploreArtworks={() => scrollToTarget('#featured-artworks')}
+          onExploreArtworks={() => goToSection('#featured-artworks')}
           onShopCollection={openShopAll}
         />
 
@@ -614,12 +632,12 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
         <section
           id="featured-artworks"
           aria-labelledby="featured-heading"
-          className="scroll-mt-20 bg-[#1C1C24] text-[#FFFFFF] py-12 sm:py-16 lg:py-20 border-b border-[#FFDA24]/20"
+          className="featured-section scroll-mt-20 bg-[#302925] text-[#F7F2E9] py-12 sm:py-16 lg:py-20 border-b border-[#D8BE91]/20"
         >
           <div className="max-w-[1360px] mx-auto px-4 sm:px-8 lg:px-12">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7 sm:mb-10">
               <div>
-                <p className="text-xs font-semibold tracking-[0.12em] uppercase text-[#FFDA24] mb-1.5">
+                <p className="text-xs font-semibold tracking-[0.12em] uppercase text-[#D8BE91] mb-1.5">
                   Gallery-wrapped stretched canvases
                 </p>
                 <MixedHeadline
@@ -629,12 +647,12 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                   layout="inline"
                   uprightText="The stars have"
                   italicText="good taste."
-                  uprightClass="text-[#FFFFFF]"
-                  italicClass="text-[#EF302B]"
+                  uprightClass="text-[#F7F2E9]"
+                  italicClass="text-[#71342F]"
                 />
               </div>
-              <p className="text-sm text-[#FFFFFF]/70 max-w-xs">
-                Tap any design to preview stretched canvas room &amp; wall mockups, or pick a size to add straight to cart.
+              <p className="text-sm text-[#F7F2E9]/70 max-w-xs">
+                Art with a story. Find your canvas, explore it in a room, and make a little space for meaning.
               </p>
             </div>
 
@@ -643,7 +661,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                 {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => (
                   <div
                     key={idx}
-                    className="aspect-square rounded-[16px] bg-[#141418] animate-pulse"
+                    className="aspect-square rounded-[16px] bg-[#302925] animate-pulse"
                   />
                 ))}
               </div>
@@ -658,7 +676,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                     product={product}
                     isWishlisted={wishlistIds.includes(product.id)}
                     onToggleWishlist={toggleWishlist}
-                    onOpenProduct={(p) => setSelectedProduct(p)}
+                    onOpenProduct={openProduct}
                     onAddToCart={handleAddToCart}
                   />
                 ))}
@@ -669,7 +687,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
               <MagneticButton
                 type="button"
                 onClick={openShopAll}
-                className="min-h-[48px] px-7 sm:px-9 rounded-full bg-[#FFDA24] hover:bg-[#EF302B] text-[#0A0A0C] hover:text-[#FFFFFF] border-2 border-[#0A0A0C] font-bold text-sm sm:text-[15px] inline-flex items-center gap-2.5 shadow-[4px_4px_0_#7C3AED] transition-colors whitespace-nowrap"
+                className="min-h-[48px] px-7 sm:px-9 rounded-full bg-[#D8BE91] hover:bg-[#71342F] text-[#231F1C] hover:text-[#F7F2E9] border-2 border-[#231F1C] font-bold text-sm sm:text-[15px] inline-flex items-center gap-2.5 shadow-sm transition-colors whitespace-nowrap"
               >
                 <span>Shop All {activeProducts.length} Canvases</span>
                 <ArrowRight className="w-4 h-4" />
@@ -683,14 +701,14 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
           ref={cosmicBannerRef}
           id="about"
           aria-labelledby="cosmic-banner-heading"
-          className="scroll-mt-20 relative overflow-hidden bg-[#7C3AED] text-[#FFFFFF] py-14 sm:py-20 border-b border-[#FFDA24]/25"
+          className="scroll-mt-20 relative overflow-hidden bg-[#35483E] text-[#F7F2E9] py-14 sm:py-20 border-b border-[#D8BE91]/25"
         >
-          <VantaBackground effect="net" color={0xffda24} backgroundColor={0x7c3aed} />
+          <VantaBackground effect="net" color={0xc6a66b} backgroundColor={0x343d35} />
 
           {/* Subtle legibility veil + playful corner celestial accents */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[#0A0A0C]/25"
+            className="pointer-events-none absolute inset-0 bg-[#231F1C]/25"
           />
 
           <div
@@ -700,9 +718,9 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
           >
             <SaturnDoodle
               className="w-20 h-14 animate-cosmic-float"
-              planetColor="#EF302B"
-              ringColor="#FFDA24"
-              stripeColor="#0A0A0C"
+              planetColor="#71342F"
+              ringColor="#D8BE91"
+              stripeColor="#231F1C"
             />
           </div>
 
@@ -713,15 +731,15 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
           >
             <RadiantSunDoodle
               className="w-16 h-16 animate-cosmic-float"
-              fill="#FFDA24"
-              stroke="#0A0A0C"
+              fill="#D8BE91"
+              stroke="#231F1C"
             />
           </div>
 
           <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-8 text-center">
             <p
               data-banner-reveal="true"
-              className="text-xs font-bold tracking-[0.14em] uppercase text-[#FFDA24] mb-3 will-change-transform"
+              className="text-xs font-bold tracking-[0.14em] uppercase text-[#D8BE91] mb-3 will-change-transform"
             >
               A little cosmic · A lot iconic
             </p>
@@ -733,14 +751,14 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                 size="banner"
                 uprightText="The universe called."
                 italicText="Your walls need an upgrade."
-                uprightClass="text-[#FFFFFF]"
-                italicClass="text-[#FFDA24]"
+                uprightClass="text-[#F7F2E9]"
+                italicClass="text-[#D8BE91]"
               />
             </div>
 
             <p
               data-banner-reveal="true"
-              className="mt-4 text-sm sm:text-base text-[#FFFFFF]/90 max-w-xl mx-auto leading-relaxed will-change-transform"
+              className="mt-4 text-sm sm:text-base text-[#F7F2E9]/90 max-w-xl mx-auto leading-relaxed will-change-transform"
             >
               Original astrological &amp; devotional stretched canvases designed in-house —
               gallery-wrapped on solid pinewood and delivered ready to hang.
@@ -750,7 +768,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
               <MagneticButton
                 type="button"
                 onClick={openShopAll}
-                className="min-h-[48px] px-7 rounded-full bg-[#FFDA24] hover:bg-[#EF302B] text-[#0A0A0C] hover:text-[#FFFFFF] border-2 border-[#0A0A0C] font-bold text-sm sm:text-[15px] inline-flex items-center gap-2 shadow-[4px_4px_0_#0A0A0C] transition-colors whitespace-nowrap"
+                className="min-h-[48px] px-7 rounded-full bg-[#D8BE91] hover:bg-[#71342F] text-[#231F1C] hover:text-[#F7F2E9] border-2 border-[#231F1C] font-bold text-sm sm:text-[15px] inline-flex items-center gap-2 shadow-sm transition-colors whitespace-nowrap"
               >
                 <span>Explore All Canvases</span>
                 <ArrowRight className="w-4 h-4" />
@@ -758,22 +776,23 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
             </div>
           </div>
         </section>
+        </>}
       </main>
 
       {/* SECTION H — Compact Black Footer (Collapsible on Mobile) */}
-      <footer className="bg-[#0A0A0C] text-[#FFFFFF] py-10 sm:py-14">
+      <footer className="site-footer bg-[#231F1C] text-[#F7F2E9] py-10 sm:py-14">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-8 lg:px-12">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-8 border-b border-[#FFFFFF]/15">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-8 border-b border-[#F7F2E9]/15">
             {/* Brand Column */}
             <div className="md:col-span-4 space-y-2.5">
-              <div className="inline-flex items-center gap-2 font-display text-2xl font-extrabold text-[#FFFFFF]">
+              <div className="inline-flex items-center gap-2 font-display text-2xl font-extrabold text-[#F7F2E9]">
                 <span>BagaBay</span>
-                <FourPointStar className="w-4 h-4 text-[#FFDA24]" fill="#FFDA24" />
+                <FourPointStar className="w-4 h-4 text-[#D8BE91]" fill="#D8BE91" />
               </div>
-              <p className="font-editorial-italic text-lg text-[#FFDA24]">
+              <p className="font-editorial-italic text-lg text-[#D8BE91]">
                 Good vibes. Great walls.
               </p>
-              <p className="text-xs sm:text-sm text-[#FFFFFF]/65 max-w-xs leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#F7F2E9]/65 max-w-xs leading-relaxed">
                 Original astrological &amp; devotional gallery-wrapped stretched canvases shipped
                 ready to hang across India.
               </p>
@@ -786,12 +805,12 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                 title: 'Explore',
                 colClass: 'md:col-span-2',
                 content: (
-                  <ul className="space-y-2.5 text-sm text-[#FFFFFF]/80">
+                  <ul className="space-y-2.5 text-sm text-[#F7F2E9]/80">
                     <li>
                       <button
                         type="button"
                         onClick={openShopAll}
-                        className="hover:text-[#FFDA24] transition-colors cursor-pointer"
+                        className="hover:text-[#D8BE91] transition-colors cursor-pointer"
                       >
                         Shop All Artworks
                       </button>
@@ -799,8 +818,8 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                     <li>
                       <button
                         type="button"
-                        onClick={() => scrollToTarget('#featured-artworks')}
-                        className="hover:text-[#FFDA24] transition-colors cursor-pointer"
+                        onClick={() => goToSection('#featured-artworks')}
+                        className="hover:text-[#D8BE91] transition-colors cursor-pointer"
                       >
                         Featured Canvases
                       </button>
@@ -809,7 +828,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                       <button
                         type="button"
                         onClick={() => setAccountOpen(true)}
-                        className="hover:text-[#FFDA24] transition-colors cursor-pointer"
+                        className="hover:text-[#D8BE91] transition-colors cursor-pointer"
                       >
                         Track an Order
                       </button>
@@ -821,7 +840,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                           e.preventDefault();
                           onNavigatePage('about-us');
                         }}
-                        className="hover:text-[#FFDA24] transition-colors"
+                        className="hover:text-[#D8BE91] transition-colors"
                       >
                         About Us
                       </a>
@@ -833,7 +852,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                           e.preventDefault();
                           onNavigatePage('faq');
                         }}
-                        className="hover:text-[#FFDA24] transition-colors"
+                        className="hover:text-[#D8BE91] transition-colors"
                       >
                         FAQ
                       </a>
@@ -846,7 +865,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                 title: 'Policies & Legal',
                 colClass: 'md:col-span-3',
                 content: (
-                  <ul className="space-y-2.5 text-sm text-[#FFFFFF]/80">
+                  <ul className="space-y-2.5 text-sm text-[#F7F2E9]/80">
                     {(
                       [
                         'privacy-policy',
@@ -862,7 +881,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                             e.preventDefault();
                             onNavigatePage(pageSlug);
                           }}
-                          className="hover:text-[#FFDA24] transition-colors"
+                          className="hover:text-[#D8BE91] transition-colors"
                         >
                           {INFO_PAGES[pageSlug].navLabel}
                         </a>
@@ -876,7 +895,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                 title: 'Contact & Support',
                 colClass: 'md:col-span-3',
                 content: (
-                  <ul className="space-y-2.5 text-sm text-[#FFFFFF]/80">
+                  <ul className="space-y-2.5 text-sm text-[#F7F2E9]/80">
                     <li>
                       <a
                         href={INFO_PAGES['contact-us'].path}
@@ -884,7 +903,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                           e.preventDefault();
                           onNavigatePage('contact-us');
                         }}
-                        className="hover:text-[#FFDA24] transition-colors"
+                        className="hover:text-[#D8BE91] transition-colors"
                       >
                         Contact &amp; Grievance Desk
                       </a>
@@ -892,7 +911,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                     <li>
                       <a
                         href="mailto:hello@bagabay.in"
-                        className="hover:text-[#FFDA24] transition-colors"
+                        className="hover:text-[#D8BE91] transition-colors"
                       >
                         hello@bagabay.in
                       </a>
@@ -902,13 +921,13 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                         href="https://instagram.com/bagabay.in"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 hover:text-[#FFDA24] transition-colors"
+                        className="inline-flex items-center gap-2 hover:text-[#D8BE91] transition-colors"
                       >
-                        <Instagram className="w-4 h-4 text-[#EF302B]" />
+                        <Instagram className="w-4 h-4 text-[#71342F]" />
                         <span>@bagabay.in</span>
                       </a>
                     </li>
-                    <li className="pt-1 text-xs text-[#FFFFFF]/55 leading-relaxed">
+                    <li className="pt-1 text-xs text-[#F7F2E9]/55 leading-relaxed">
                       Free Pan-India delivery above ₹1,499 · 48-hr dispatch · 7-day replacement
                     </li>
                   </ul>
@@ -919,25 +938,25 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
               return (
                 <div
                   key={group.id}
-                  className={`${group.colClass} border-t md:border-t-0 border-[#FFFFFF]/15 pt-4 md:pt-0`}
+                  className={`${group.colClass} border-t md:border-t-0 border-[#F7F2E9]/15 pt-4 md:pt-0`}
                 >
                   {/* Mobile Collapsible Trigger */}
                   <button
                     type="button"
                     onClick={() => setOpenFooterGroup(isOpen ? null : group.id)}
                     aria-expanded={isOpen}
-                    className="md:hidden w-full flex items-center justify-between py-1 text-left font-display font-bold text-base text-[#FFFFFF]"
+                    className="md:hidden w-full flex items-center justify-between py-1 text-left font-display font-bold text-base text-[#F7F2E9]"
                   >
                     <span>{group.title}</span>
                     <ChevronDown
-                      className={`w-4 h-4 text-[#FFDA24] transition-transform duration-200 ${
+                      className={`w-4 h-4 text-[#D8BE91] transition-transform duration-200 ${
                         isOpen ? 'rotate-180' : ''
                       }`}
                     />
                   </button>
 
                   {/* Desktop Heading */}
-                  <h3 className="hidden md:block font-display font-bold text-sm tracking-wide uppercase text-[#FFDA24] mb-3">
+                  <h3 className="hidden md:block font-display font-bold text-sm tracking-wide uppercase text-[#D8BE91] mb-3">
                     {group.title}
                   </h3>
 
@@ -949,7 +968,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
             })}
           </div>
 
-          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#FFFFFF]/55">
+          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#F7F2E9]/55">
             <p>© {new Date().getFullYear()} BagaBay. All original artworks reserved.</p>
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
               <a
@@ -958,7 +977,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                   e.preventDefault();
                   onNavigatePage('privacy-policy');
                 }}
-                className="hover:text-[#FFDA24] transition-colors"
+                className="hover:text-[#D8BE91] transition-colors"
               >
                 Privacy
               </a>
@@ -969,7 +988,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                   e.preventDefault();
                   onNavigatePage('terms-and-conditions');
                 }}
-                className="hover:text-[#FFDA24] transition-colors"
+                className="hover:text-[#D8BE91] transition-colors"
               >
                 Terms
               </a>
@@ -980,7 +999,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                   e.preventDefault();
                   onNavigatePage('shipping-policy');
                 }}
-                className="hover:text-[#FFDA24] transition-colors"
+                className="hover:text-[#D8BE91] transition-colors"
               >
                 Shipping
               </a>
@@ -991,7 +1010,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
                   e.preventDefault();
                   onNavigatePage('refund-policy');
                 }}
-                className="hover:text-[#FFDA24] transition-colors"
+                className="hover:text-[#D8BE91] transition-colors"
               >
                 Refunds
               </a>
@@ -1006,19 +1025,12 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
         products={activeProducts}
         wishlistIds={wishlistIds}
         onToggleWishlist={toggleWishlist}
-        onSelectProduct={(p) => setSelectedProduct(p)}
+        onSelectProduct={openProduct}
         onClose={() => setShopModalOpen(false)}
         onAddToCart={handleAddToCart}
       />
 
-      {/* Product Detail Page Modal (with Sticky Mobile Add to Cart) */}
-      <ProductDetailModal
-        product={selectedProduct}
-        isWishlisted={selectedProduct ? wishlistIds.includes(selectedProduct.id) : false}
-        onToggleWishlist={toggleWishlist}
-        onClose={() => setSelectedProduct(null)}
-        onAddToCart={handleAddToCart}
-      />
+
 
       {/* Shopping Bag & Checkout Drawer */}
       <CartCheckoutDrawer
@@ -1037,7 +1049,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
         open={searchOpen}
         products={activeProducts}
         onClose={() => setSearchOpen(false)}
-        onSelectProduct={(p) => setSelectedProduct(p)}
+        onSelectProduct={openProduct}
         onQuickAdd={(productId, size) => handleAddToCart(productId, size || '16x20', 1)}
       />
 
@@ -1048,7 +1060,7 @@ function StorefrontInner({ products, loading, onNavigatePage }: StorefrontViewPr
         wishlistIds={wishlistIds}
         onClose={() => setAccountOpen(false)}
         onToggleWishlist={toggleWishlist}
-        onSelectProduct={(p) => setSelectedProduct(p)}
+        onSelectProduct={openProduct}
         onQuickAdd={(productId, size) => handleAddToCart(productId, size || '16x20', 1)}
       />
     </div>

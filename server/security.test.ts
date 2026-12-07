@@ -29,7 +29,8 @@ test('sanitize helpers strip HTML brackets, control bytes, and enforce max lengt
   assert.equal(sanitizeText('a'.repeat(200), 40).length, 40);
   assert.equal(sanitizeEmail('  USER@Example.IN\r\n'), 'user@example.in');
   assert.equal(sanitizePhone('+91 98765-43210'), '9876543210');
-  assert.equal(sanitizeSku('bb-shv-20x30!<script>'), 'BB-SHV-20X30SCRIPT');
+  assert.equal(sanitizeSku('bb-shv-20x30!<script>'), '');
+  assert.equal(sanitizeSku('v-MixedCase_123'), 'v-MixedCase_123');
 });
 
 test('validateSafeImageUrl blocks XSS, path traversal, credentials, and private/metadata hosts', () => {
@@ -145,3 +146,4 @@ test('scrypt password hashing and token revocation work with strong password rul
   revokeAdminToken(token);
   assert.equal(verifyAdminToken(token), false);
 });
+
