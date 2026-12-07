@@ -16,15 +16,12 @@ import type { CartItem, PrintSizeKey, Product } from '../types/commerce';
 import { SmoothScrollProvider, useSmoothScroll } from './motion/SmoothScrollProvider';
 import { MixedHeadline } from './motion/MixedHeadline';
 import { MagneticButton } from './motion/MagneticButton';
-import { VantaBackground } from './motion/VantaBackground';
-import { TopHeroCarousel } from './TopHeroCarousel';
-import { HeroSlideshow } from './HeroSlideshow';
-import { BrandMarquee } from './BrandMarquee';
-import { FourPointStar, RadiantSunDoodle, SaturnDoodle } from './CelestialDoodles';
+import { FourPointStar } from './CelestialDoodles';
 import { CanvasProductCard } from './CanvasProductCard';
 import { ProductPageView } from './ProductPageView';
 import { CatalogPage } from './CatalogPage';
 import { GalleryHero } from './GalleryHero';
+import { CategoryShowcase } from './CategoryShowcase';
 import { CartCheckoutDrawer } from './CartCheckoutDrawer';
 import { AccountDrawer, SearchOverlay } from './AccountSearchOverlays';
 import { ShopCatalogModal } from './ShopCatalogModal';
@@ -341,25 +338,8 @@ function StorefrontInner({ products, loading, page, productSlug, onNavigateProdu
   return (
     <div id="top" className={`storefront-shell premium-theme min-h-screen bg-[#231F1C] text-[#F7F2E9] ${page !== 'home' ? 'inner-page' : ''}`}>
       {/* SECTION A — Continuous Repeating Top Promo Bar (matches Must Be Nuts layout) */}
-      <div className="bg-[#35483E] text-[#F7F2E9] h-9 overflow-hidden flex items-center border-b border-[#F7F2E9]/25">
-        <div className="animate-marquee-track flex w-max items-center">
-          {[0, 1].map((copyIdx) => (
-            <div
-              key={copyIdx}
-              aria-hidden={copyIdx === 1}
-              className="flex shrink-0 items-center"
-            >
-              {TOP_PROMO_REPEATS.map((phrase, idx) => (
-                <span
-                  key={`${copyIdx}-${idx}`}
-                  className="mx-7 sm:mx-10 text-[11px] sm:text-xs font-bold tracking-[0.08em] uppercase whitespace-nowrap"
-                >
-                  {phrase}
-                </span>
-              ))}
-            </div>
-          ))}
-        </div>
+      <div className="promo-bar h-9 flex items-center justify-center">
+        <span className="text-[10px] sm:text-xs font-semibold tracking-[0.14em] uppercase whitespace-nowrap">Free shipping across India</span>
       </div>
 
       {/* SECTION B — Integrated Header (Left Links · Center Stacked Brand · Right Icons) */}
@@ -611,22 +591,7 @@ function StorefrontInner({ products, loading, page, productSlug, onNavigateProdu
           onSelectProduct={openProduct}
         />
 
-        {/* SECTION C — Compact Animated Brand Marquee */}
-        <BrandMarquee />
-
-        {/* SECTION D — Realistic Room Gallery Right-to-Left Slideshow */}
-        <div id="room-gallery" className="scroll-mt-16">
-          <TopHeroCarousel
-            onExploreArtworks={() => goToSection('#featured-artworks')}
-            onShopCollection={openShopAll}
-          />
-        </div>
-
-        {/* SECTION E — Mid-Page 3-Slide Color-Blocked Editorial Slideshow (Yellow / Red / Purple) */}
-        <HeroSlideshow
-          onExploreArtworks={() => goToSection('#featured-artworks')}
-          onShopCollection={openShopAll}
-        />
+        <CategoryShowcase products={activeProducts} onShop={onNavigateShop} />
 
         {/* SECTION F — Featured Stretched Canvases (8 Primary Designs, 2-Column Mobile, Frameless Drop-Shadow Gallery) */}
         <section
@@ -696,85 +661,11 @@ function StorefrontInner({ products, loading, page, productSlug, onNavigateProdu
           </div>
         </section>
 
-        {/* SECTION G — Compact Cosmic Brand Banner (Vanta.js Interactive WebGL in Purple + Yellow) */}
-        <section
-          ref={cosmicBannerRef}
-          id="about"
-          aria-labelledby="cosmic-banner-heading"
-          className="scroll-mt-20 relative overflow-hidden bg-[#35483E] text-[#F7F2E9] py-14 sm:py-20 border-b border-[#D8BE91]/25"
-        >
-          <VantaBackground effect="net" color={0xc6a66b} backgroundColor={0x343d35} />
-
-          {/* Subtle legibility veil + playful corner celestial accents */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[#231F1C]/25"
-          />
-
-          <div
-            data-cosmic-doodle="left"
-            aria-hidden="true"
-            className="pointer-events-none hidden sm:block absolute top-6 left-8 will-change-transform"
-          >
-            <SaturnDoodle
-              className="w-20 h-14 animate-cosmic-float"
-              planetColor="#71342F"
-              ringColor="#D8BE91"
-              stripeColor="#231F1C"
-            />
-          </div>
-
-          <div
-            data-cosmic-doodle="right"
-            aria-hidden="true"
-            className="pointer-events-none hidden sm:block absolute bottom-6 right-10 will-change-transform"
-          >
-            <RadiantSunDoodle
-              className="w-16 h-16 animate-cosmic-float"
-              fill="#D8BE91"
-              stroke="#231F1C"
-            />
-          </div>
-
-          <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-8 text-center">
-            <p
-              data-banner-reveal="true"
-              className="text-xs font-bold tracking-[0.14em] uppercase text-[#D8BE91] mb-3 will-change-transform"
-            >
-              A little cosmic · A lot iconic
-            </p>
-
-            <div data-banner-reveal="true" className="will-change-transform">
-              <MixedHeadline
-                as="h2"
-                id="cosmic-banner-heading"
-                size="banner"
-                uprightText="The universe called."
-                italicText="Your walls need an upgrade."
-                uprightClass="text-[#F7F2E9]"
-                italicClass="text-[#D8BE91]"
-              />
-            </div>
-
-            <p
-              data-banner-reveal="true"
-              className="mt-4 text-sm sm:text-base text-[#F7F2E9]/90 max-w-xl mx-auto leading-relaxed will-change-transform"
-            >
-              Original astrological &amp; devotional stretched canvases designed in-house —
-              gallery-wrapped on solid pinewood and delivered ready to hang.
-            </p>
-
-            <div data-banner-reveal="true" className="mt-6 sm:mt-7 flex justify-center will-change-transform">
-              <MagneticButton
-                type="button"
-                onClick={openShopAll}
-                className="min-h-[48px] px-7 rounded-full bg-[#D8BE91] hover:bg-[#71342F] text-[#231F1C] hover:text-[#F7F2E9] border-2 border-[#231F1C] font-bold text-sm sm:text-[15px] inline-flex items-center gap-2 shadow-sm transition-colors whitespace-nowrap"
-              >
-                <span>Explore All Canvases</span>
-                <ArrowRight className="w-4 h-4" />
-              </MagneticButton>
-            </div>
-          </div>
+        <section id="about" aria-labelledby="cosmic-banner-heading" className="brand-statement">
+          <p className="eyebrow">The BagaBay promise</p>
+          <h2 id="cosmic-banner-heading">Art that makes <em>a house a home.</em></h2>
+          <p>Original astrological and devotional canvases designed in-house, gallery wrapped on solid pinewood and delivered ready to hang.</p>
+          <a href="/shop" className="premium-button" onClick={e => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); openShopAll(); } }}>Explore all canvases <ArrowRight size={16} /></a>
         </section>
         </>}
       </main>

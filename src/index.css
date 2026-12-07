@@ -190,7 +190,7 @@
 .featured-section > div > div:first-child p:first-child { color:var(--wine); }
 .premium-theme .site-footer { border-top:1px solid #d8be9133; }
 .premium-theme .site-footer .font-display { font-weight:500; }
-.gallery-hero { position:relative; min-height:720px; padding:155px 20px 85px; display:flex; justify-content:center; align-items:center; background:radial-gradient(ellipse at center,#fffdf8 0%,var(--paper) 65%,#ece3d3 100%); overflow:hidden; }
+.gallery-hero { position:relative; min-height:720px; padding:155px 20px 85px; display:flex; justify-content:center; align-items:center; background:var(--paper); overflow:hidden; }
 .gallery-hero-copy { position:relative; z-index:2; text-align:center; max-width:750px; pointer-events:none; }
 .gallery-hero-copy a { pointer-events:auto; }
 .gallery-hero h1 { margin:24px 0; font-size:clamp(54px,7.5vw,106px); font-weight:500; line-height:.94; letter-spacing:-.045em; }
@@ -328,3 +328,40 @@
   .related-products { margin-top:45px; } .related-products h2 { font-size:31px; }
 }
 
+
+/* Luxury home & decor pass: one constant background, static layout, bold category typography. */
+.premium-theme,.premium-theme main,.inner-page > main { background:var(--paper); }
+.promo-bar { background:var(--paper); color:var(--ink); border-bottom:1px solid var(--line); }
+.hero-offer { font:700 clamp(13px,1.6vw,17px) var(--font-sans); letter-spacing:.28em; text-transform:uppercase; color:var(--ink); margin:0 0 20px; }
+.hero-offer i { font-style:normal; color:var(--gold); margin:0 .35em; }
+.gallery-hero h1 { font-weight:600; }
+.category-showcase { background:var(--paper); padding:100px 20px; border-top:1px solid var(--line); }
+.category-inner { max-width:1280px; margin:auto; text-align:center; }
+.category-inner h2 { font:600 clamp(38px,5vw,66px)/1 var(--font-display); letter-spacing:-.03em; margin:16px 0 52px; }
+.category-inner h2 em { color:var(--wine); font-weight:500; }
+.category-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:28px; }
+.category-card { display:flex; flex-direction:column; align-items:center; padding:0 0 30px; border:1px solid var(--line); transition:border-color .3s,transform .3s; }
+.category-card:hover { border-color:var(--gold); transform:translateY(-3px); }
+.category-art { display:grid; place-items:center; width:100%; aspect-ratio:1; background:var(--paper-deep); padding:9%; margin-bottom:26px; }
+.category-art img { max-width:100%; max-height:100%; object-fit:contain; filter:drop-shadow(4px 9px 10px #30292530); }
+.category-label { font:700 12px var(--font-sans); letter-spacing:.3em; text-transform:uppercase; color:var(--wine); }
+.category-title { font:600 30px/1.1 var(--font-display); margin:10px 0 8px; }
+.category-text { font-size:13px; line-height:1.7; color:var(--muted); max-width:290px; padding:0 12px; }
+.category-link { display:inline-flex; gap:8px; align-items:center; margin-top:18px; font:600 11px var(--font-sans); letter-spacing:.12em; text-transform:uppercase; color:var(--ink); border-bottom:1px solid var(--gold); padding-bottom:3px; }
+.brand-statement { background:var(--paper); border-top:1px solid var(--line); padding:110px 24px; text-align:center; display:flex; flex-direction:column; align-items:center; }
+.brand-statement h2 { font:600 clamp(38px,5vw,64px)/1.02 var(--font-display); letter-spacing:-.03em; margin:18px 0; }
+.brand-statement h2 em { color:var(--wine); font-weight:500; }
+.brand-statement > p:not(.eyebrow) { max-width:520px; color:var(--muted); font-size:15px; line-height:1.8; margin-bottom:30px; }
+.featured-section { border-top:1px solid var(--line); }
+.premium-theme .site-footer { background:var(--paper)!important; color:var(--ink)!important; border-top:1px solid var(--line); }
+.premium-theme .site-footer [class*="text-[#F7F2E9"] { color:var(--ink)!important; }
+.premium-theme .site-footer [class*="text-[#D8BE91"] { color:var(--wine)!important; }
+.premium-theme .site-footer [class*="border-[#F7F2E9"] { border-color:var(--line)!important; }
+@media(max-width:639px) {
+  .category-showcase { padding:64px 18px; }
+  .category-grid { grid-template-columns:1fr; gap:20px; }
+  .brand-statement { padding:72px 20px; }
+  .hero-offer { letter-spacing:.16em; }
+}
+.featured-section button.rounded-full { background:var(--wine)!important; color:var(--paper)!important; border:1px solid var(--wine)!important; border-radius:2px!important; }
+.featured-section button.rounded-full:hover { background:#532723!important; }
