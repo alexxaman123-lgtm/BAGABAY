@@ -45,7 +45,7 @@ export function SearchOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0A0A0C]/85 flex items-start justify-center p-4 sm:p-8 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#231F1C]/85 flex items-start justify-center p-4 sm:p-8 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Search BagaBay artworks"
@@ -53,9 +53,9 @@ export function SearchOverlay({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-3xl bg-[#0A0A0C] text-[#FFFFFF] border-2 border-[#FFDA24] rounded-[20px] shadow-[8px_8px_0_#7C3AED] mt-8 sm:mt-14 overflow-hidden">
-        <div className="flex items-center gap-3 px-5 sm:px-6 h-16 border-b-2 border-[#0A0A0C] bg-[#FFDA24] text-[#0A0A0C]">
-          <Search className="w-5 h-5 text-[#0A0A0C] shrink-0" />
+      <div className="w-full max-w-3xl bg-[#231F1C] text-[#F7F2E9] border-2 border-[#D8BE91] rounded-[20px] shadow-sm mt-8 sm:mt-14 overflow-hidden">
+        <div className="flex items-center gap-3 px-5 sm:px-6 h-16 border-b-2 border-[#231F1C] bg-[#D8BE91] text-[#231F1C]">
+          <Search className="w-5 h-5 text-[#231F1C] shrink-0" />
           <label htmlFor="bagabay-search-input" className="sr-only">
             Search stretched canvases or collections
           </label>
@@ -67,29 +67,29 @@ export function SearchOverlay({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search Shiva, 7 Horses, Ganesha, Krishna, Kashi, Buddha..."
-            className="flex-1 bg-transparent text-sm sm:text-base font-medium text-[#0A0A0C] placeholder:text-[#0A0A0C]/60 focus:outline-none"
+            className="flex-1 bg-transparent text-sm sm:text-base font-medium text-[#231F1C] placeholder:text-[#231F1C]/60 focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close search"
-            className="w-10 h-10 rounded-full bg-[#0A0A0C] text-[#FFDA24] flex items-center justify-center hover:bg-[#EF302B] hover:text-[#FFFFFF]"
+            className="w-10 h-10 rounded-full bg-[#231F1C] text-[#D8BE91] flex items-center justify-center hover:bg-[#71342F] hover:text-[#F7F2E9]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="p-5 sm:p-6 max-h-[68vh] overflow-y-auto">
-          <p className="text-xs font-bold tracking-[0.12em] uppercase text-[#FFDA24] mb-4">
+          <p className="text-xs font-bold tracking-[0.12em] uppercase text-[#D8BE91] mb-4">
             {q ? `Results (${matches.length})` : 'Popular Canvases'}
           </p>
 
           {matches.length === 0 ? (
-            <p className="py-10 text-center text-sm text-[#FFFFFF]/70">
+            <p className="py-10 text-center text-sm text-[#F7F2E9]/70">
               No canvases match &ldquo;{query}&rdquo;. Try Shiva, 7 Horses, Ganesha, Kashi, or Buddha.
             </p>
           ) : (
-            <div className="divide-y divide-[#FFFFFF]/12">
+            <div className="divide-y divide-[#F7F2E9]/12">
               {matches.map((product) => {
                 const startPrice = Math.min(
                   product.variants['8x12'].priceInr,
@@ -118,13 +118,13 @@ export function SearchOverlay({
                         />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[#FFDA24] truncate">
+                        <p className="text-xs font-semibold text-[#D8BE91] truncate">
                           {product.zodiacSign}
                         </p>
-                        <p className="font-display font-bold text-base sm:text-lg text-[#FFFFFF] group-hover:text-[#FFDA24] truncate">
+                        <p className="font-display font-bold text-base sm:text-lg text-[#F7F2E9] group-hover:text-[#D8BE91] truncate">
                           {product.title}
                         </p>
-                        <p className="text-xs font-bold text-[#FFFFFF]/75 tabular-nums">
+                        <p className="text-xs font-bold text-[#F7F2E9]/75 tabular-nums">
                           {formatInr(startPrice)}
                         </p>
                       </div>
@@ -137,7 +137,7 @@ export function SearchOverlay({
                           onQuickAdd(product.id, '16x20');
                           onClose();
                         }}
-                        className="h-9 px-3 rounded-lg bg-[#EF302B] text-[#FFFFFF] text-xs font-bold hover:bg-[#FFDA24] hover:text-[#0A0A0C] inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+                        className="h-9 px-3 rounded-lg bg-[#71342F] text-[#F7F2E9] text-xs font-bold hover:bg-[#D8BE91] hover:text-[#231F1C] inline-flex items-center gap-1 whitespace-nowrap transition-colors"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         Add
@@ -149,7 +149,7 @@ export function SearchOverlay({
                           onSelectProduct(product);
                         }}
                         aria-label={`View ${product.title}`}
-                        className="w-9 h-9 rounded-lg border border-[#FFFFFF]/25 flex items-center justify-center text-[#FFFFFF] hover:border-[#FFDA24] hover:bg-[#FFDA24] hover:text-[#0A0A0C] transition-colors"
+                        className="w-9 h-9 rounded-lg border border-[#F7F2E9]/25 flex items-center justify-center text-[#F7F2E9] hover:border-[#D8BE91] hover:bg-[#D8BE91] hover:text-[#231F1C] transition-colors"
                       >
                         <ArrowUpRight className="w-4 h-4" />
                       </button>
@@ -250,7 +250,7 @@ export function AccountDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#0A0A0C]/80"
+      className="fixed inset-0 z-50 flex justify-end bg-[#231F1C]/80"
       role="dialog"
       aria-modal="true"
       aria-label="Account, Wishlist and Order Tracking"
@@ -258,27 +258,27 @@ export function AccountDrawer({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-md bg-[#0A0A0C] text-[#FFFFFF] h-full flex flex-col border-l-2 border-[#7C3AED] shadow-2xl">
-        <div className="px-6 py-4 border-b-2 border-[#0A0A0C] bg-[#7C3AED] text-[#FFFFFF] flex items-center justify-between">
+      <div className="w-full max-w-md bg-[#231F1C] text-[#F7F2E9] h-full flex flex-col border-l-2 border-[#35483E] shadow-2xl">
+        <div className="px-6 py-4 border-b-2 border-[#231F1C] bg-[#35483E] text-[#F7F2E9] flex items-center justify-between">
           <h2 className="font-display text-2xl font-bold">Your Account</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close account drawer"
-            className="w-10 h-10 rounded-full bg-[#0A0A0C] text-[#FFDA24] flex items-center justify-center hover:bg-[#EF302B] hover:text-[#FFFFFF] transition-colors"
+            className="w-10 h-10 rounded-full bg-[#231F1C] text-[#D8BE91] flex items-center justify-center hover:bg-[#71342F] hover:text-[#F7F2E9] transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="grid grid-cols-2 border-b border-[#FFFFFF]/15 bg-[#141418]">
+        <div className="grid grid-cols-2 border-b border-[#F7F2E9]/15 bg-[#302925]">
           <button
             type="button"
             onClick={() => setTab('wishlist')}
             className={`h-11 text-xs font-bold tracking-[0.1em] uppercase flex items-center justify-center gap-2 border-b-2 transition-colors ${
               tab === 'wishlist'
-                ? 'border-[#EF302B] text-[#FFDA24]'
-                : 'border-transparent text-[#FFFFFF]/65 hover:text-[#FFFFFF]'
+                ? 'border-[#71342F] text-[#D8BE91]'
+                : 'border-transparent text-[#F7F2E9]/65 hover:text-[#F7F2E9]'
             }`}
           >
             <Heart className="w-3.5 h-3.5" />
@@ -289,8 +289,8 @@ export function AccountDrawer({
             onClick={() => setTab('orders')}
             className={`h-11 text-xs font-bold tracking-[0.1em] uppercase flex items-center justify-center gap-2 border-b-2 transition-colors ${
               tab === 'orders'
-                ? 'border-[#FFDA24] text-[#FFDA24]'
-                : 'border-transparent text-[#FFFFFF]/65 hover:text-[#FFFFFF]'
+                ? 'border-[#D8BE91] text-[#D8BE91]'
+                : 'border-transparent text-[#F7F2E9]/65 hover:text-[#F7F2E9]'
             }`}
           >
             <Package className="w-3.5 h-3.5" />
@@ -302,11 +302,11 @@ export function AccountDrawer({
           {tab === 'wishlist' ? (
             savedProducts.length === 0 ? (
               <div className="py-16 text-center">
-                <Heart className="w-8 h-8 text-[#EF302B] mx-auto mb-3" />
-                <h3 className="font-display text-xl font-bold text-[#FFFFFF]">
+                <Heart className="w-8 h-8 text-[#71342F] mx-auto mb-3" />
+                <h3 className="font-display text-xl font-bold text-[#F7F2E9]">
                   No saved prints yet
                 </h3>
-                <p className="text-xs text-[#FFFFFF]/65 mt-2 leading-relaxed">
+                <p className="text-xs text-[#F7F2E9]/65 mt-2 leading-relaxed">
                   Tap the heart icon inside any artwork detail view to save favorites here.
                 </p>
               </div>
@@ -321,7 +321,7 @@ export function AccountDrawer({
                   return (
                     <div
                       key={product.id}
-                      className="bg-[#141418] border border-[#FFFFFF]/20 rounded-[14px] p-3 flex gap-3.5"
+                      className="bg-[#302925] border border-[#F7F2E9]/20 rounded-[14px] p-3 flex gap-3.5"
                     >
                       <button
                         type="button"
@@ -341,10 +341,10 @@ export function AccountDrawer({
                       <div className="flex-1 min-w-0 flex flex-col justify-between">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="font-display font-bold text-base text-[#FFFFFF] truncate">
+                            <p className="font-display font-bold text-base text-[#F7F2E9] truncate">
                               {product.title}
                             </p>
-                            <p className="text-xs font-bold text-[#FFDA24] tabular-nums">
+                            <p className="text-xs font-bold text-[#D8BE91] tabular-nums">
                               {formatInr(startPrice)}
                             </p>
                           </div>
@@ -352,7 +352,7 @@ export function AccountDrawer({
                             type="button"
                             onClick={() => onToggleWishlist(product.id)}
                             aria-label={`Remove ${product.title} from wishlist`}
-                            className="p-1 text-[#FFFFFF]/55 hover:text-[#EF302B]"
+                            className="p-1 text-[#F7F2E9]/55 hover:text-[#71342F]"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -364,7 +364,7 @@ export function AccountDrawer({
                             onQuickAdd(product.id, '16x20');
                             onClose();
                           }}
-                          className="mt-2 h-8 px-3 rounded-lg bg-[#FFDA24] text-[#0A0A0C] text-xs font-bold hover:bg-[#EF302B] hover:text-[#FFFFFF] w-fit transition-colors"
+                          className="mt-2 h-8 px-3 rounded-lg bg-[#D8BE91] text-[#231F1C] text-xs font-bold hover:bg-[#71342F] hover:text-[#F7F2E9] w-fit transition-colors"
                         >
                           Move to Bag
                         </button>
@@ -376,7 +376,7 @@ export function AccountDrawer({
             )
           ) : (
             <div className="space-y-5">
-              <p className="text-xs text-[#FFFFFF]/70 leading-relaxed">
+              <p className="text-xs text-[#F7F2E9]/70 leading-relaxed">
                 Enter your BagaBay order number and the email address or 10-digit mobile number used at checkout to verify and check your order status.
               </p>
 
@@ -393,7 +393,7 @@ export function AccountDrawer({
                     value={trackInput}
                     onChange={(e) => setTrackInput(e.target.value)}
                     placeholder="BB2612XXXXXX"
-                    className="w-full h-11 px-3 rounded-[10px] bg-[#141418] border border-[#FFFFFF]/25 text-sm font-semibold uppercase text-[#FFFFFF] placeholder:text-[#FFFFFF]/35 focus:outline-none focus:border-[#FFDA24]"
+                    className="w-full h-11 px-3 rounded-[10px] bg-[#302925] border border-[#F7F2E9]/25 text-sm font-semibold uppercase text-[#F7F2E9] placeholder:text-[#F7F2E9]/35 focus:outline-none focus:border-[#D8BE91]"
                   />
                 </div>
                 <div>
@@ -408,13 +408,13 @@ export function AccountDrawer({
                     value={trackContact}
                     onChange={(e) => setTrackContact(e.target.value)}
                     placeholder="you@example.in or 9876543210"
-                    className="w-full h-11 px-3 rounded-[10px] bg-[#141418] border border-[#FFFFFF]/25 text-sm text-[#FFFFFF] placeholder:text-[#FFFFFF]/35 focus:outline-none focus:border-[#FFDA24]"
+                    className="w-full h-11 px-3 rounded-[10px] bg-[#302925] border border-[#F7F2E9]/25 text-sm text-[#F7F2E9] placeholder:text-[#F7F2E9]/35 focus:outline-none focus:border-[#D8BE91]"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={trackLoading}
-                  className="w-full h-11 rounded-[10px] bg-[#FFDA24] text-[#0A0A0C] text-xs font-bold tracking-wider uppercase hover:bg-[#EF302B] hover:text-[#FFFFFF] transition-colors"
+                  className="w-full h-11 rounded-[10px] bg-[#D8BE91] text-[#231F1C] text-xs font-bold tracking-wider uppercase hover:bg-[#71342F] hover:text-[#F7F2E9] transition-colors"
                 >
                   {trackLoading ? 'Verifying...' : 'Check Order Status'}
                 </button>
@@ -423,30 +423,30 @@ export function AccountDrawer({
               {trackError && (
                 <p
                   role="alert"
-                  className="text-xs font-medium text-[#FFFFFF] bg-[#EF302B] rounded-[10px] p-3"
+                  className="text-xs font-medium text-[#F7F2E9] bg-[#71342F] rounded-[10px] p-3"
                 >
                   {trackError}
                 </p>
               )}
 
               {trackResult && (
-                <div className="bg-[#141418] border border-[#FFDA24]/50 rounded-[14px] p-4 space-y-2 text-xs">
+                <div className="bg-[#302925] border border-[#D8BE91]/50 rounded-[14px] p-4 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm text-[#FFFFFF]">
+                    <span className="font-bold text-sm text-[#F7F2E9]">
                       #{trackResult.orderNumber}
                     </span>
-                    <span className="font-bold text-[#FFDA24] capitalize">
+                    <span className="font-bold text-[#D8BE91] capitalize">
                       {trackResult.status === 'synced_to_qikink'
                         ? 'Preparing Print'
                         : trackResult.status.replace(/_/g, ' ')}
                     </span>
                   </div>
-                  <p className="text-[#FFFFFF]/80">
+                  <p className="text-[#F7F2E9]/80">
                     {trackResult.items
                       .map((i) => `${i.quantity}× ${i.title} (${i.size}")`)
                       .join(', ')}
                   </p>
-                  <p className="font-semibold text-[#FFFFFF]/65 tabular-nums pt-1 border-t border-[#FFFFFF]/12">
+                  <p className="font-semibold text-[#F7F2E9]/65 tabular-nums pt-1 border-t border-[#F7F2E9]/12">
                     Total {formatInr(trackResult.totalInr)} · {trackResult.gateway}
                   </p>
                 </div>

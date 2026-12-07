@@ -74,7 +74,7 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
         ],
         bullets: [
           'Contact & Delivery Details: Full name, email address, 10-digit Indian mobile number, complete shipping address, city, state, and 6-digit PIN code.',
-          'Order Information: Selected stretched canvas artworks, sizes (8×12", 16×20", or 20×30"), quantities, order number, and payment method (Prepaid or Cash on Delivery).',
+          'Order Information: Selected stretched canvas artworks, sizes (8×12", 16×20", or 20×30"), quantities, order number, and online payment method and payment status.',
           'Support Messages: The contact and order details you provide when you email us, along with any information or photos you share about your request.',
           'Browser Storage: Wishlist selections are saved on your device so you can access them between visits.',
         ],
@@ -162,13 +162,13 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
         bullets: [
           'Progressive Cart Discounts: 5% off on orders above ₹999, 10% off on orders above ₹1,499, and 15% off on orders above ₹2,500 apply automatically at checkout without coupon codes.',
           'Shipping Charges: Free standard shipping at a merchandise subtotal of ₹1,499 or more before discounts. Standard shipping is ₹99 below that amount.',
-          'Payment Modes: We accept Prepaid online payments and Cash on Delivery (COD) across serviceable Indian PIN codes. BagaBay reserves the right to verify COD orders via phone or SMS before studio dispatch.',
+          'Payment Modes: We accept online payments through Razorpay, including the methods available in checkout. Cash on Delivery is not available.',
         ],
       },
       {
         heading: '04. Order Confirmation & Right to Cancel',
         paragraphs: [
-          'Receipt of an order confirmation signifies that your order request has been logged. We reserve the right to decline or cancel an order in cases of non-serviceable PIN codes, suspected fraudulent activity, repeated COD refusal history, or inadvertent pricing errors — in which case any prepaid amount is refunded in full within 5–7 business days.',
+          'Receipt of an order confirmation signifies that your order request has been logged. We reserve the right to decline or cancel an order in cases of non-serviceable PIN codes, suspected fraudulent activity or inadvertent pricing errors — in which case any prepaid amount is refunded in full within 5–7 business days.',
         ],
       },
       {
@@ -229,7 +229,7 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
         bullets: [
           'Free standard shipping on serviceable orders with a merchandise subtotal of ₹1,499 or more before discounts.',
           'A flat ₹99 standard shipping charge applies below that subtotal.',
-          'Both Prepaid and Cash on Delivery (COD) orders qualify for the same transparent shipping rates.',
+          'All orders are paid online and qualify for the same transparent shipping rates.',
         ],
       },
       {
@@ -346,7 +346,7 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
       {
         heading: '03. Designed for Effortless Gifting & Spaces',
         paragraphs: [
-          'Whether you are elevating a new apartment, energizing an east-facing workspace with Vastu artwork, or gifting an auspicious housewarming canvas, BagaBay pairs straightforward online ordering (Prepaid & COD, automatic bundle tiers up to 15% off) with 48-hour dispatch and pan-India delivery.',
+          'Whether you are elevating a new apartment, energizing an east-facing workspace with Vastu artwork, or gifting an auspicious housewarming canvas, BagaBay pairs straightforward online ordering (online payments, automatic bundle tiers up to 15% off) with 48-hour dispatch and pan-India delivery.',
         ],
       },
     ],
@@ -446,9 +446,9 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'cod-prepaid',
     category: 'Orders & Refunds',
-    question: 'Do you offer Cash on Delivery (COD) as well as UPI / Cards?',
+    question: 'Which online payment methods can I use?',
     answer:
-      'Yes. You can pay online via Prepaid checkout or choose Cash on Delivery (COD) across serviceable Indian PIN codes directly inside our one-step express checkout drawer.',
+      'You can pay online through Razorpay using the payment methods available in checkout, such as UPI, cards and netbanking. We do not offer Cash on Delivery.',
   },
   {
     id: 'damaged-parcel',
@@ -491,3 +491,4 @@ export function resolveInfoPageFromPath(pathname: string): InfoPageSlug | null {
   const normalized = pathname.trim().toLowerCase().replace(/\/+$/, '') || '/';
   return ROUTE_ALIASES[normalized] ?? null;
 }
+

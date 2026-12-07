@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { validateSafeImageUrl } from '../utils/sanitize';
 
 interface ArtworkImageProps {
@@ -22,9 +22,9 @@ function CosmicPlaceholderPlate({
   const isGod = slotKey.includes('god-') || category === 'God Artworks';
   const isReligious = slotKey.includes('religious-') || category === 'Religious Artworks';
 
-  const bgColor = isGod ? '#EF302B' : isReligious ? '#7C3AED' : '#FFDA24';
-  const inkColor = isGod || isReligious ? '#FFFFFF' : '#0A0A0C';
-  const accentColor = isGod ? '#FFDA24' : isReligious ? '#FFDA24' : '#EF302B';
+  const bgColor = isGod ? '#71342F' : isReligious ? '#35483E' : '#D8BE91';
+  const inkColor = isGod || isReligious ? '#F7F2E9' : '#231F1C';
+  const accentColor = isGod ? '#D8BE91' : isReligious ? '#D8BE91' : '#71342F';
 
   const cleanTitle = alt.replace(/\s*framed.*$/i, '').slice(0, 28);
 
@@ -32,10 +32,10 @@ function CosmicPlaceholderPlate({
     <div
       role="img"
       aria-label={`${alt} (temporary studio artwork placeholder)`}
-      className="w-full h-full bg-[#141418] flex items-center justify-center p-[8%]"
+      className="w-full h-full bg-[#302925] flex items-center justify-center p-[8%]"
     >
-      <div className="w-full h-full bg-[#0A0A0C] p-[3.5%] rounded-[4px] border border-[#FFFFFF]/15 shadow-[0_10px_24px_rgba(0,0,0,0.45)]">
-        <div className="w-full h-full bg-[#141418] p-[5%] flex items-center justify-center">
+      <div className="w-full h-full bg-[#231F1C] p-[3.5%] rounded-[4px] border border-[#F7F2E9]/15 shadow-[0_10px_24px_rgba(0,0,0,0.45)]">
+        <div className="w-full h-full bg-[#302925] p-[5%] flex items-center justify-center">
           <svg viewBox="0 0 300 400" className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
             <rect width="300" height="400" fill={bgColor} />
             <rect
@@ -52,7 +52,7 @@ function CosmicPlaceholderPlate({
             {/* Playful Celestial Illustration Placeholder */}
             <g transform="translate(150 172)">
               <circle r="76" fill="none" stroke={inkColor} strokeWidth="1.8" strokeDasharray="5 6" />
-              <circle r="48" fill={accentColor} stroke="#0A0A0C" strokeWidth="2.5" />
+              <circle r="48" fill={accentColor} stroke="#231F1C" strokeWidth="2.5" />
               <ellipse
                 cx="0"
                 cy="0"
@@ -60,15 +60,15 @@ function CosmicPlaceholderPlate({
                 ry="24"
                 transform="rotate(-18)"
                 fill="none"
-                stroke="#0A0A0C"
+                stroke="#231F1C"
                 strokeWidth="3"
               />
               <path
                 d="M0 -18 L4 -4 L18 0 L4 4 L0 18 L-4 4 L-18 0 L-4 -4 Z"
-                fill={bgColor === '#FFDA24' ? '#FFFFFF' : '#0A0A0C'}
+                fill={bgColor === '#D8BE91' ? '#F7F2E9' : '#231F1C'}
               />
               <circle cx="-62" cy="-54" r="6" fill={inkColor} />
-              <circle cx="68" cy="48" r="5" fill={accentColor} stroke="#0A0A0C" strokeWidth="2" />
+              <circle cx="68" cy="48" r="5" fill={accentColor} stroke="#231F1C" strokeWidth="2" />
             </g>
 
             <text
@@ -122,6 +122,7 @@ export function ArtworkImage({
   fetchPriority = 'auto',
 }: ArtworkImageProps) {
   const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
 
   if (
     !src ||

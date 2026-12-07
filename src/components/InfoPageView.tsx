@@ -76,31 +76,29 @@ export function InfoPageView({
       return;
     }
 
-    const ticketCode = `BB-SUP-${String(Date.now()).slice(-5)}`;
-    setSubmittedRef(ticketCode);
-    setName('');
-    setEmail('');
-    setOrderNumber('');
-    setMessage('');
+    const subject = `BagaBay — ${topic}${orderNumber.trim() ? ' — ' + orderNumber.trim() : ''}`;
+    const body = `Name: ${trimmedName}\nReply email: ${trimmedEmail}\nOrder: ${orderNumber.trim() || 'Not provided'}\n\n${trimmedMessage}`;
+    window.location.href = `mailto:${STORE_LEGAL_ENTITY.supportEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    setSubmittedRef('email-draft');
   };
 
   return (
-    <div className="min-h-screen bg-[#0A0A0C] text-[#FFFFFF] flex flex-col">
+    <div className="min-h-screen bg-[#231F1C] text-[#F7F2E9] flex flex-col">
       {/* Clean Single-Row Top Bar matching Storefront Contract */}
-      <header className="sticky top-0 z-30 h-16 bg-[#0A0A0C]/95 backdrop-blur-sm border-b border-[#FFFFFF]/12">
+      <header className="sticky top-0 z-30 h-16 bg-[#231F1C]/95 backdrop-blur-sm border-b border-[#F7F2E9]/12">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-8 h-full flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={onBackToStore}
-            className="inline-flex items-center gap-1.5 font-display text-xl sm:text-2xl font-extrabold uppercase tracking-[0.02em] leading-none text-[#FFFFFF] hover:text-[#FFDA24] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 font-display text-xl sm:text-2xl font-extrabold uppercase tracking-[0.02em] leading-none text-[#F7F2E9] hover:text-[#D8BE91] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>BagaBay</span>
-            <FourPointStar className="w-3.5 h-3.5 shrink-0" fill="#FFDA24" />
+            <FourPointStar className="w-3.5 h-3.5 shrink-0" fill="#D8BE91" />
           </button>
 
           <nav
             aria-label="Store policies quick navigation"
-            className="hidden lg:flex items-center gap-6 text-sm font-medium text-[#FFFFFF]/75"
+            className="hidden lg:flex items-center gap-6 text-sm font-medium text-[#F7F2E9]/75"
           >
             {(['privacy-policy', 'terms-and-conditions', 'shipping-policy', 'refund-policy', 'contact-us'] as InfoPageSlug[]).map(
               (navSlug) => {
@@ -116,8 +114,8 @@ export function InfoPageView({
                     }}
                     className={`py-1 transition-colors whitespace-nowrap shrink-0 ${
                       active
-                        ? 'text-[#FFDA24] font-semibold'
-                        : 'hover:text-[#FFFFFF]'
+                        ? 'text-[#D8BE91] font-semibold'
+                        : 'hover:text-[#F7F2E9]'
                     }`}
                   >
                     {item.navLabel === 'Refund & Cancellation Policy' ? 'Refunds' : item.navLabel}
@@ -130,7 +128,7 @@ export function InfoPageView({
           <button
             type="button"
             onClick={onBackToStore}
-            className="min-h-[40px] px-4 rounded-full bg-[#FFDA24] hover:bg-[#EF302B] text-[#0A0A0C] hover:text-[#FFFFFF] font-bold text-xs sm:text-sm inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[40px] px-4 rounded-full bg-[#D8BE91] hover:bg-[#71342F] text-[#231F1C] hover:text-[#F7F2E9] font-bold text-xs sm:text-sm inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Store</span>
@@ -139,7 +137,7 @@ export function InfoPageView({
       </header>
 
       {/* Mobile / Tablet Page Switcher */}
-      <div className="lg:hidden border-b border-[#FFFFFF]/10 bg-[#111116]">
+      <div className="lg:hidden border-b border-[#F7F2E9]/10 bg-[#111116]">
         <div className="max-w-[1280px] mx-auto px-4 py-3 flex items-center gap-2 overflow-x-auto">
           {INFO_PAGE_LIST.map((item) => {
             const active = item.slug === slug;
@@ -150,8 +148,8 @@ export function InfoPageView({
                 onClick={() => onNavigatePage(item.slug)}
                 className={`px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#FFDA24] text-[#0A0A0C]'
-                    : 'bg-[#1A1A22] text-[#FFFFFF]/80 hover:text-[#FFFFFF]'
+                    ? 'bg-[#D8BE91] text-[#231F1C]'
+                    : 'bg-[#1A1A22] text-[#F7F2E9]/80 hover:text-[#F7F2E9]'
                 }`}
               >
                 {item.navLabel}
@@ -167,7 +165,7 @@ export function InfoPageView({
           {/* Desktop Sidebar Navigation */}
           <aside className="hidden lg:block lg:col-span-3 sticky top-24 space-y-8">
             <div>
-              <p className="text-xs font-semibold tracking-[0.12em] uppercase text-[#FFDA24] mb-3">
+              <p className="text-xs font-semibold tracking-[0.12em] uppercase text-[#D8BE91] mb-3">
                 Legal &amp; Policies
               </p>
               <nav aria-label="Legal and policy pages" className="space-y-1">
@@ -184,8 +182,8 @@ export function InfoPageView({
                       }}
                       className={`block px-3.5 py-2.5 rounded-lg text-sm transition-colors ${
                         active
-                          ? 'bg-[#181820] text-[#FFDA24] font-semibold border border-[#FFDA24]/40'
-                          : 'text-[#FFFFFF]/75 hover:text-[#FFFFFF] hover:bg-[#141418]'
+                          ? 'bg-[#181820] text-[#D8BE91] font-semibold border border-[#D8BE91]/40'
+                          : 'text-[#F7F2E9]/75 hover:text-[#F7F2E9] hover:bg-[#302925]'
                       }`}
                     >
                       {item.navLabel}
@@ -196,7 +194,7 @@ export function InfoPageView({
             </div>
 
             <div>
-              <p className="text-xs font-semibold tracking-[0.12em] uppercase text-[#FFDA24] mb-3">
+              <p className="text-xs font-semibold tracking-[0.12em] uppercase text-[#D8BE91] mb-3">
                 Studio &amp; Support
               </p>
               <nav aria-label="Company and support pages" className="space-y-1">
@@ -213,8 +211,8 @@ export function InfoPageView({
                       }}
                       className={`block px-3.5 py-2.5 rounded-lg text-sm transition-colors ${
                         active
-                          ? 'bg-[#181820] text-[#FFDA24] font-semibold border border-[#FFDA24]/40'
-                          : 'text-[#FFFFFF]/75 hover:text-[#FFFFFF] hover:bg-[#141418]'
+                          ? 'bg-[#181820] text-[#D8BE91] font-semibold border border-[#D8BE91]/40'
+                          : 'text-[#F7F2E9]/75 hover:text-[#F7F2E9] hover:bg-[#302925]'
                       }`}
                     >
                       {item.navLabel}
@@ -224,13 +222,13 @@ export function InfoPageView({
               </nav>
             </div>
 
-            <div className="pt-6 border-t border-[#FFFFFF]/12 text-xs text-[#FFFFFF]/65 space-y-1.5 leading-relaxed">
-              <p className="font-semibold text-[#FFFFFF]/90">Need quick help?</p>
+            <div className="pt-6 border-t border-[#F7F2E9]/12 text-xs text-[#F7F2E9]/65 space-y-1.5 leading-relaxed">
+              <p className="font-semibold text-[#F7F2E9]/90">Need quick help?</p>
               <p>
                 Email{' '}
                 <a
                   href={`mailto:${STORE_LEGAL_ENTITY.supportEmail}`}
-                  className="text-[#FFDA24] hover:underline"
+                  className="text-[#D8BE91] hover:underline"
                 >
                   {STORE_LEGAL_ENTITY.supportEmail}
                 </a>
@@ -241,9 +239,9 @@ export function InfoPageView({
 
           {/* Editorial Page Body */}
           <article className="lg:col-span-9 max-w-3xl">
-            <header className="pb-8 border-b border-[#FFFFFF]/12">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#FFFFFF]/65 mb-3">
-                <span className="text-[#FFDA24] font-semibold">{page.kicker}</span>
+            <header className="pb-8 border-b border-[#F7F2E9]/12">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#F7F2E9]/65 mb-3">
+                <span className="text-[#D8BE91] font-semibold">{page.kicker}</span>
                 <span aria-hidden="true">·</span>
                 <span>BagaBay India</span>
                 <span aria-hidden="true">·</span>
@@ -252,24 +250,24 @@ export function InfoPageView({
                 </span>
               </div>
 
-              <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight text-[#FFFFFF] leading-[1.12] [text-wrap:balance]">
+              <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight text-[#F7F2E9] leading-[1.12] [text-wrap:balance]">
                 {page.title}
               </h1>
 
-              <p className="mt-4 text-base sm:text-lg text-[#FFFFFF]/75 leading-relaxed">
+              <p className="mt-4 text-base sm:text-lg text-[#F7F2E9]/75 leading-relaxed">
                 {page.subtitle}
               </p>
 
               {/* Key Highlights Summary */}
               {page.summaryPoints.length > 0 && (
-                <div className="mt-7 p-5 sm:p-6 rounded-xl bg-[#141418] border border-[#FFFFFF]/12">
-                  <p className="text-xs font-bold tracking-[0.1em] uppercase text-[#FFDA24] mb-3">
+                <div className="mt-7 p-5 sm:p-6 rounded-xl bg-[#302925] border border-[#F7F2E9]/12">
+                  <p className="text-xs font-bold tracking-[0.1em] uppercase text-[#D8BE91] mb-3">
                     At a Glance
                   </p>
-                  <ul className="space-y-2 text-sm text-[#FFFFFF]/85 leading-relaxed">
+                  <ul className="space-y-2 text-sm text-[#F7F2E9]/85 leading-relaxed">
                     {page.summaryPoints.map((point) => (
                       <li key={point} className="flex items-start gap-2.5">
-                        <span className="text-[#FFDA24] font-bold mt-0.5" aria-hidden="true">
+                        <span className="text-[#D8BE91] font-bold mt-0.5" aria-hidden="true">
                           •
                         </span>
                         <span>{point}</span>
@@ -288,7 +286,7 @@ export function InfoPageView({
                   return (
                     <div
                       key={item.id}
-                      className="rounded-xl bg-[#141418] border border-[#FFFFFF]/12 overflow-hidden"
+                      className="rounded-xl bg-[#302925] border border-[#F7F2E9]/12 overflow-hidden"
                     >
                       <button
                         type="button"
@@ -297,21 +295,21 @@ export function InfoPageView({
                         className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-[#1B1B22] transition-colors cursor-pointer"
                       >
                         <div>
-                          <span className="block text-xs text-[#FFDA24] font-medium mb-1">
+                          <span className="block text-xs text-[#D8BE91] font-medium mb-1">
                             {item.category}
                           </span>
-                          <span className="font-display text-base sm:text-lg font-bold text-[#FFFFFF] leading-snug">
+                          <span className="font-display text-base sm:text-lg font-bold text-[#F7F2E9] leading-snug">
                             {item.question}
                           </span>
                         </div>
                         <ChevronDown
-                          className={`w-5 h-5 text-[#FFDA24] shrink-0 transition-transform duration-200 ${
+                          className={`w-5 h-5 text-[#D8BE91] shrink-0 transition-transform duration-200 ${
                             isOpen ? 'rotate-180' : ''
                           }`}
                         />
                       </button>
                       {isOpen && (
-                        <div className="px-5 pb-5 pt-1 text-sm sm:text-[15px] text-[#FFFFFF]/80 leading-relaxed border-t border-[#FFFFFF]/10">
+                        <div className="px-5 pb-5 pt-1 text-sm sm:text-[15px] text-[#F7F2E9]/80 leading-relaxed border-t border-[#F7F2E9]/10">
                           {item.answer}
                         </div>
                       )}
@@ -325,58 +323,57 @@ export function InfoPageView({
             {slug === 'contact-us' && (
               <section aria-label="Contact BagaBay studio" className="py-8 space-y-8">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="p-5 rounded-xl bg-[#141418] border border-[#FFFFFF]/12 space-y-2">
-                    <Mail className="w-5 h-5 text-[#FFDA24]" />
-                    <h2 className="font-display text-base font-bold text-[#FFFFFF]">Email Support</h2>
+                  <div className="p-5 rounded-xl bg-[#302925] border border-[#F7F2E9]/12 space-y-2">
+                    <Mail className="w-5 h-5 text-[#D8BE91]" />
+                    <h2 className="font-display text-base font-bold text-[#F7F2E9]">Email Support</h2>
                     <a
                       href={`mailto:${STORE_LEGAL_ENTITY.supportEmail}`}
-                      className="block text-sm text-[#FFDA24] hover:underline break-all"
+                      className="block text-sm text-[#D8BE91] hover:underline break-all"
                     >
                       {STORE_LEGAL_ENTITY.supportEmail}
                     </a>
-                    <p className="text-xs text-[#FFFFFF]/65">{STORE_LEGAL_ENTITY.responseSla}</p>
+                    <p className="text-xs text-[#F7F2E9]/65">{STORE_LEGAL_ENTITY.responseSla}</p>
                   </div>
 
-                  <div className="p-5 rounded-xl bg-[#141418] border border-[#FFFFFF]/12 space-y-2">
-                    <Clock className="w-5 h-5 text-[#FFDA24]" />
-                    <h2 className="font-display text-base font-bold text-[#FFFFFF]">Studio Hours</h2>
-                    <p className="text-sm text-[#FFFFFF]/85">Mon – Sat</p>
-                    <p className="text-xs text-[#FFFFFF]/65">10:00 AM – 7:00 PM IST</p>
+                  <div className="p-5 rounded-xl bg-[#302925] border border-[#F7F2E9]/12 space-y-2">
+                    <Clock className="w-5 h-5 text-[#D8BE91]" />
+                    <h2 className="font-display text-base font-bold text-[#F7F2E9]">Studio Hours</h2>
+                    <p className="text-sm text-[#F7F2E9]/85">Mon – Sat</p>
+                    <p className="text-xs text-[#F7F2E9]/65">10:00 AM – 7:00 PM IST</p>
                   </div>
 
-                  <div className="p-5 rounded-xl bg-[#141418] border border-[#FFFFFF]/12 space-y-2">
-                    <MapPin className="w-5 h-5 text-[#FFDA24]" />
-                    <h2 className="font-display text-base font-bold text-[#FFFFFF]">Shipping Coverage</h2>
-                    <p className="text-sm text-[#FFFFFF]/85">Pan-India Fulfillment</p>
-                    <p className="text-xs text-[#FFFFFF]/65">Online payments nationwide</p>
+                  <div className="p-5 rounded-xl bg-[#302925] border border-[#F7F2E9]/12 space-y-2">
+                    <MapPin className="w-5 h-5 text-[#D8BE91]" />
+                    <h2 className="font-display text-base font-bold text-[#F7F2E9]">Shipping Coverage</h2>
+                    <p className="text-sm text-[#F7F2E9]/85">Pan-India Fulfillment</p>
+                    <p className="text-xs text-[#F7F2E9]/65">Online payments nationwide</p>
                   </div>
                 </div>
 
                 {/* Contact Inquiry Form */}
-                <div className="p-6 sm:p-8 rounded-xl bg-[#141418] border border-[#FFFFFF]/12">
-                  <h2 className="font-display text-xl sm:text-2xl font-bold text-[#FFFFFF]">
+                <div className="p-6 sm:p-8 rounded-xl bg-[#302925] border border-[#F7F2E9]/12">
+                  <h2 className="font-display text-xl sm:text-2xl font-bold text-[#F7F2E9]">
                     Send Us a Message
                   </h2>
-                  <p className="text-sm text-[#FFFFFF]/70 mt-1">
+                  <p className="text-sm text-[#F7F2E9]/70 mt-1">
                     Have a question about an order, wall sizing, or custom replacement? Fill out the form below.
                   </p>
 
                   {submittedRef ? (
                     <div
                       role="status"
-                      className="mt-6 p-5 rounded-xl bg-[#0A0A0C] border border-[#FFDA24]/45 space-y-3"
+                      className="mt-6 p-5 rounded-xl bg-[#231F1C] border border-[#D8BE91]/45 space-y-3"
                     >
-                      <div className="flex items-center gap-2.5 text-[#FFDA24] font-bold text-base">
+                      <div className="flex items-center gap-2.5 text-[#D8BE91] font-bold text-base">
                         <CheckCircle2 className="w-5 h-5 shrink-0" />
-                        <span>Message received — Reference #{submittedRef}</span>
+                        <span>Your email draft is ready</span>
                       </div>
-                      <p className="text-sm text-[#FFFFFF]/80 leading-relaxed">
-                        Thank you for reaching out to BagaBay. Our support team replies within 24
-                        business hours. For urgent order cancellations within 6 hours of ordering,
-                        please also email{' '}
+                      <p className="text-sm text-[#F7F2E9]/80 leading-relaxed">
+                        Please send the draft from your email app to contact our studio. Nothing has
+                        been submitted through this page. If your email app did not open, email{' '}
                         <a
                           href={`mailto:${STORE_LEGAL_ENTITY.supportEmail}`}
-                          className="text-[#FFDA24] underline"
+                          className="text-[#D8BE91] underline"
                         >
                           {STORE_LEGAL_ENTITY.supportEmail}
                         </a>
@@ -385,7 +382,7 @@ export function InfoPageView({
                       <button
                         type="button"
                         onClick={() => setSubmittedRef(null)}
-                        className="text-xs font-bold text-[#FFDA24] hover:text-[#FFFFFF] underline cursor-pointer"
+                        className="text-xs font-bold text-[#D8BE91] hover:text-[#F7F2E9] underline cursor-pointer"
                       >
                         Send another inquiry
                       </button>
@@ -396,7 +393,7 @@ export function InfoPageView({
                         <div>
                           <label
                             htmlFor="contact-name"
-                            className="block text-xs font-semibold text-[#FFFFFF]/80 mb-1.5"
+                            className="block text-xs font-semibold text-[#F7F2E9]/80 mb-1.5"
                           >
                             Full Name
                           </label>
@@ -407,14 +404,14 @@ export function InfoPageView({
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             placeholder="Aarav Sharma"
-                            className="w-full h-11 px-3.5 rounded-lg bg-[#0A0A0C] border border-[#FFFFFF]/20 text-sm text-[#FFFFFF] placeholder:text-[#FFFFFF]/40 focus:outline-none focus:border-[#FFDA24]"
+                            className="w-full h-11 px-3.5 rounded-lg bg-[#231F1C] border border-[#F7F2E9]/20 text-sm text-[#F7F2E9] placeholder:text-[#F7F2E9]/40 focus:outline-none focus:border-[#D8BE91]"
                           />
                         </div>
 
                         <div>
                           <label
                             htmlFor="contact-email"
-                            className="block text-xs font-semibold text-[#FFFFFF]/80 mb-1.5"
+                            className="block text-xs font-semibold text-[#F7F2E9]/80 mb-1.5"
                           >
                             Email Address
                           </label>
@@ -425,7 +422,7 @@ export function InfoPageView({
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder="you@example.com"
-                            className="w-full h-11 px-3.5 rounded-lg bg-[#0A0A0C] border border-[#FFFFFF]/20 text-sm text-[#FFFFFF] placeholder:text-[#FFFFFF]/40 focus:outline-none focus:border-[#FFDA24]"
+                            className="w-full h-11 px-3.5 rounded-lg bg-[#231F1C] border border-[#F7F2E9]/20 text-sm text-[#F7F2E9] placeholder:text-[#F7F2E9]/40 focus:outline-none focus:border-[#D8BE91]"
                           />
                         </div>
                       </div>
@@ -434,7 +431,7 @@ export function InfoPageView({
                         <div>
                           <label
                             htmlFor="contact-topic"
-                            className="block text-xs font-semibold text-[#FFFFFF]/80 mb-1.5"
+                            className="block text-xs font-semibold text-[#F7F2E9]/80 mb-1.5"
                           >
                             How can we help?
                           </label>
@@ -442,7 +439,7 @@ export function InfoPageView({
                             id="contact-topic"
                             value={topic}
                             onChange={(e) => setTopic(e.target.value)}
-                            className="w-full h-11 px-3.5 rounded-lg bg-[#0A0A0C] border border-[#FFFFFF]/20 text-sm text-[#FFFFFF] focus:outline-none focus:border-[#FFDA24]"
+                            className="w-full h-11 px-3.5 rounded-lg bg-[#231F1C] border border-[#F7F2E9]/20 text-sm text-[#F7F2E9] focus:outline-none focus:border-[#D8BE91]"
                           >
                             {CONTACT_TOPICS.map((t) => (
                               <option key={t} value={t}>
@@ -455,7 +452,7 @@ export function InfoPageView({
                         <div>
                           <label
                             htmlFor="contact-order"
-                            className="block text-xs font-semibold text-[#FFFFFF]/80 mb-1.5"
+                            className="block text-xs font-semibold text-[#F7F2E9]/80 mb-1.5"
                           >
                             Order Number (Optional)
                           </label>
@@ -465,7 +462,7 @@ export function InfoPageView({
                             value={orderNumber}
                             onChange={(e) => setOrderNumber(e.target.value)}
                             placeholder="e.g. BB2612040003"
-                            className="w-full h-11 px-3.5 rounded-lg bg-[#0A0A0C] border border-[#FFFFFF]/20 text-sm text-[#FFFFFF] placeholder:text-[#FFFFFF]/40 focus:outline-none focus:border-[#FFDA24]"
+                            className="w-full h-11 px-3.5 rounded-lg bg-[#231F1C] border border-[#F7F2E9]/20 text-sm text-[#F7F2E9] placeholder:text-[#F7F2E9]/40 focus:outline-none focus:border-[#D8BE91]"
                           />
                         </div>
                       </div>
@@ -473,7 +470,7 @@ export function InfoPageView({
                       <div>
                         <label
                           htmlFor="contact-message"
-                          className="block text-xs font-semibold text-[#FFFFFF]/80 mb-1.5"
+                          className="block text-xs font-semibold text-[#F7F2E9]/80 mb-1.5"
                         >
                           Message
                         </label>
@@ -484,22 +481,22 @@ export function InfoPageView({
                           value={message}
                           onChange={(e) => setMessage(e.target.value)}
                           placeholder="Share your artwork question, sizing query, or order details..."
-                          className="w-full p-3.5 rounded-lg bg-[#0A0A0C] border border-[#FFFFFF]/20 text-sm text-[#FFFFFF] placeholder:text-[#FFFFFF]/40 focus:outline-none focus:border-[#FFDA24] resize-y"
+                          className="w-full p-3.5 rounded-lg bg-[#231F1C] border border-[#F7F2E9]/20 text-sm text-[#F7F2E9] placeholder:text-[#F7F2E9]/40 focus:outline-none focus:border-[#D8BE91] resize-y"
                         />
                       </div>
 
                       {formError && (
-                        <p role="alert" className="text-xs font-semibold text-[#EF302B]">
+                        <p role="alert" className="text-xs font-semibold text-[#71342F]">
                           {formError}
                         </p>
                       )}
 
                       <button
                         type="submit"
-                        className="min-h-[44px] px-6 rounded-lg bg-[#FFDA24] hover:bg-[#EF302B] text-[#0A0A0C] hover:text-[#FFFFFF] font-bold text-sm inline-flex items-center gap-2 transition-colors cursor-pointer"
+                        className="min-h-[44px] px-6 rounded-lg bg-[#D8BE91] hover:bg-[#71342F] text-[#231F1C] hover:text-[#F7F2E9] font-bold text-sm inline-flex items-center gap-2 transition-colors cursor-pointer"
                       >
                         <Send className="w-4 h-4" />
-                        <span>Send Message</span>
+                        <span>Open Email Draft</span>
                       </button>
                     </form>
                   )}
@@ -512,23 +509,23 @@ export function InfoPageView({
               <div className="py-8 space-y-9">
                 {page.sections.map((section) => (
                   <section key={section.heading} className="space-y-3.5">
-                    <h2 className="font-display text-xl sm:text-2xl font-bold text-[#FFFFFF] tracking-tight">
+                    <h2 className="font-display text-xl sm:text-2xl font-bold text-[#F7F2E9] tracking-tight">
                       {section.heading}
                     </h2>
                     {section.paragraphs.map((para, idx) => (
                       <p
                         key={idx}
-                        className="text-[15px] sm:text-base text-[#FFFFFF]/80 leading-[1.75]"
+                        className="text-[15px] sm:text-base text-[#F7F2E9]/80 leading-[1.75]"
                       >
                         {para}
                       </p>
                     ))}
                     {section.bullets && section.bullets.length > 0 && (
-                      <ul className="space-y-2.5 pt-1 text-[15px] text-[#FFFFFF]/80 leading-relaxed">
+                      <ul className="space-y-2.5 pt-1 text-[15px] text-[#F7F2E9]/80 leading-relaxed">
                         {section.bullets.map((bullet, idx) => (
                           <li key={idx} className="flex items-start gap-3">
                             <span
-                              className="text-[#FFDA24] font-bold mt-0.5 shrink-0"
+                              className="text-[#D8BE91] font-bold mt-0.5 shrink-0"
                               aria-hidden="true"
                             >
                               •
@@ -544,12 +541,12 @@ export function InfoPageView({
             )}
 
             {/* Bottom Callout Strip */}
-            <div className="mt-6 pt-8 border-t border-[#FFFFFF]/12 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="mt-6 pt-8 border-t border-[#F7F2E9]/12 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
-                <p className="text-sm font-bold text-[#FFFFFF]">
+                <p className="text-sm font-bold text-[#F7F2E9]">
                   Ready to explore our gallery-wrapped stretched canvases?
                 </p>
-                <p className="text-xs text-[#FFFFFF]/65">
+                <p className="text-xs text-[#F7F2E9]/65">
                   Original wall art · Free India shipping on merchandise subtotals of ₹1,499 or more
                 </p>
               </div>
@@ -558,7 +555,7 @@ export function InfoPageView({
                   <button
                     type="button"
                     onClick={() => onNavigatePage('contact-us')}
-                    className="min-h-[42px] px-4 rounded-lg border border-[#FFFFFF]/25 hover:border-[#FFDA24] text-sm font-semibold text-[#FFFFFF] hover:text-[#FFDA24] inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+                    className="min-h-[42px] px-4 rounded-lg border border-[#F7F2E9]/25 hover:border-[#D8BE91] text-sm font-semibold text-[#F7F2E9] hover:text-[#D8BE91] inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
                   >
                     <PackageSearch className="w-4 h-4" />
                     <span>Contact Support</span>
@@ -567,7 +564,7 @@ export function InfoPageView({
                 <button
                   type="button"
                   onClick={onBackToStore}
-                  className="min-h-[42px] px-5 rounded-lg bg-[#FFDA24] hover:bg-[#EF302B] text-[#0A0A0C] hover:text-[#FFFFFF] font-bold text-sm inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+                  className="min-h-[42px] px-5 rounded-lg bg-[#D8BE91] hover:bg-[#71342F] text-[#231F1C] hover:text-[#F7F2E9] font-bold text-sm inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <span>Shop Collection</span>
                   <ArrowRight className="w-4 h-4" />
@@ -579,8 +576,8 @@ export function InfoPageView({
       </main>
 
       {/* Clean Consistent Footer */}
-      <footer className="bg-[#0A0A0C] border-t border-[#FFFFFF]/12 py-8">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-[#FFFFFF]/60">
+      <footer className="bg-[#231F1C] border-t border-[#F7F2E9]/12 py-8">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-[#F7F2E9]/60">
           <p>© {new Date().getFullYear()} BagaBay. All original artworks reserved.</p>
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
             {INFO_PAGE_LIST.map((item) => (
@@ -592,7 +589,7 @@ export function InfoPageView({
                   onNavigatePage(item.slug);
                 }}
                 className={`transition-colors ${
-                  item.slug === slug ? 'text-[#FFDA24] font-semibold' : 'hover:text-[#FFFFFF]'
+                  item.slug === slug ? 'text-[#D8BE91] font-semibold' : 'hover:text-[#F7F2E9]'
                 }`}
               >
                 {item.navLabel}
@@ -602,9 +599,9 @@ export function InfoPageView({
               href={STORE_LEGAL_ENTITY.instagramUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 hover:text-[#FFDA24] transition-colors"
+              className="inline-flex items-center gap-1 hover:text-[#D8BE91] transition-colors"
             >
-              <Instagram className="w-3.5 h-3.5 text-[#EF302B]" />
+              <Instagram className="w-3.5 h-3.5 text-[#71342F]" />
               <span>{STORE_LEGAL_ENTITY.instagramHandle}</span>
             </a>
           </div>

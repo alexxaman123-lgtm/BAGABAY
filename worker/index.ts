@@ -1,4 +1,6 @@
 import { ApiError, json, readBody } from './http';
+import { renderSeoHtml } from './seo';
+import { buildSitemap, pageSeo, SITE_URL } from '../src/utils/seo';
 import { checkoutStatus, createPaymentCheckout, paymentWebhook, verifyPayment, type PaymentEnv } from './payments';
 import { Buffer } from 'node:buffer';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -435,7 +437,23 @@ export default {
       if (artwork) {
         return await serveArtwork(request.method, artwork[1], artwork[2] as keyof typeof IMAGE_CONTENT_TYPES, env.ARTWORK_MEDIA);
       }
-      if (path !== '/api' && !path.startsWith('/api/')) return env.ASSETS.fetch(request);
+      if (path !== '/api' && !path.startsWith('/api/')) {
+        if (!['GET','HEAD'].includes(request.method)) return env.ASSETS.fetch(request);
+        if (path === '/robots.txt') return new Response(request.method === 'HEAD' ? null : 'User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: ' + SITE_URL + '/sitemap.xml\n', { headers: { 'Content-Type':'text/plain; charset=utf-8', 'Cache-Control':'public, max-age=300' } });
+        if (path === '/sitemap.xml') {
+          await initializeDatabase(env.DB);
+          return new Response(request.method === 'HEAD' ? null : buildSitemap(await readCatalog(env.DB)), { headers: { 'Content-Type':'application/xml; charset=utf-8', 'Cache-Control':'public, max-age=300' } });
+        }
+        if (/\.[a-z0-9]+$/i.test(path) || path.startsWith('/assets/') || path.startsWith('/src/') || path.startsWith('/uploads/')) return env.ASSETS.fetch(request);
+        await initializeDatabase(env.DB);
+        const products=(await readCatalog(env.DB)).filter(p => p.status === 'active');
+        const seo=pageSeo(path,products);
+        if (!seo.notFound && path !== seo.canonicalPath && !seo.noindex) return Response.redirect(new URL(seo.canonicalPath + url.search,url.origin).href,301);
+        const asset=await env.ASSETS.fetch(new Request(new URL('/index.html',url),{method:'GET'}));
+        if (!asset.ok) return asset;
+        const rendered=renderSeoHtml(await asset.text(),path,products);
+        return new Response(request.method === 'HEAD' ? null : rendered.html,{status:rendered.status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache',...(seo.noindex ? {'X-Robots-Tag':'noindex, follow'} : {})}});
+      }
       const origin = request.headers.get('Origin');
       if (origin && origin !== url.origin) throw new ApiError(403, 'Cross-origin requests are blocked.');
       if (request.method === 'GET' && path === '/api/checkout/status') {
