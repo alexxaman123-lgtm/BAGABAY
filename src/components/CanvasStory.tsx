@@ -6,7 +6,7 @@ import { canvas3q } from '../utils/mockups';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const STORY_SLUG = 'mahadev-dhyana-stretched-canvas';
+const STORY_SLUG = 'pichwai-kamdhenu-cow-lotus-canvas';
 const LINES = ['Start with the art.', 'Wrapped on solid pinewood.', 'Hung where it belongs.'];
 
 /** Pinned scroll story: one canvas goes flat, then angled, then into a room. */
@@ -47,7 +47,10 @@ export function CanvasStory({ products, onShop }: { products: Product[]; onShop:
           <a href="/shop" className="premium-button" onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); onShop(); } }}>Shop canvases</a>
         </div>
         <div className="canvas-story-stage" aria-hidden="true">
-          <div data-stage className="story-stage story-flat"><img src={product.imageUrl} alt="" decoding="async" /></div>
+          <div data-stage className="story-stage story-wall">
+            <img className="sw-wall" src="/assets/intro/wall.webp" alt="" decoding="async" />
+            <span className="sw-art"><img src={product.imageUrl} alt="" decoding="async" /></span>
+          </div>
           <div data-stage className="story-stage story-angle"><img src={canvas3q(product.imageUrl)} alt="" decoding="async" /></div>
           <div data-stage className="story-stage story-room"><img src={product.roomMockupUrl ?? canvas3q(product.imageUrl)} alt="" decoding="async" /></div>
         </div>

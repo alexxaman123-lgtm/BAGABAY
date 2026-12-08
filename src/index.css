@@ -475,8 +475,8 @@
 .canvas-story-copy h2[data-line] { position:absolute; left:0; top:0; }
 .canvas-story-copy h2[data-line]:nth-of-type(1) { position:relative; }
 .canvas-story-copy .premium-button { margin-top:8px; }
-.canvas-story-stage { position:relative; aspect-ratio:4/5; max-height:76svh; justify-self:center; width:100%; max-width:560px; background:var(--paper-deep); overflow:hidden; }
-.story-stage { position:absolute; inset:0; display:grid; place-items:center; background:var(--paper-deep); }
+.canvas-story-stage { position:relative; aspect-ratio:4/5; max-height:76svh; justify-self:center; width:100%; max-width:560px; background:transparent; overflow:hidden; }
+.story-stage { position:absolute; inset:0; display:grid; place-items:center; background:var(--paper); }
 .story-flat img, .story-angle img { width:84%; height:84%; object-fit:contain; }
 .story-flat img { width:70%; height:auto; max-height:80%; box-shadow:0 18px 40px #30292522; }
 .story-room img { width:100%; height:100%; object-fit:cover; }
@@ -614,3 +614,10 @@ body { background:var(--paper); }
 .storefront-shell.intro-home:not(.hero-solid) > header a.font-display { text-shadow:0 1px 6px rgba(20,10,4,.5); }
 .storefront-shell.intro-home.hero-solid > header { background:rgba(255,255,255,.98) !important; border-bottom-color:#30292514; }
 .storefront-shell.intro-home.hero-solid > header, .storefront-shell.intro-home.hero-solid > header a.font-display, .storefront-shell.intro-home.hero-solid > header button { color:#1b1612; }
+
+/* Story stage 1: the artwork hung on the same wall as the hero. Soft shadow, thin visible sides, nail hidden behind the canvas. */
+.story-wall { display:block; background:#e9dfcb; }
+.story-wall .sw-wall { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 52%; }
+.story-wall .sw-art { position:absolute; left:50%; top:14%; width:42%; aspect-ratio:1; transform:translateX(-50%); display:block; box-shadow:0 0 0 1px rgba(12,6,3,.3), 1px 1px 0 rgba(30,18,10,.34), 2px 2px 0 rgba(30,18,10,.24), 3px 3px 0 rgba(30,18,10,.15), 5px 12px 16px -8px rgba(48,35,28,.38), 1px 2px 4px rgba(48,35,28,.16); }
+.story-wall .sw-art img { width:100%; height:100%; object-fit:cover; display:block; }
+@media(max-width:900px) { .story-wall .sw-art img { width:100%; } }
