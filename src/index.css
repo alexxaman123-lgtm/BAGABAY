@@ -209,7 +209,7 @@
 .hero-artwork-6 { right:23%; bottom:-40px; rotate:-7deg; width:165px; }
 .hero-scroll-hint { position:absolute; bottom:28px; display:flex; align-items:center; gap:10px; color:var(--muted); font-size:10px; letter-spacing:.05em; }
 .canvas-card { min-width:0; color:var(--ink); display:flex; flex-direction:column; }
-.canvas-card-image { position:relative; background:var(--paper); aspect-ratio:4/5; border:1px solid #d7cbb855; overflow:hidden; }
+.canvas-card-image { position:relative; background:var(--paper); aspect-ratio:4/5; border:0; overflow:hidden; }
 .canvas-card-image > a:first-child { display:flex; width:100%; height:100%; padding:12%; align-items:center; justify-content:center; }
 .canvas-card-art { max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain; filter:drop-shadow(3px 7px 7px #30292530); transition:transform .45s; }
 .canvas-card-image:hover .canvas-card-art { transform:scale(1.035); }
