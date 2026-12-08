@@ -10,6 +10,8 @@ export function introEnabled(): boolean {
 
 const SCROLL_KEYS = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'End', 'Home']);
 const ANIM_MS = 6400;
+/** In memory only: set once the intro has started in this page load. Navigating inside the site (product, back, logo) never replays it; a reload or new tab does. */
+let introPlayed = false;
 
 /**
  * Blocks scrolling while the intro plays, using only event listeners (no overflow, position or touch-action changes on
@@ -58,6 +60,8 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
     const s = sec.current;
     if (!s) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; // final state, no lock
+    if (introPlayed) return; // came back inside the site: show the hung canvas at once, no animation, no lock
+    introPlayed = true;
     s.classList.add('pre'); // hide the hung painting until the animation starts (set before first paint)
     const unlock = lockScroll(performance.now() + 2500 + ANIM_MS + 1200);
     let started = false;
