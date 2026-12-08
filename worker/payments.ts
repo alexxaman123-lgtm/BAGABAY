@@ -17,7 +17,7 @@ export interface PaymentEnv {
 interface PaymentSettings {
   keyId: string;
   keySecret: string;
-  mode: 'test' | 'live';
+  mode: 'live';
 }
 
 interface CheckoutRow {
@@ -47,12 +47,11 @@ const providerId = (value: unknown, prefix: string): value is string =>
   typeof value === 'string' && new RegExp('^' + prefix + '_[A-Za-z0-9]{1,80}$').test(value);
 
 export function paymentSettings(env: PaymentEnv): PaymentSettings | null {
-  const mode = env.RAZORPAY_MODE ?? 'test';
+  const mode = env.RAZORPAY_MODE;
   const keyId = env.RAZORPAY_KEY_ID?.trim() ?? '';
   const keySecret = env.RAZORPAY_KEY_SECRET?.trim() ?? '';
-  if ((mode !== 'test' && mode !== 'live') || !keySecret
-    || (mode === 'live' && !env.RAZORPAY_WEBHOOK_SECRET?.trim())
-    || !new RegExp('^rzp_' + mode + '_[A-Za-z0-9]+$').test(keyId)) return null;
+  if (mode !== 'live' || !keySecret || !env.RAZORPAY_WEBHOOK_SECRET?.trim()
+    || !/^rzp_live_[A-Za-z0-9]+$/.test(keyId)) return null;
   return { mode, keyId, keySecret };
 }
 
@@ -62,7 +61,7 @@ export function checkoutStatus(env: PaymentEnv) {
     enabled: env.CHECKOUT_ENABLED === 'true' && settings !== null,
     codOnly: false,
     onlineOnly: true,
-    mode: settings?.mode ?? 'test',
+    mode: 'live' as const,
   };
 }
 
@@ -93,6 +92,7 @@ async function providerRequest<T>(settings: PaymentSettings, path: string, body?
 }
 
 async function checkoutResponse(env: PaymentEnv, row: CheckoutRow): Promise<Response> {
+  if (row.mode !== 'live') throw new ApiError(409, 'This payment belongs to an earlier test environment.');
   if (row.state === 'paid') {
     const saved = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(row.id).first<StoredOrder>();
     if (!saved) throw new ApiError(503, 'Payment confirmation is being saved. Please try again.');
@@ -137,7 +137,7 @@ export async function createPaymentCheckout(
     id: crypto.randomUUID(),
     orderNumber: 'BB' + randomBytes(6).toString('hex').toUpperCase(),
     createdAt: new Date().toISOString(),
-    gateway: 'Prepaid', status: 'pending', isTest: settings.mode === 'test',
+    gateway: 'Prepaid', status: 'pending', isTest: false,
     items: pricing.items, subtotalInr: pricing.subtotalInr, discountInr: pricing.discountInr,
     shippingInr: pricing.shippingInr, totalInr: pricing.totalInr, shippingAddress: address,
     qikinkSyncState: 'not_synced', paymentProvider: 'razorpay', paymentStatus: 'pending',
@@ -184,6 +184,7 @@ function validSignature(message: string, signature: unknown, secret: string): bo
 
 async function finalizePayment(env: PaymentEnv, row: CheckoutRow, payment: ProviderPayment): Promise<Response> {
   const draft = JSON.parse(row.order_payload) as Order;
+  if (row.mode !== 'live' || draft.isTest) throw new ApiError(409, 'Only live payments can create orders.');
   if (payment.order_id !== row.razorpay_order_id || payment.amount !== draft.totalInr * 100
     || payment.currency !== 'INR') throw new ApiError(400, 'The payment does not match this order.');
   if (row.payment_id && row.payment_id !== payment.id) throw new ApiError(409, 'This order already has a different payment.');
@@ -199,8 +200,8 @@ async function finalizePayment(env: PaymentEnv, row: CheckoutRow, payment: Provi
     razorpayPaymentId: payment.id, paidAt,
   };
   const notice = {
-    id: 'payment-' + row.id, type: 'new_order', title: (paid.isTest ? 'Razorpay test payment' : 'Paid order') + ' #' + paid.orderNumber,
-    message: paid.isTest ? 'Test payment confirmed. Real fulfillment is disabled.' : 'Online payment confirmed. Ready for fulfillment review.',
+    id: 'payment-' + row.id, type: 'new_order', title: 'Paid order #' + paid.orderNumber,
+    message: 'Online payment confirmed. Ready for fulfillment review.',
     orderId: paid.id, orderNumber: paid.orderNumber, createdAt: paidAt, read: false,
   };
   await env.DB.batch([
@@ -232,7 +233,7 @@ export async function verifyPayment(env: PaymentEnv, request: Request): Promise<
     || !providerId(body.razorpay_payment_id, 'pay')) throw new ApiError(400, 'Invalid payment details.');
   const row = await env.DB.prepare('SELECT * FROM payment_checkouts WHERE id = ? AND request_key = ?')
     .bind(body.checkoutId, requestKey(request, settings)).first<CheckoutRow>();
-  if (!row || row.key_id !== settings.keyId || row.razorpay_order_id !== body.razorpay_order_id) {
+  if (!row || row.mode !== 'live' || row.key_id !== settings.keyId || row.razorpay_order_id !== body.razorpay_order_id) {
     throw new ApiError(404, 'Payment request not found.');
   }
   if (!validSignature(row.razorpay_order_id + '|' + body.razorpay_payment_id, body.razorpay_signature, settings.keySecret)) {
@@ -264,7 +265,7 @@ export async function paymentWebhook(env: PaymentEnv, request: Request): Promise
   const settings = requireSettings(env);
   const row = await env.DB.prepare('SELECT * FROM payment_checkouts WHERE razorpay_order_id = ? AND key_id = ?')
     .bind(reported.order_id, settings.keyId).first<CheckoutRow>();
-  if (!row) return json({ ok: true });
+  if (!row || row.mode !== 'live') return json({ ok: true });
   const payment = await providerRequest<ProviderPayment>(settings, 'payments/' + reported.id);
   if (payment.id !== reported.id) throw new ApiError(400, 'Payment details did not match.');
   const confirmed = await finalizePayment(env, row, payment);

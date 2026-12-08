@@ -57,7 +57,7 @@ function request(env, path, body, headers = {}) {
 test('online payments preserve captured status, reject forged callbacks, and deduplicate confirmations', async () => {
   const DB = new SQLiteBinding();
   const env = {
-    DB, CHECKOUT_ENABLED: 'true', RAZORPAY_MODE: 'test', RAZORPAY_KEY_ID: 'rzp_test_fixture',
+    DB, CHECKOUT_ENABLED: 'true', RAZORPAY_MODE: 'live', RAZORPAY_KEY_ID: 'rzp_live_fixture',
     RAZORPAY_KEY_SECRET: secret, RAZORPAY_WEBHOOK_SECRET: webhookSecret,
     API_RATE_LIMIT: { limit: async () => ({ success: true }) },
   };
@@ -96,7 +96,7 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     assert.equal(result.status, 200);
     const { checkout } = await result.json();
     assert.equal(checkout.amount, 114300);
-    assert.equal(checkout.mode, 'test');
+    assert.equal(checkout.mode, 'live');
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM orders').get().n, 0);
     assert.equal(JSON.stringify(checkout).includes(secret), false);
     assert.equal((await (await request(env, '/api/orders', checkoutBody, headers)).json()).checkout.id, checkout.id);
@@ -132,7 +132,7 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     const order = (await both[0].json()).order;
     assert.equal(order.paymentStatus, 'paid');
     assert.equal(order.razorpayPaymentId, paymentId);
-    assert.equal(order.isTest, true);
+    assert.equal(order.isTest, false);
     assert.equal(order.gateway, 'Prepaid');
     assert.equal(order.items[0].sku, 'v-ExactCaseSavedDesignABC123456789');
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM orders').get().n, 1);
@@ -156,10 +156,10 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM orders').get().n, 2);
     assert.equal((await (await request(env, '/api/orders', checkoutBody, secondKey)).json()).paid, true);
 
-    env.RAZORPAY_MODE = 'live';
+    env.RAZORPAY_MODE = 'test';
     assert.equal((await (await request(env, '/api/checkout/status')).json()).enabled, false);
     assert.equal((await request(env, '/api/orders', checkoutBody, { 'Idempotency-Key': crypto.randomUUID() })).status, 503);
-    env.RAZORPAY_MODE = 'test';
+    env.RAZORPAY_MODE = 'live';
     env.CHECKOUT_ENABLED = 'false';
     assert.equal((await (await request(env, '/api/checkout/status')).json()).enabled, false);
   } finally {
@@ -171,7 +171,7 @@ test('online payments preserve captured status, reject forged callbacks, and ded
 test('ambiguous order creation cannot create a second provider order on retry', async () => {
   const DB = new SQLiteBinding();
   const env = {
-    DB, CHECKOUT_ENABLED: 'true', RAZORPAY_KEY_ID: 'rzp_test_fixture', RAZORPAY_KEY_SECRET: secret,
+    DB, CHECKOUT_ENABLED: 'true', RAZORPAY_MODE: 'live', RAZORPAY_KEY_ID: 'rzp_live_fixture', RAZORPAY_KEY_SECRET: secret, RAZORPAY_WEBHOOK_SECRET: webhookSecret,
     API_RATE_LIMIT: { limit: async () => ({ success: true }) },
   };
   const originalFetch = globalThis.fetch;
@@ -191,6 +191,35 @@ test('ambiguous order creation cannot create a second provider order on retry', 
     assert.equal(DB.db.prepare('SELECT state FROM payment_checkouts').get().state, 'review');
   } finally {
     globalThis.fetch = originalFetch;
+    DB.db.close();
+  }
+});
+
+test('checkout fails closed with missing, test, or mismatched live credentials', async () => {
+  const DB = new SQLiteBinding();
+  const env = {
+    DB, CHECKOUT_ENABLED: 'true', RAZORPAY_MODE: 'test',
+    RAZORPAY_KEY_ID: 'rzp_test_fixture', RAZORPAY_KEY_SECRET: secret,
+    RAZORPAY_WEBHOOK_SECRET: webhookSecret,
+    API_RATE_LIMIT: { limit: async () => ({ success: true }) },
+  };
+  try {
+    await initializeDatabase(DB);
+    const product = (await readCatalog(DB))[0];
+    const body = { items: [{ productId: product.id, size: '8x12', quantity: 1 }], shippingAddress: address, gateway: 'Prepaid' };
+    for (const changes of [
+      {},
+      { RAZORPAY_MODE: 'live' },
+      { RAZORPAY_MODE: undefined, RAZORPAY_KEY_ID: 'rzp_live_fixture' },
+      { RAZORPAY_MODE: 'live', RAZORPAY_KEY_ID: 'rzp_live_fixture', RAZORPAY_WEBHOOK_SECRET: undefined },
+    ]) {
+      Object.assign(env, changes);
+      const status = await (await request(env, '/api/checkout/status')).json();
+      assert.equal(status.enabled, false);
+      assert.equal(status.mode, 'live');
+      assert.equal((await request(env, '/api/orders', body, { 'Idempotency-Key': crypto.randomUUID() })).status, 503);
+    }
+  } finally {
     DB.db.close();
   }
 });

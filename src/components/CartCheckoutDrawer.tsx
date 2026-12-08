@@ -95,7 +95,6 @@ export function CartCheckoutDrawer({
   const [totalsExpanded, setTotalsExpanded] = useState(false);
 
   const [checkingCheckout, setCheckingCheckout] = useState(false);
-  const [testMode, setTestMode] = useState(false);
   const requestRef = useRef<{ body: string; key: string } | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
 
@@ -173,12 +172,11 @@ export function CartCheckoutDrawer({
     setError(null);
     try {
       const response = await fetch('/api/checkout/status');
-      const status = (await response.json()) as { enabled?: boolean; mode?: 'test' | 'live' };
-      if (!response.ok || status.enabled !== true) {
+      const status = (await response.json()) as { enabled?: boolean; mode?: 'live' };
+      if (!response.ok || status.enabled !== true || status.mode !== 'live') {
         setError('Online ordering is temporarily unavailable.');
         return;
       }
-      setTestMode(status.mode === 'test');
       setStep('checkout');
     } catch {
       setError('Could not confirm checkout availability. Please try again.');
@@ -276,7 +274,7 @@ export function CartCheckoutDrawer({
             <h2 className="font-display text-sm sm:text-base font-extrabold tracking-[0.06em] uppercase">
               {step === 'bag' && `YOUR CART (${totalUnits})`}
               {step === 'checkout' && 'ONE-STEP CHECKOUT'}
-              {step === 'confirmed' && (confirmedOrder?.isTest ? 'TEST PAYMENT CONFIRMED' : 'ORDER CONFIRMED')}
+              {step === 'confirmed' && 'ORDER CONFIRMED'}
             </h2>
           </div>
 
@@ -305,15 +303,13 @@ export function CartCheckoutDrawer({
               <div className="bg-[#18181E] border border-[#D8BE91]/40 rounded-[16px] p-6 text-center">
                 <CheckCircle2 className="w-10 h-10 text-[#D8BE91] mx-auto mb-3" />
                 <p className="text-xs font-bold tracking-[0.12em] uppercase text-[#71342F]">
-                  {confirmedOrder.isTest ? 'Razorpay Test Mode' : 'Payment received'}
+                  Payment received
                 </p>
                 <h3 className="font-display text-2xl font-bold mt-1 text-[#F7F2E9]">
                   Order #{confirmedOrder.orderNumber}
                 </h3>
                 <p className="text-sm text-[#F7F2E9]/75 mt-2 leading-relaxed">
-                  {confirmedOrder.isTest
-                    ? 'Your test payment was confirmed. This test order will not be printed or shipped.'
-                    : 'Thank you, ' + confirmedOrder.shippingAddress.firstName + '! Your payment is confirmed and your order is saved.'}
+                  {'Thank you, ' + confirmedOrder.shippingAddress.firstName + '! Your payment is confirmed and your order is saved.'}
                 </p>
               </div>
 
@@ -346,7 +342,7 @@ export function CartCheckoutDrawer({
                     <span className="font-semibold text-[#F7F2E9]">{confirmedOrder.gateway}</span>
                   </div>
                   <div className="flex justify-between font-bold text-base pt-1">
-                    <span>{confirmedOrder.isTest ? 'Test Amount' : 'Total Paid'}</span>
+                    <span>Total Paid</span>
                     <span className="text-[#D8BE91] tabular-nums">
                       {formatInr(confirmedOrder.totalInr)}
                     </span>
@@ -786,9 +782,6 @@ export function CartCheckoutDrawer({
                 <p className="mt-1 text-xs text-[#F7F2E9]/65">
                   Choose from the payment methods available in Razorpay Checkout.
                 </p>
-                {testMode && <p role="status" className="mt-2 text-xs font-semibold text-[#D8BE91]">
-                  Test Mode. Payments are simulated and orders will not be shipped.
-                </p>}
               </div>
             </form>
           )}
@@ -886,7 +879,7 @@ export function CartCheckoutDrawer({
                   <span>
                     {submitting
                       ? 'Processing payment...'
-                      : `${testMode ? 'Test Payment' : 'Pay Now'} · ${formatInr(breakdown.totalInr)}`}
+                      : `Pay Now · ${formatInr(breakdown.totalInr)}`}
                   </span>
                   <PaymentMethodBadges />
                 </button>
