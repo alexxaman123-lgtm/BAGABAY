@@ -528,14 +528,13 @@ body { background:var(--paper); }
 .fly-canvas ~ .storefront-shell .canvas-sizes, .fly-canvas ~ .storefront-shell .canvas-add, .fly-canvas ~ .storefront-shell .canvas-wishlist { background:var(--paper); }
 
 /* ===== Intro hero preview (?intro=1): full-screen wall scene, scroll locked until the canvas is hung. transform + opacity only. ===== */
-html.intro-locked, html.intro-locked body { overflow:hidden !important; overscroll-behavior:none; touch-action:none; }
-.intro-hero { --SH:clamp(560px,100vh,900px); --SW:calc(var(--SH)*.5625); --P:min(calc(var(--SW)*.4),230px); --PH:calc(var(--P)*1.398); --BW:calc(var(--P)/.7); --D:calc(var(--P)*.13);
-  position:relative; overflow:hidden; isolation:isolate; background:#f1e8d8; padding-bottom:56px; }
+.intro-hero { --SH:clamp(560px,100vh,900px); --SW:calc(var(--SH)*.5625); --P:min(calc(var(--SW)*.34),215px); --PH:calc(var(--P)*1.398); --BW:calc(var(--P)/.7); --D:calc(var(--P)*.13);
+  position:relative; overflow:hidden; isolation:isolate; background:#e9dfcb; }
 @supports (height:100svh) { .intro-hero { --SH:clamp(560px,100svh,900px); } }
 .intro-scene { position:relative; height:var(--SH); overflow:hidden; background:#e9dfcb; }
 .intro-scene-in { position:absolute; top:0; left:50%; width:var(--SW); height:var(--SH); margin-left:calc(var(--SW)/-2); }
 .intro-wall { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; }
-.intro-art { position:absolute; left:50%; top:15%; width:var(--P); height:var(--PH); margin-left:calc(var(--P)/-2); z-index:2; display:block; transform-style:preserve-3d; transform-origin:50% 0;
+.intro-art { position:absolute; left:50%; top:12.5%; width:var(--P); height:var(--PH); margin-left:calc(var(--P)/-2); z-index:2; display:block; transform-style:preserve-3d; transform-origin:50% 0;
   transform:none; }
 .ia-face { position:absolute; inset:0; overflow:hidden; background:#2a1e19; backface-visibility:hidden; }
 .ia-face img { display:block; width:100%; height:100%; object-fit:cover; }
@@ -549,8 +548,11 @@ html.intro-locked, html.intro-locked body { overflow:hidden !important; overscro
 .ib { position:absolute; left:0; width:100%; height:auto; opacity:0; display:block; }
 .ib-back { top:0; z-index:1; } .ib-front { bottom:0; z-index:3; } .ib-shut { top:0; z-index:4; }
 .intro-boxshadow { position:absolute; left:6%; right:6%; bottom:-10px; height:22px; border-radius:50%; background:radial-gradient(closest-side,rgba(48,35,28,.45),rgba(48,35,28,0)); z-index:0; opacity:0; }
-.intro-copy { position:relative; z-index:5; text-align:center; max-width:750px; margin:34px auto 0; padding:0 20px; }
-.intro-hero h1 { margin:14px 0 12px; font-size:clamp(44px,7.5vw,96px); font-weight:600; line-height:.94; letter-spacing:-.045em; }
+.intro-copy { position:absolute; inset:0; z-index:5; display:flex; flex-direction:column; align-items:center; text-align:center; padding:calc(var(--SH)*.405) 20px calc(var(--SH)*.065); max-width:none; margin:0; pointer-events:none; }
+.intro-copy a { pointer-events:auto; margin-top:auto; }
+.intro-copy h1, .intro-copy .hero-offer { text-shadow:0 0 14px rgba(247,242,233,.95), 0 0 4px rgba(247,242,233,.9); }
+.intro-copy .hero-offer { margin:0; font-size:calc(var(--SH)*.0135); }
+.intro-hero h1 { margin:0 0 calc(var(--SH)*.012); font-size:calc(var(--SH)*.05); font-weight:600; line-height:.94; letter-spacing:-.045em; }
 .intro-hero h1 em { color:var(--wine); font-weight:400; }
 .intro-hero h1 .ln { display:block; overflow:hidden; padding:0 .08em .14em; margin-bottom:-.14em; }
 /* resting state (default): painting hung flat, box hidden. Reduce Motion and no-JS end up here. */

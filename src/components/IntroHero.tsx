@@ -11,24 +11,32 @@ export function introEnabled(): boolean {
 const SCROLL_KEYS = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'End', 'Home']);
 const ANIM_MS = 6400;
 
-/** Locks page scroll (incl. iOS touch scrolling). Returns an idempotent release function. */
-function lockScroll(): () => void {
-  const root = document.documentElement;
-  const stop = (e: Event) => { if (e.cancelable) e.preventDefault(); };
-  const key = (e: KeyboardEvent) => { if (SCROLL_KEYS.has(e.key) && !(e.target instanceof HTMLInputElement)) e.preventDefault(); };
-  window.scrollTo(0, 0);
-  root.classList.add('intro-locked');
-  document.addEventListener('touchmove', stop, { passive: false });
-  document.addEventListener('wheel', stop, { passive: false });
-  document.addEventListener('keydown', key);
+/**
+ * Blocks scrolling while the intro plays, using only event listeners (no overflow, position or touch-action changes on
+ * html/body, so there is nothing sticky to reset on iOS). Every handler also checks a deadline and releases itself,
+ * so even if every timer and animation event fails the first touch after the deadline frees the page.
+ */
+function lockScroll(deadlineMs: number): () => void {
   let released = false;
-  return () => {
+  const opts: AddEventListenerOptions = { passive: false, capture: true };
+  const expired = () => performance.now() > deadlineMs;
+  const release = () => {
     if (released) return; released = true;
-    root.classList.remove('intro-locked');
-    document.removeEventListener('touchmove', stop);
-    document.removeEventListener('wheel', stop);
-    document.removeEventListener('keydown', key);
+    window.removeEventListener('touchmove', stop, opts);
+    window.removeEventListener('wheel', stop, opts);
+    window.removeEventListener('keydown', key, true);
+    window.removeEventListener('pageshow', release);
+    document.removeEventListener('visibilitychange', release);
   };
+  function stop(e: Event) { if (expired()) { release(); return; } if (e.cancelable) e.preventDefault(); }
+  function key(e: KeyboardEvent) { if (expired()) { release(); return; } if (SCROLL_KEYS.has(e.key) && !(e.target instanceof HTMLInputElement)) e.preventDefault(); }
+  window.scrollTo(0, 0);
+  window.addEventListener('touchmove', stop, opts);
+  window.addEventListener('wheel', stop, opts);
+  window.addEventListener('keydown', key, true);
+  window.addEventListener('pageshow', release);
+  document.addEventListener('visibilitychange', release); // leaving and coming back to the tab always frees the page
+  return release;
 }
 
 export function IntroHero({ products, onShopNow, onSelectProduct }: { products: Product[]; onShopNow: () => void; onSelectProduct: (p: Product) => void }) {
@@ -41,7 +49,7 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
     if (!s) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; // final state, no lock
     s.classList.add('pre'); // hide the hung painting until the animation starts (set before first paint)
-    const unlock = lockScroll();
+    const unlock = lockScroll(performance.now() + 2500 + ANIM_MS + 1200);
     let started = false;
     const timers: number[] = [];
     const start = () => {
@@ -52,7 +60,7 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
         // the canvas starts inside the box, standing on the box floor, and travels up to its wall spot
         a.style.setProperty('--dy', `${(br.bottom - br.height * 0.02 - ar.bottom).toFixed(1)}px`);
         a.style.setProperty('--rise', `${(ar.height * 1.08).toFixed(1)}px`);
-        a.addEventListener('animationend', unlock, { once: true });
+        a.addEventListener('animationend', (ev) => { if (ev.animationName === 'introArt') unlock(); });
       }
       s.classList.remove('pre');
       s.classList.add('go');
@@ -65,7 +73,7 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
     timers.push(window.setTimeout(start, 2500)); // images or fonts stuck: start anyway
     timers.push(window.setTimeout(unlock, 2500 + ANIM_MS + 1500)); // hard failsafe from mount
     return () => { timers.forEach(window.clearTimeout); unlock(); s.classList.remove('pre'); };
-  }, [p?.id]);
+  }, []);
   return (
     <section ref={sec} className="intro-hero" aria-label="BagaBay canvas art collection">
       <div className="intro-scene">
@@ -85,11 +93,11 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
             <img className="ib ib-shut" src="/assets/intro/box-shut.webp" alt="" decoding="async" />
           </div>
         </div>
-      </div>
-      <div className="gallery-hero-copy intro-copy">
+        <div className="gallery-hero-copy intro-copy">
         <h1><span className="ln"><span>Sacred art.</span></span><span className="ln"><span><em>Beautiful spaces.</em></span></span></h1>
         <p className="hero-offer">Canvases <i>·</i> Paintings <i>·</i> Wall Art</p>
         <a href="/shop" className="premium-button" onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); onShopNow(); } }}>Shop now <ArrowRight size={17} /></a>
+        </div>
       </div>
     </section>
   );
