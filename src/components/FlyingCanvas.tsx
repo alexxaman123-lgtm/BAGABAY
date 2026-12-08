@@ -72,7 +72,8 @@ export function FlyingCanvas({ products }: { products: Product[] }) {
       const tr = travel * 0.55 + t * 18; // keeps rotating
       x += (tx - x) * 0.25; rot = tr;
       w.style.transform = `translate3d(${x.toFixed(1)}px,${ty.toFixed(1)}px,0) rotate(${rot.toFixed(1)}deg)`;
-      const fade = Math.max(0, 1 - sy / (window.innerHeight * 0.75)); // hero only: gone once scrolled past the first screen, never crosses section titles
+      const onHome = window.location.pathname === '/'; // never on shop, product or info pages, where it would cross text
+      const fade = onHome ? Math.max(0, 1 - sy / (window.innerHeight * 0.75)) : 0; // hero only: gone once scrolled past the first screen, never crosses section titles
       w.style.opacity = String(Math.min(1, (now - t0) / 900) * fade * 0.9);
       w.style.visibility = fade <= 0 ? 'hidden' : 'visible';
     };
