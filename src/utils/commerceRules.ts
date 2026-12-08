@@ -180,7 +180,7 @@ export function generateQikinkOrderNumber(sequence: number, now: Date = new Date
  */
 export function buildQikinkOrderPayload(
   order: Order,
-  env: 'sandbox' | 'live'
+  env: 'live'
 ): QikinkOrderPayload {
   const sanitizedOrderNumber = order.orderNumber.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 15);
   return {
@@ -189,7 +189,7 @@ export function buildQikinkOrderPayload(
     gateway: order.gateway,
     total_order_value: String(Math.round(order.totalInr)),
     line_items: order.items.map((item) => ({
-      search_from_my_products: env === 'live' || order.isTest === true ? 1 : 0,
+      search_from_my_products: 1,
       sku: item.sku,
       quantity: String(item.quantity),
       price: String(Math.round(item.unitPriceInr)),

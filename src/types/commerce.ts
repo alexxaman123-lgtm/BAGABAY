@@ -125,13 +125,10 @@ export interface CustomerSummary {
 
 export interface QikinkStatusSummary {
   configured: boolean;
-  env: 'sandbox' | 'live';
+  env: 'live';
   baseUrl: string;
   clientIdMasked: string;
   autoSyncEnabled: boolean;
-  sandboxOnly?: boolean;
-  sandboxSkuConfigured?: boolean;
-    liveCredentialsConfigured?: boolean;
 }
 
 export interface QikinkOrderPayload {

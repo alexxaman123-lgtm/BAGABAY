@@ -36,7 +36,6 @@ import {
   verifyAdminToken,
 } from './server/store';
 import {
-  dispatchOrderToQikink,
   getQikinkStatusSummary,
   testQikinkConnection,
 } from './server/qikink';
@@ -439,69 +438,13 @@ async function startServer(): Promise<void> {
     });
   });
 
-  app.post('/api/admin/orders/:id/qikink-sync', requireAdminAuth, async (req, res) => {
-    const orderId = sanitizeText(req.params.id, 80);
-    const db = loadStore();
-    const order = db.orders.find((o) => o.id === orderId);
-    if (!order) {
-      res.status(404).json({ error: 'Order not found.' });
-      return;
-    }
-    const allowSimulation = Boolean(req.body?.simulate);
-    const result = await dispatchOrderToQikink(order, db.qikinkEnv, allowSimulation);
-
-    order.qikinkSyncState = result.syncState;
-    order.qikinkLastResponse = result.message;
-    if (result.qikinkOrderId) {
-      order.qikinkOrderId = result.qikinkOrderId;
-    }
-    if (result.ok) {
-      order.status = 'synced_to_qikink';
-      order.qikinkSyncedAt = new Date().toISOString();
-    }
-
-    db.notifications.unshift({
-      id: `notif-${crypto.randomBytes(4).toString('hex')}`,
-      type: result.ok ? 'qikink_sync' : 'qikink_error',
-      title: result.ok
-        ? `Fulfillment Dispatched #${order.orderNumber}`
-        : `Fulfillment Attention #${order.orderNumber}`,
-      message: result.message,
-      orderId: order.id,
-      orderNumber: order.orderNumber,
-      createdAt: new Date().toISOString(),
-      read: false,
-    });
-
-    saveStore(db);
-    res.json({
-      ok: result.ok,
-      order,
-      message: result.message,
-      payload: result.payload,
-    });
-  });
-
-  app.post('/api/admin/qikink/settings', requireAdminAuth, (req, res) => {
-    const db = loadStore();
-    let changed = false;
-    if (typeof req.body?.autoSyncEnabled === 'boolean') {
-      db.autoSyncQikink = req.body.autoSyncEnabled;
-      changed = true;
-    }
-    if (req.body?.env === 'sandbox' || req.body?.env === 'live') {
-      db.qikinkEnv = req.body.env;
-      changed = true;
-    }
-    if (changed) {
-      saveStore(db);
-    }
-    res.json({ qikink: getQikinkStatusSummary(db.autoSyncQikink, db.qikinkEnv) });
+  // Local development has no verified Razorpay live payment record. Fail closed.
+  app.post('/api/admin/orders/:id/qikink-sync', requireAdminAuth, (_req, res) => {
+    res.status(409).json({ error: 'Live fulfillment requires a verified paid order in the Cloudflare deployment.' });
   });
 
   app.post('/api/admin/qikink/test', requireAdminAuth, async (_req, res) => {
-    const db = loadStore();
-    const result = await testQikinkConnection(db.qikinkEnv);
+    const result = await testQikinkConnection('live');
     res.json(result);
   });
 

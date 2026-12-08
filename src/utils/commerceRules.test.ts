@@ -109,7 +109,7 @@ test('generateQikinkOrderNumber stays strictly <= 15 characters', () => {
   assert.equal(orderNumber, 'BB2612040042');
 });
 
-test('buildQikinkOrderPayload formats numeric values strictly as strings and toggles search_from_my_products', () => {
+test('buildQikinkOrderPayload formats numeric values strictly as strings for live fulfillment', () => {
   const order: Order = {
     id: 'ord-1',
     orderNumber: 'BB2612040001',
@@ -147,17 +147,15 @@ test('buildQikinkOrderPayload formats numeric values strictly as strings and tog
     qikinkSyncState: 'not_synced',
   };
 
-  const sandboxPayload = buildQikinkOrderPayload(order, 'sandbox');
-  assert.equal(typeof sandboxPayload.total_order_value, 'string');
-  assert.equal(sandboxPayload.total_order_value, '3398');
-  assert.equal(sandboxPayload.line_items[0].quantity, '2');
-  assert.equal(sandboxPayload.line_items[0].price, '1999');
-  assert.equal(sandboxPayload.line_items[0].search_from_my_products, 0);
-  assert.equal(sandboxPayload.shipping_address.phone, '9876543210');
-  assert.equal(sandboxPayload.shipping_address.email, 'aarav@example.com');
-
   const livePayload = buildQikinkOrderPayload(order, 'live');
+  assert.equal(typeof livePayload.total_order_value, 'string');
+  assert.equal(livePayload.total_order_value, '3398');
+  assert.equal(livePayload.line_items[0].quantity, '2');
+  assert.equal(livePayload.line_items[0].price, '1999');
   assert.equal(livePayload.line_items[0].search_from_my_products, 1);
+  assert.equal(livePayload.shipping_address.phone, '9876543210');
+  assert.equal(livePayload.shipping_address.email, 'aarav@example.com');
+
 });
 
 test('validateShippingAddress rejects bad PIN codes and accepts valid Indian addresses', () => {

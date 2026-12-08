@@ -46,6 +46,7 @@ interface DashboardPayload {
   notifications: AdminNotification[];
   customers: CustomerSummary[];
   qikink: QikinkStatusSummary;
+  paymentsLive: boolean;
 }
 
 interface AdminCrmViewProps {
@@ -194,7 +195,7 @@ export function AdminCrmView({
     fetchDashboard();
   };
 
-  const handleQikinkSync = async (orderId: string, simulate: boolean) => {
+  const handleQikinkSync = async (orderId: string) => {
     setSyncingOrderId(orderId);
     setSyncNotice(null);
     try {
@@ -204,7 +205,7 @@ export function AdminCrmView({
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ simulate }),
+        body: '{}',
       });
       const result = (await res.json()) as { ok: boolean; message: string };
       setSyncNotice({ ok: result.ok, text: result.message });
@@ -460,7 +461,7 @@ export function AdminCrmView({
                                 }}
                               >
                                 <td className="px-4 py-3 font-mono font-semibold text-neutral-900">
-                                  #{order.orderNumber}{order.isTest ? (order.paymentProvider === 'razorpay' ? ' · Razorpay test' : ' · Sandbox test') : ''}
+                                  #{order.orderNumber}{order.isTest ? ' · Test order' : ''}
                                 </td>
                                 <td className="px-4 py-3 text-neutral-700">
                                   {order.shippingAddress.firstName} {order.shippingAddress.lastName}
@@ -629,7 +630,7 @@ export function AdminCrmView({
                                     }`}
                                   >
                                     <td className="px-4 py-3 font-mono font-semibold text-neutral-950 whitespace-nowrap">
-                                      #{order.orderNumber}{order.isTest ? (order.paymentProvider === 'razorpay' ? ' · Razorpay test' : ' · Sandbox test') : ''}
+                                      #{order.orderNumber}{order.isTest ? ' · Test order' : ''}
                                       <div className="text-[11px] font-normal text-neutral-500">
                                         {order.gateway}{order.paymentStatus ? ' · ' + order.paymentStatus : ''}
                                       </div>
@@ -681,7 +682,7 @@ export function AdminCrmView({
                                 {selectedOrder.razorpayPaymentId ? ' · ' + selectedOrder.razorpayPaymentId : ''}
                               </p>
                               <h2 className="font-display text-xl font-extrabold text-neutral-950 mt-0.5">
-                                Order #{selectedOrder.orderNumber}{selectedOrder.isTest ? (selectedOrder.paymentProvider === 'razorpay' ? ' · Razorpay test' : ' · Sandbox test') : ''}
+                                Order #{selectedOrder.orderNumber}{selectedOrder.isTest ? ' · Test order' : ''}
                               </h2>
                             </div>
 
@@ -765,32 +766,19 @@ export function AdminCrmView({
                               </p>
                             )}
 
-                            <div className="flex flex-col sm:flex-row gap-2">
-                              <button
-                                type="button"
-                                disabled={selectedOrder.paymentProvider === 'razorpay' || syncingOrderId === selectedOrder.id || (data.qikink.sandboxOnly && (!selectedOrder.isTest || !data.qikink.configured || selectedOrder.qikinkSyncState === 'synced_sandbox'))}
-                                onClick={() => handleQikinkSync(selectedOrder.id, false)}
-                                className="flex-1 h-10 px-3 rounded-xl bg-[#BC1E22] hover:bg-[#9C161A] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
-                              >
-                                <Send className="w-3.5 h-3.5" />
-                                <span>
-                                  {syncingOrderId === selectedOrder.id
-                                    ? 'Sending...'
-                                    : `Push to Fulfillment (${data.qikink.env.toUpperCase()})`}
-                                </span>
-                              </button>
-
-                              {!data.qikink.configured && (!data.qikink.sandboxOnly || selectedOrder.isTest) && (
-                                <button
-                                  type="button"
-                                  disabled={syncingOrderId === selectedOrder.id}
-                                  onClick={() => handleQikinkSync(selectedOrder.id, true)}
-                                  className="h-10 px-3.5 rounded-xl bg-[#141210] hover:bg-neutral-800 disabled:opacity-60 text-[#FFD426] text-xs font-bold whitespace-nowrap"
-                                >
-                                  Simulate Dispatch
-                                </button>
-                              )}
-                            </div>
+                            <button
+                              type="button"
+                              disabled={syncingOrderId === selectedOrder.id || !data.paymentsLive || !data.qikink.configured
+                                || !!selectedOrder.isTest || selectedOrder.paymentProvider !== 'razorpay'
+                                || selectedOrder.paymentStatus !== 'paid' || selectedOrder.status !== 'pending'
+                                || !selectedOrder.razorpayOrderId || !selectedOrder.razorpayPaymentId}
+                              onClick={() => handleQikinkSync(selectedOrder.id)}
+                              className="w-full h-10 px-3 rounded-xl bg-[#BC1E22] hover:bg-[#9C161A] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                            >
+                              <Send className="w-3.5 h-3.5" />
+                              {syncingOrderId === selectedOrder.id ? 'Sending...' : 'Send Paid Order to Qikink Live'}
+                            </button>
+                            {!data.paymentsLive && <p className="text-xs text-amber-800">Live dispatch requires Razorpay live payments. Test payments cannot be sent.</p>}
                           </div>
                         </>
                       )}
