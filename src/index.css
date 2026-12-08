@@ -539,13 +539,12 @@ html.intro-locked, html.intro-locked body { overflow:hidden !important; overscro
   transform:none; }
 .ia-face { position:absolute; inset:0; overflow:hidden; background:#2a1e19; backface-visibility:hidden; }
 .ia-face img { display:block; width:100%; height:100%; object-fit:cover; }
-.ia-edge { position:absolute; background:linear-gradient(90deg,#120c0a,#2b201b 55%,#171010); }
-.ia-r { top:0; right:0; width:var(--D); height:100%; transform-origin:100% 50%; transform:rotateY(-90deg); }
-.ia-l { top:0; left:0; width:var(--D); height:100%; transform-origin:0 50%; transform:rotateY(90deg); }
-.ia-t { top:0; left:0; width:100%; height:var(--D); transform-origin:50% 0; transform:rotateX(-90deg); background:linear-gradient(180deg,#3a2c25,#1a1210); }
-.ia-b { bottom:0; left:0; width:100%; height:var(--D); transform-origin:50% 100%; transform:rotateX(90deg); background:linear-gradient(180deg,#120c0a,#0d0807); }
-.ia-rest { position:absolute; inset:0; transform:translateZ(-2px); box-shadow:0 12px 18px -12px rgba(48,41,37,.30), 0 1px 4px rgba(48,41,37,.12); }
-.intro-nail { position:absolute; left:50%; top:-12px; width:7px; height:7px; margin-left:-3.5px; border-radius:50%; background:#ad8751; box-shadow:0 1px 2px rgba(0,0,0,.5); opacity:0; }
+.ia-edge { position:absolute; background-image:linear-gradient(rgba(20,12,8,.22),rgba(20,12,8,.22)), var(--art); background-size:auto, var(--P) var(--PH); background-repeat:no-repeat; }
+.ia-r { top:0; right:0; width:var(--D); height:100%; transform-origin:100% 50%; transform:rotateY(-90deg); background-position:0 0, 100% 0; }
+.ia-l { top:0; left:0; width:var(--D); height:100%; transform-origin:0 50%; transform:rotateY(90deg); background-position:0 0, 0 0; }
+.ia-t { top:0; left:0; width:100%; height:var(--D); transform-origin:50% 0; transform:rotateX(-90deg); background-position:0 0, 0 0; }
+.ia-b { bottom:0; left:0; width:100%; height:var(--D); transform-origin:50% 100%; transform:rotateX(90deg); background-position:0 0, 0 100%; }
+.ia-rest { position:absolute; inset:0; transform:translateZ(-2px); box-shadow:0 10px 16px -12px rgba(48,41,37,.28), 0 1px 3px rgba(48,41,37,.10); }
 .intro-boxbox { position:absolute; left:50%; bottom:13.5%; width:var(--BW); height:calc(var(--BW)*1.2625); margin-left:calc(var(--BW)/-2); pointer-events:none; }
 .ib { position:absolute; left:0; width:100%; height:auto; opacity:0; display:block; }
 .ib-back { top:0; z-index:1; } .ib-front { bottom:0; z-index:3; } .ib-shut { top:0; z-index:4; }
@@ -554,10 +553,8 @@ html.intro-locked, html.intro-locked body { overflow:hidden !important; overscro
 .intro-hero h1 { margin:14px 0 12px; font-size:clamp(44px,7.5vw,96px); font-weight:600; line-height:.94; letter-spacing:-.045em; }
 .intro-hero h1 em { color:var(--wine); font-weight:400; }
 .intro-hero h1 .ln { display:block; overflow:hidden; padding:0 .08em .14em; margin-bottom:-.14em; }
-/* resting state (default): painting hung and straight, nail visible, box hidden. Reduce Motion and no-JS end up here. */
-.intro-nail { opacity:1; }
+/* resting state (default): painting hung flat, box hidden. Reduce Motion and no-JS end up here. */
 .intro-hero.go .intro-art { animation:introArt 6.4s cubic-bezier(.33,0,.2,1) both; }
-.intro-hero.go .intro-nail { animation:introNail 6.4s both; }
 .intro-hero.go .ia-rest { animation:introRest 6.4s both; }
 .intro-hero.go .ib-front, .intro-hero.go .intro-boxshadow { animation:introIn 6.4s cubic-bezier(.4,0,.2,1) both; }
 .intro-hero.go .ib-shut { animation:introShut 6.4s cubic-bezier(.4,0,.2,1) both; }
@@ -576,9 +573,8 @@ html.intro-locked, html.intro-locked body { overflow:hidden !important; overscro
   96%{transform:perspective(720px) translate3d(0,0px,0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(-.6deg)}
   100%{transform:perspective(720px) translate3d(0,0px,0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)} }
 @keyframes introRest { 0%,80%{opacity:0} 92%,100%{opacity:1} }
-@keyframes introNail { 0%,74%{opacity:0} 84%,100%{opacity:1} }
 @keyframes introCopy { 0%,86%{opacity:0;transform:translate3d(0,14px,0)} 100%{opacity:1;transform:none} }
-.intro-hero.pre .intro-art, .intro-hero.pre .intro-nail { visibility:hidden; }
+.intro-hero.pre .intro-art { visibility:hidden; }
 .intro-art { will-change:transform; }
 .ib, .intro-copy { will-change:transform,opacity; }
-@media (prefers-reduced-motion:reduce){ .intro-hero .intro-art, .intro-hero .intro-nail, .intro-hero .intro-copy, .intro-hero .ia-rest { animation:none !important; opacity:1 !important; } .intro-boxbox { display:none; } }
+@media (prefers-reduced-motion:reduce){ .intro-hero .intro-art, .intro-hero .intro-copy, .intro-hero .ia-rest { animation:none !important; opacity:1 !important; } .intro-boxbox { display:none; } }
