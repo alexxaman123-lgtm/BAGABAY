@@ -12,12 +12,10 @@ function flyEnabled(): boolean {
   } catch { return false; }
 }
 
-const STEP = 650;   // px of scroll between artwork changes
-const PERIOD = 1500; // px of scroll for one swing away from the right edge and back
 
 /**
- * One canvas hovers at the upper right and follows the page. As you scroll it swings toward the middle and back,
- * leans, and every STEP px (and on each page change) its artwork swaps with a blur transition.
+ * One canvas travels left to right across the top of the page, spinning, driven by scroll plus a slow drift of its own.
+ * Its artwork swaps with a blur transition twice per crossing and on each page change.
  * Single fixed element, transform and opacity driven from one rAF loop, no scroll library, mounted once in App.
  */
 export function FlyingCanvas({ products }: { products: Product[] }) {
@@ -33,7 +31,7 @@ export function FlyingCanvas({ products }: { products: Product[] }) {
   useEffect(() => {
     const w = wrap.current, A = a.current, B = b.current;
     if (!enabled || reduce || !w || !A || !B || imgs.length === 0) return;
-    let front = A, back = B, cur = -1, salt = 0, path = window.location.pathname, x = 0, rot = 0, raf = 0, last = 0;
+    let front = A, back = B, cur = -1, salt = 0, path = window.location.pathname, x = -200, rot = 0, raf = 0, last = 0;
     const t0 = performance.now();
     const show = (i: number) => {
       const src = imgs[i % imgs.length];
@@ -55,17 +53,21 @@ export function FlyingCanvas({ products }: { products: Product[] }) {
       if (now - last < 16) return; last = now;
       const vw = window.innerWidth, sy = window.scrollY, t = (now - t0) / 1000;
       if (window.location.pathname !== path) { path = window.location.pathname; salt += 1; }
-      const idx = Math.floor(sy / STEP) + salt * 3;
+      const size = w.offsetWidth;
+      const span = vw + size;
+      // Travel left to right: scroll pushes it along, and it keeps drifting on its own so it is never static.
+      const travel = sy * 0.4 + t * 26 + salt * span * 0.5;
+      const pos = (travel % span) / span; // 0 = just off the left edge, 1 = just off the right edge
+      const idx = Math.floor((travel / span) * 2);
       if (idx !== cur) show(idx);
-      const p = (sy % (PERIOD * 2)) / PERIOD; // 0..2
-      const swing = 0.5 - 0.5 * Math.cos(Math.PI * p); // 0 at right edge, 1 away
-      const amp = Math.min(vw * 0.52, 360);
-      const tx = -amp * swing;
-      const ty = Math.sin(t * 0.9) * 6 + sy * 0.012 % 60 * 0;
-      const tr = (Math.sin(Math.PI * p) * 10) + Math.sin(t * 0.7) * 2.5;
-      x += (tx - x) * 0.14; rot += (tr - rot) * 0.14; // easing smooths touch scrolling
-      w.style.transform = `translate3d(${x.toFixed(1)}px,${ty.toFixed(1)}px,0) rotate(${(12 + rot).toFixed(2)}deg)`;
-      w.style.opacity = String(Math.min(1, (now - t0) / 900));
+      const tx = pos * span - size;
+      const ty = Math.sin(travel / 170) * 22 + Math.sin(t * 0.9) * 5; // gentle arc as it crosses
+      const tr = travel * 0.55 + t * 18; // spins with scroll and on its own
+      x += (tx - x) * 0.25; rot = tr;
+      if (Math.abs(tx - x) > span * 0.5) x = tx; // wrapped: restart from the left edge instead of sliding back
+      const edge = Math.min(1, pos * 8, (1 - pos) * 8);
+      w.style.transform = `translate3d(${x.toFixed(1)}px,${ty.toFixed(1)}px,0) rotate(${rot.toFixed(1)}deg)`;
+      w.style.opacity = String(Math.min(1, (now - t0) / 900) * Math.max(0, edge));
     };
     const vis = () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else if (!raf) raf = requestAnimationFrame(frame); };
     document.addEventListener('visibilitychange', vis);
