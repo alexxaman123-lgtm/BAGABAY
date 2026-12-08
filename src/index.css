@@ -505,8 +505,14 @@ body { background:var(--paper); }
 .bg-canvases ~ .storefront-shell .featured-section { background:transparent; }
 
 /* Flying canvas: one fixed object at the upper right that follows the page (opt-in preview, ?fly=1). */
-.fly-canvas { position:fixed; top:0; left:0; width:clamp(96px,26vw,130px); aspect-ratio:900/1100; z-index:90; pointer-events:none; opacity:0; will-change:transform,opacity; filter:drop-shadow(0 14px 18px #30292533); }
+.fly-canvas { position:fixed; top:96px; left:0; width:clamp(120px,32vw,190px); aspect-ratio:900/1100; z-index:0; pointer-events:none; opacity:0; will-change:transform,opacity; filter:drop-shadow(0 14px 18px #30292533); }
 .fly-canvas img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; will-change:opacity,filter; }
-@media(min-width:901px) { .fly-canvas { width:clamp(150px,11vw,200px); } }
+@media(min-width:901px) { .fly-canvas { top:130px; width:clamp(180px,14vw,250px); } }
 
 
+/* Flying canvas rides BEHIND the page: it shows in empty space and gaps, and passes under cards, text and buttons. */
+.fly-canvas ~ .storefront-shell { position:relative; z-index:1; }
+.fly-canvas ~ .storefront-shell.premium-theme, .fly-canvas ~ .storefront-shell main, .fly-canvas ~ .inner-page > main,
+.fly-canvas ~ .storefront-shell .gallery-hero, .fly-canvas ~ .storefront-shell .category-showcase, .fly-canvas ~ .storefront-shell .product-rail,
+.fly-canvas ~ .storefront-shell .brand-statement, .fly-canvas ~ .storefront-shell .reviews-section, .fly-canvas ~ .storefront-shell .canvas-story,
+.fly-canvas ~ .storefront-shell .featured-section { background:transparent; }

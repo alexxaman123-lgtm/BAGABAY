@@ -55,20 +55,21 @@ export function FlyingCanvas({ products }: { products: Product[] }) {
       if (now - last < 16) return; last = now;
       const vw = window.innerWidth, sy = window.scrollY, t = (now - t0) / 1000;
       if (window.location.pathname !== path) { path = window.location.pathname; salt += 1; }
-      const size = w.offsetWidth, vh = window.innerHeight;
-      const span = 900; // px of travel per side
+      const size = w.offsetWidth;
+      const room = Math.max(0, vw - size - 12);
+      const span = Math.max(500, vw * 1.2); // px of travel for one trip across the screen
+      // One canvas goes back and forth: left to right, then right to left. Scroll drives it, a slow drift keeps it alive.
       const travel = sy * 0.4 + t * 26 + salt * span;
-      const k = Math.floor(travel / span), f = (travel / span) - k; // k = which trip, f = progress 0..1
-      if (k !== cur) show(k); // artwork swaps at every change of side
-      const peek = size * 0.34; // only this much of the canvas is on screen: it lives in the side gutter
-      const right = k % 2 === 0; // trips alternate right edge, left edge: back and forth along the edges
-      const tx = right ? vw - peek : -size + peek;
-      const ty = 110 + (0.5 - 0.5 * Math.cos(Math.PI * f)) * Math.max(0, vh - size - 230) + Math.sin(t * 0.9) * 5;
+      const u = (travel / span) % 2; // 0..2, triangle wave: out and back
+      const pos = 0.5 - 0.5 * Math.cos(Math.PI * u); // eased 0..1..0
+      const idx = Math.floor(travel / span); // swap artwork at each turn-around
+      if (idx !== cur) show(idx);
+      const tx = 6 + pos * room;
+      const ty = Math.sin(travel / 170) * 22 + Math.sin(t * 0.9) * 5;
       const tr = travel * 0.55 + t * 18; // keeps rotating
-      x = tx; rot = tr;
-      const fade = Math.min(1, f * 6, (1 - f) * 6);
+      x += (tx - x) * 0.25; rot = tr;
       w.style.transform = `translate3d(${x.toFixed(1)}px,${ty.toFixed(1)}px,0) rotate(${rot.toFixed(1)}deg)`;
-      w.style.opacity = String(Math.min(1, (now - t0) / 900) * fade);
+      w.style.opacity = String(Math.min(1, (now - t0) / 900));
     };
     const vis = () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else if (!raf) raf = requestAnimationFrame(frame); };
     document.addEventListener('visibilitychange', vis);
