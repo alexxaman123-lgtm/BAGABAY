@@ -5,7 +5,7 @@ import { productPath } from '../utils/seo';
 
 /** Private preview (?intro=1): a BagaBay box opens, a stretched canvas comes out, tilts, and hangs on a wall scene as the hero image. */
 export function introEnabled(): boolean {
-  try { return new URLSearchParams(window.location.search).get('intro') === '1'; } catch { return false; }
+  try { return new URLSearchParams(window.location.search).get('intro') !== '0'; } catch { return true; }
 }
 
 const SCROLL_KEYS = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'End', 'Home']);
