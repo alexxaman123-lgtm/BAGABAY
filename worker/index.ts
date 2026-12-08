@@ -34,6 +34,8 @@ interface Env extends PaymentEnv {
   CHECKOUT_ENABLED?: string;
   QIKINK_CLIENT_ID?: string;
   QIKINK_CLIENT_SECRET?: string;
+  QIKINK_LIVE_CLIENT_ID?: string;
+  QIKINK_LIVE_CLIENT_SECRET?: string;
   QIKINK_SANDBOX_SKU?: string;
   QIKINK_SANDBOX_CATALOG_ITEM?: string;
 }
@@ -224,6 +226,7 @@ function qikinkSummary(env: Env) {
     ...getQikinkStatusSummary(false, 'sandbox', env),
     sandboxOnly: true,
     sandboxSkuConfigured: Boolean(getSandboxSku(env)),
+    liveCredentialsConfigured: getQikinkStatusSummary(false, 'live', env).configured,
   };
 }
 
@@ -373,7 +376,13 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
   if (!await hasSession(db, key)) throw new ApiError(401, 'Sign in to the BagaBay Admin CRM.');
   if (method === 'GET' && path === '/api/admin/dashboard') return dashboard(env);
   if (method === 'POST' && path === '/api/admin/upload') return uploadArtwork(request, env);
-  if (method === 'POST' && path === '/api/admin/qikink/test') return json(await testQikinkConnection('sandbox', env));
+  if (method === 'POST' && path === '/api/admin/qikink/test') {
+    const { environment } = await readBody<{ environment?: unknown }>(request);
+    if (environment !== undefined && environment !== 'sandbox' && environment !== 'live') {
+      throw new ApiError(400, 'Choose sandbox or live to test the connection.');
+    }
+    return json(await testQikinkConnection(environment === 'live' ? 'live' : 'sandbox', env));
+  }
   if (method === 'POST' && path === '/api/admin/qikink/settings') {
     return json({ qikink: qikinkSummary(env), error: 'This deployment supports manual Sandbox dispatch.' }, 409);
   }

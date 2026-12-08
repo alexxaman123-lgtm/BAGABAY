@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "node --import ./checks/resolve-typescript.mjs --test worker/seo.test.mjs worker/payments.test.mjs src/data/legalPages.test.ts src/utils/commerceRules.test.ts server/security.test.ts"
+    "test": "node --import ./checks/resolve-typescript.mjs --test worker/seo.test.mjs worker/payments.test.mjs src/data/legalPages.test.ts src/utils/commerceRules.test.ts server/security.test.ts server/qikink.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

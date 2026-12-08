@@ -18,7 +18,7 @@ export function AdminQikinkPanel({
   orders,
   onRefresh,
 }: AdminQikinkPanelProps) {
-  const [testing, setTesting] = useState(false);
+  const [testing, setTesting] = useState<'sandbox' | 'live' | null>(null);
   const [testResult, setTestResult] = useState<{
     ok: boolean;
     message: string;
@@ -61,13 +61,14 @@ export function AdminQikinkPanel({
       }
     : null;
 
-  const handleTestConnection = async () => {
-    setTesting(true);
+  const handleTestConnection = async (environment: 'sandbox' | 'live') => {
+    setTesting(environment);
     setTestResult(null);
     try {
       const res = await fetch('/api/admin/qikink/test', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ environment }),
       });
       const data = (await res.json()) as { ok: boolean; message: string; baseUrl: string };
       setTestResult(data);
@@ -78,7 +79,7 @@ export function AdminQikinkPanel({
         message: 'Network error contacting backend fulfillment test endpoint.',
       });
     } finally {
-      setTesting(false);
+      setTesting(null);
     }
   };
 
@@ -172,12 +173,17 @@ export function AdminQikinkPanel({
           )}
           <button
             type="button"
-            onClick={handleTestConnection}
-            disabled={testing}
+            onClick={() => handleTestConnection('sandbox')}
+            disabled={testing !== null}
             className="h-10 px-4 rounded-xl bg-[#141210] hover:bg-neutral-800 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-2 whitespace-nowrap shrink-0"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${testing ? 'animate-spin' : ''}`} />
-            {testing ? 'Testing Token...' : 'Test Fulfillment Connection'}
+            <RefreshCw className={`w-3.5 h-3.5 ${testing === 'sandbox' ? 'animate-spin' : ''}`} />
+            {testing === 'sandbox' ? 'Testing Sandbox...' : 'Test Sandbox Connection'}
+          </button>
+          <button type="button" onClick={() => handleTestConnection('live')}
+            disabled={testing !== null || !qikink.liveCredentialsConfigured}
+            className="h-10 px-4 rounded-xl border border-neutral-300 disabled:opacity-60 text-xs font-bold">
+            {testing === 'live' ? 'Testing Live Token...' : 'Test Live Credentials (No Order)'}
           </button>
           </div>
         </div>
@@ -253,6 +259,9 @@ export function AdminQikinkPanel({
 
         {qikink.sandboxOnly && !qikink.sandboxSkuConfigured && (
           <p className="mt-4 text-sm text-neutral-600">Set QIKINK_SANDBOX_SKU in Cloudflare to create a test order.</p>
+        )}
+        {qikink.sandboxOnly && !qikink.liveCredentialsConfigured && (
+          <p className="mt-4 text-sm text-neutral-600">Add QIKINK_LIVE_CLIENT_ID and QIKINK_LIVE_CLIENT_SECRET as separate Cloudflare secrets for a live authentication check. Live order dispatch stays disabled.</p>
         )}
         {testResult && (
           <div
@@ -403,3 +412,4 @@ export function AdminQikinkPanel({
     </div>
   );
 }
+
