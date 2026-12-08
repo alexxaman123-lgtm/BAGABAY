@@ -11,8 +11,8 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
   const p = products.find((x) => x.slug === 'mahadev-dhyana-stretched-canvas') ?? products.find((x) => /^\/assets\/designs\//.test(x.imageUrl));
   return (
     <section className="intro-hero" aria-label="BagaBay canvas art collection">
+      <div className="intro-wall-light" aria-hidden="true" /><div className="intro-wall-rail" aria-hidden="true" /><div className="intro-floor" aria-hidden="true" />
       <div className="intro-stage" aria-hidden={p ? undefined : true}>
-        <div className="intro-box-back" />
         {p && (
           <a href={productPath(p)} className="intro-art" aria-label={p.title} onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); onSelectProduct(p); } }}>
             <i className="intro-nail" />
@@ -20,8 +20,8 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
           </a>
         )}
         <div className="intro-box" aria-hidden="true">
-          <div className="intro-lid" />
           <div className="intro-box-front"><span className="intro-tape" /><b>BagaBay</b><small>Sacred art, wrapped with care</small></div>
+          <div className="intro-flap" />
         </div>
       </div>
       <div className="gallery-hero-copy intro-copy">
