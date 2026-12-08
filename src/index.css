@@ -483,8 +483,12 @@
   .canvas-story-stage { max-height:52svh; }
 }
 @media(prefers-reduced-motion:reduce) {
-  .canvas-story-pin { min-height:0; padding:64px 20px; }
-  .canvas-story-copy h2[data-line] { position:static; }
-  .canvas-story-copy h2[data-line]:not(:first-of-type) { display:none; }
-  .story-flat, .story-room { display:none; }
+  /* No pin: show the three steps (flat, angled, hung) side by side with their captions. */
+  .canvas-story-pin { min-height:0; padding:64px 20px; grid-template-columns:1fr; max-width:1280px; }
+  .canvas-story-copy { order:2; min-height:0; flex-direction:row; flex-wrap:wrap; gap:12px 28px; align-items:center; }
+  .canvas-story-copy h2[data-line], .canvas-story-copy h2[data-line]:nth-of-type(1) { position:static; opacity:1 !important; visibility:visible !important; transform:none !important; font-size:clamp(18px,4vw,28px); flex:1 1 30%; }
+  .canvas-story-stage { order:1; max-width:none; max-height:none; aspect-ratio:auto; display:grid; grid-template-columns:repeat(3,1fr); gap:10px; overflow:visible; background:none; }
+  .story-stage { position:relative; inset:auto; aspect-ratio:4/5; clip-path:none !important; overflow:hidden; }
+  .story-flat img { width:76%; }
+  .story-room img { transform:none !important; }
 }
