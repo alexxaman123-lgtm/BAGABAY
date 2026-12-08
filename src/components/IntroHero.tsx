@@ -40,6 +40,7 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
     const s = sec.current;
     if (!s) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; // final state, no lock
+    s.classList.add('pre'); // hide the hung painting until the animation starts (set before first paint)
     const unlock = lockScroll();
     let started = false;
     const timers: number[] = [];
@@ -53,6 +54,7 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
         a.style.setProperty('--rise', `${(ar.height * 1.08).toFixed(1)}px`);
         a.addEventListener('animationend', unlock, { once: true });
       }
+      s.classList.remove('pre');
       s.classList.add('go');
       timers.push(window.setTimeout(unlock, ANIM_MS + 900)); // failsafe: always release shortly after the animation should end
     };
@@ -62,7 +64,7 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
     Promise.all([loaded, fonts]).then(() => requestAnimationFrame(start)).catch(start);
     timers.push(window.setTimeout(start, 2500)); // images or fonts stuck: start anyway
     timers.push(window.setTimeout(unlock, 2500 + ANIM_MS + 1500)); // hard failsafe from mount
-    return () => { timers.forEach(window.clearTimeout); unlock(); };
+    return () => { timers.forEach(window.clearTimeout); unlock(); s.classList.remove('pre'); };
   }, [p?.id]);
   return (
     <section ref={sec} className="intro-hero" aria-label="BagaBay canvas art collection">
