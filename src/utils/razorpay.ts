@@ -6,7 +6,7 @@ export interface RazorpayCheckout {
   keyId: string;
   amount: number;
   currency: string;
-  mode: 'test' | 'live';
+  mode: 'live';
 }
 
 interface PaymentResult {
@@ -72,6 +72,9 @@ export async function payWithRazorpay(
   address: ShippingAddress,
   requestKey: string,
 ): Promise<Order> {
+  if (checkout.mode !== 'live' || !/^rzp_live_[A-Za-z0-9]+$/.test(checkout.keyId)) {
+    throw new Error('Live payment checkout is not configured yet.');
+  }
   await loadCheckout();
   const payment = await new Promise<PaymentResult>((resolve, reject) => {
     const Razorpay = window.Razorpay;
@@ -85,7 +88,7 @@ export async function payWithRazorpay(
       currency: checkout.currency,
       order_id: checkout.razorpayOrderId,
       name: 'BagaBay',
-      description: checkout.mode === 'test' ? 'Test payment for your BagaBay order' : 'Your BagaBay artwork order',
+      description: 'Your BagaBay artwork order',
       prefill: {
         name: address.firstName + ' ' + address.lastName,
         email: address.email,
