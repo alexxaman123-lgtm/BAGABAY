@@ -518,4 +518,7 @@ body { background:var(--paper); }
 .fly-canvas ~ .storefront-shell .featured-section { background:transparent; }
 
 /* Flying canvas stays under cards: cards (images, text, size buttons, Add to bag) get a solid cream background while it is on. */
-.fly-canvas ~ .storefront-shell .canvas-card, .fly-canvas ~ .storefront-shell .canvas-card-image { background:var(--paper); }
+.fly-canvas ~ .storefront-shell .canvas-card, .fly-canvas ~ .storefront-shell .canvas-card-image { background:transparent; }
+/* ...but text and buttons stay solid so the canvas never shows through them. */
+.fly-canvas ~ .storefront-shell .canvas-category, .fly-canvas ~ .storefront-shell .canvas-card h3, .fly-canvas ~ .storefront-shell .canvas-price,
+.fly-canvas ~ .storefront-shell .canvas-sizes, .fly-canvas ~ .storefront-shell .canvas-add, .fly-canvas ~ .storefront-shell .canvas-wishlist { background:var(--paper); }

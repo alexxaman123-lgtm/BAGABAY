@@ -2,16 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Product } from '../types/commerce';
 import { canvas3q } from '../utils/mockups';
 
-/** Opt-in preview switch: ?fly=1 on, ?fly=0 off (remembered in localStorage). Off by default for visitors. */
+/** On for everyone. ?fly=0 turns it off in that browser (remembered), ?fly=1 turns it back on. */
 function flyEnabled(): boolean {
   try {
     const q = new URLSearchParams(window.location.search).get('fly');
-    if (q === '1') { localStorage.setItem('bb-fly', '1'); localStorage.removeItem('bb-bg'); } // fly replaces the bg layer
-    else if (q === '0') localStorage.removeItem('bb-fly');
-    const on = localStorage.getItem('bb-fly') === '1';
+    if (q === '0') localStorage.setItem('bb-fly-off', '1'); // opt-out, remembered
+    else if (q === '1') { localStorage.removeItem('bb-fly-off'); localStorage.removeItem('bb-bg'); }
+    const on = localStorage.getItem('bb-fly-off') !== '1';
     document.documentElement.classList.toggle('fly-on', on);
     return on;
-  } catch { return false; }
+  } catch { return true; }
 }
 
 
