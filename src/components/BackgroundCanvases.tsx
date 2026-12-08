@@ -23,10 +23,11 @@ const MOBILE: Spec[] = [
 /** Opt-in preview switch: ?bg=1 turns it on (remembered in localStorage), ?bg=0 turns it off. Off by default for visitors. */
 function bgEnabled(): boolean {
   try {
+    if (new URLSearchParams(window.location.search).get('fly') === '1') return false; // the flying canvas replaces this layer
     const q = new URLSearchParams(window.location.search).get('bg');
     if (q === '1') localStorage.setItem('bb-bg', '1');
     else if (q === '0') localStorage.removeItem('bb-bg');
-    return localStorage.getItem('bb-bg') === '1';
+    return localStorage.getItem('bb-bg') === '1' && localStorage.getItem('bb-fly') !== '1';
   } catch { return false; }
 }
 

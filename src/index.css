@@ -508,3 +508,6 @@ body { background:var(--paper); }
 .fly-canvas { position:fixed; top:84px; left:0; width:clamp(92px,24vw,150px); aspect-ratio:900/1100; z-index:20; pointer-events:none; opacity:0; will-change:transform,opacity; filter:drop-shadow(0 14px 18px #30292533); }
 .fly-canvas img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; will-change:opacity,filter; }
 @media(min-width:901px) { .fly-canvas { top:96px; width:clamp(130px,11vw,190px); } }
+
+/* With the flying canvas on, it is the only canvas on screen: hide the hero's floating canvases. */
+.fly-on .hero-artwork { display:none !important; }
