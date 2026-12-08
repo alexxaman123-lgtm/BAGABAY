@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Product } from '../types/commerce';
 import { canvas3q } from '../utils/mockups';
 
@@ -20,6 +20,16 @@ const MOBILE: Spec[] = [
   { x: 80, y: 10, w: 90, speed: 0.05, drift: 4, rot: 9, op: 0.15, blur: 1 },
 ];
 
+/** Opt-in preview switch: ?bg=1 turns it on (remembered in localStorage), ?bg=0 turns it off. Off by default for visitors. */
+function bgEnabled(): boolean {
+  try {
+    const q = new URLSearchParams(window.location.search).get('bg');
+    if (q === '1') localStorage.setItem('bb-bg', '1');
+    else if (q === '0') localStorage.removeItem('bb-bg');
+    return localStorage.getItem('bb-bg') === '1';
+  } catch { return false; }
+}
+
 /**
  * Site-wide background: framed canvases at different depths drift left to right as the page scrolls.
  * Fixed layer behind all content. Transform and opacity only, no scroll library, so it cannot interfere with route changes.
@@ -27,6 +37,7 @@ const MOBILE: Spec[] = [
  */
 export function BackgroundCanvases({ products }: { products: Product[] }) {
   const root = useRef<HTMLDivElement | null>(null);
+  const [enabled] = useState(bgEnabled);
   const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mobile = typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches;
   const specs = mobile ? MOBILE : DESKTOP;
@@ -36,7 +47,7 @@ export function BackgroundCanvases({ products }: { products: Product[] }) {
   }, [products]);
   useEffect(() => {
     const el = root.current;
-    if (!el || reduce) return;
+    if (!el || reduce || !enabled) return;
     const nodes = Array.from(el.children) as HTMLElement[];
     let raf = 0, last = 0, t0 = performance.now();
     const frame = (now: number) => {
@@ -61,8 +72,8 @@ export function BackgroundCanvases({ products }: { products: Product[] }) {
     document.addEventListener('visibilitychange', vis);
     start();
     return () => { document.removeEventListener('visibilitychange', vis); stop(); };
-  }, [reduce, specs, imgs.length]);
-  if (reduce || imgs.length === 0) return null;
+  }, [reduce, enabled, specs, imgs.length]);
+  if (!enabled || reduce || imgs.length === 0) return null;
   return (
     <div className="bg-canvases" ref={root} aria-hidden="true">
       {specs.map((s, i) => (
