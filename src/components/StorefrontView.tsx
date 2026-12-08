@@ -604,26 +604,21 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
           onSelectProduct={openProduct}
         />
 
-        <CategoryShowcase products={activeProducts} onShop={onNavigateShop} />
+        <div id="featured-artworks">
+          {RAILS.slice(0, 2).map((rail) => (
+            <ProductRail key={rail.key} id={`rail-${rail.key}`} title={rail.title} allLabel={rail.all} products={activeProducts.filter(rail.match)} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onOpenProduct={openProduct} onAddToCart={handleAddToCart} onViewAll={() => onNavigateShop(rail.key)} />
+          ))}
+        </div>
 
         <CanvasStory products={activeProducts} onShop={onNavigateShop} />
 
-        <div id="featured-artworks">
-          {RAILS.map((rail) => (
-            <ProductRail
-              key={rail.key}
-              id={`rail-${rail.key}`}
-              title={rail.title}
-              allLabel={rail.all}
-              products={activeProducts.filter(rail.match)}
-              wishlistIds={wishlistIds}
-              onToggleWishlist={toggleWishlist}
-              onOpenProduct={openProduct}
-              onAddToCart={handleAddToCart}
-              onViewAll={() => onNavigateShop(rail.key)}
-            />
+        <div>
+          {RAILS.slice(2).map((rail) => (
+            <ProductRail key={rail.key} id={`rail-${rail.key}`} title={rail.title} allLabel={rail.all} products={activeProducts.filter(rail.match)} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onOpenProduct={openProduct} onAddToCart={handleAddToCart} onViewAll={() => onNavigateShop(rail.key)} />
           ))}
         </div>
+
+        <CategoryShowcase products={activeProducts} onShop={onNavigateShop} />
 
         <ReviewsMarquee />
 
