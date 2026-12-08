@@ -493,3 +493,13 @@
   .story-flat img { width:76%; }
   .story-room img { transform:none !important; }
 }
+
+/* Site-wide drifting canvas background. Layer sits behind the page; sections go transparent so it shows through. */
+body { background:var(--paper); }
+.bg-canvases { position:fixed; inset:0; z-index:0; overflow:hidden; pointer-events:none; contain:strict; }
+.bg-canvases img { position:absolute; left:0; top:0; height:auto; will-change:transform,opacity; filter-origin:center; }
+.bg-canvases ~ .storefront-shell { position:relative; z-index:1; }
+.bg-canvases ~ .storefront-shell.premium-theme, .bg-canvases ~ .storefront-shell main, .bg-canvases ~ .inner-page > main,
+.bg-canvases ~ .storefront-shell .gallery-hero, .bg-canvases ~ .storefront-shell .category-showcase, .bg-canvases ~ .storefront-shell .product-rail,
+.bg-canvases ~ .storefront-shell .brand-statement, .bg-canvases ~ .storefront-shell .reviews-section, .bg-canvases ~ .storefront-shell .canvas-story,
+.bg-canvases ~ .storefront-shell .featured-section { background:transparent; }
