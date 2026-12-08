@@ -131,6 +131,7 @@ export interface QikinkStatusSummary {
   autoSyncEnabled: boolean;
   sandboxOnly?: boolean;
   sandboxSkuConfigured?: boolean;
+    liveCredentialsConfigured?: boolean;
 }
 
 export interface QikinkOrderPayload {
@@ -166,3 +167,4 @@ export interface QikinkOrderPayload {
     country_code: string;
   };
 }
+

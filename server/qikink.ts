@@ -12,9 +12,11 @@ const ALLOWED_FULFILLMENT_BASES = {
 interface QikinkSecrets {
   QIKINK_CLIENT_ID?: string;
   QIKINK_CLIENT_SECRET?: string;
+  QIKINK_LIVE_CLIENT_ID?: string;
+  QIKINK_LIVE_CLIENT_SECRET?: string;
 }
 
-let cachedToken: { token: string; clientId: string; expiresAt: number; env: 'sandbox' | 'live' } | null = null;
+let cachedToken: { token: string; clientId: string; clientSecret: string; expiresAt: number; env: 'sandbox' | 'live' } | null = null;
 
 export function getQikinkBaseUrl(env: 'sandbox' | 'live'): string {
   return ALLOWED_FULFILLMENT_BASES[env];
@@ -26,8 +28,8 @@ export function getQikinkCredentials(env: 'sandbox' | 'live', secrets: QikinkSec
   configured: boolean;
   env: 'sandbox' | 'live';
 } {
-  const clientId = (secrets.QIKINK_CLIENT_ID || '').trim();
-  const clientSecret = (secrets.QIKINK_CLIENT_SECRET || '').trim();
+  const clientId = (env === 'live' ? secrets.QIKINK_LIVE_CLIENT_ID : secrets.QIKINK_CLIENT_ID)?.trim() || '';
+  const clientSecret = (env === 'live' ? secrets.QIKINK_LIVE_CLIENT_SECRET : secrets.QIKINK_CLIENT_SECRET)?.trim() || '';
   return {
     clientId,
     clientSecret,
@@ -66,7 +68,8 @@ export async function fetchQikinkAccessToken(env: 'sandbox' | 'live', secrets?: 
     );
   }
 
-  if (cachedToken && cachedToken.env === env && cachedToken.clientId === clientId && cachedToken.expiresAt > Date.now() + 60_000) {
+  if (cachedToken && cachedToken.env === env && cachedToken.clientId === clientId
+    && cachedToken.clientSecret === clientSecret && cachedToken.expiresAt > Date.now() + 60_000) {
     return cachedToken.token;
   }
 
@@ -108,6 +111,7 @@ export async function fetchQikinkAccessToken(env: 'sandbox' | 'live', secrets?: 
   cachedToken = {
     token,
     clientId,
+    clientSecret,
     expiresAt: Date.now() + 50 * 60 * 1000,
     env,
   };
@@ -138,7 +142,9 @@ export async function testQikinkConnection(env: 'sandbox' | 'live', secrets?: Qi
       ok: true,
       env,
       baseUrl: gatewayLabel,
-      message: `Authenticated with Print Fulfillment ${env.toUpperCase()} API. Ready to dispatch orders.`,
+      message: env === 'live'
+        ? 'Authenticated with Qikink Live API. Production order dispatch remains disabled.'
+        : 'Authenticated with Qikink Sandbox API. Sandbox test orders may be dispatched manually.',
     };
   } catch (err) {
     return {
@@ -257,3 +263,4 @@ export async function dispatchOrderToQikink(
     };
   }
 }
+
