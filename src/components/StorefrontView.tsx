@@ -25,6 +25,7 @@ import { CategoryShowcase } from './CategoryShowcase';
 import { ProductRail } from './ProductRail';
 import { ReviewsMarquee } from './ReviewsMarquee';
 import { CanvasStory } from './CanvasStory';
+import { Canvas3D } from './Canvas3D';
 import { useHomeMotion } from './motion/useHomeMotion';
 import { CartCheckoutDrawer } from './CartCheckoutDrawer';
 import { AccountDrawer, SearchOverlay } from './AccountSearchOverlays';
@@ -607,6 +608,8 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
         <CategoryShowcase products={activeProducts} onShop={onNavigateShop} />
 
         <CanvasStory products={activeProducts} onShop={onNavigateShop} />
+
+        <Canvas3D products={activeProducts} onShop={onNavigateShop} />
 
         <div id="featured-artworks">
           {RAILS.map((rail) => (
