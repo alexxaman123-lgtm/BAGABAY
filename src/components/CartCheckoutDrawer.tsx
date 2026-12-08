@@ -131,8 +131,6 @@ export function CartCheckoutDrawer({
     { dependencies: [open] }
   );
 
-  if (!open) return null;
-
   let breakdown = null;
   if (cart.length > 0) {
     try {
@@ -243,6 +241,9 @@ export function CartCheckoutDrawer({
       setSubmitting(false);
     }
   };
+
+  // All hooks are above this line: returning early before them broke the hook order (React error #310, blank screen).
+  if (!open) return null;
 
   return (
     <div
