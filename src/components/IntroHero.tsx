@@ -3,9 +3,32 @@ import { ArrowRight } from 'lucide-react';
 import type { Product } from '../types/commerce';
 import { productPath } from '../utils/seo';
 
-/** Private preview (?intro=1): a BagaBay box opens, a painting comes out and hangs on a wall scene as the hero image. */
+/** Private preview (?intro=1): a BagaBay box opens, a stretched canvas comes out, tilts, and hangs on a wall scene as the hero image. */
 export function introEnabled(): boolean {
   try { return new URLSearchParams(window.location.search).get('intro') === '1'; } catch { return false; }
+}
+
+const SCROLL_KEYS = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'End', 'Home']);
+const ANIM_MS = 6400;
+
+/** Locks page scroll (incl. iOS touch scrolling). Returns an idempotent release function. */
+function lockScroll(): () => void {
+  const root = document.documentElement;
+  const stop = (e: Event) => { if (e.cancelable) e.preventDefault(); };
+  const key = (e: KeyboardEvent) => { if (SCROLL_KEYS.has(e.key) && !(e.target instanceof HTMLInputElement)) e.preventDefault(); };
+  window.scrollTo(0, 0);
+  root.classList.add('intro-locked');
+  document.addEventListener('touchmove', stop, { passive: false });
+  document.addEventListener('wheel', stop, { passive: false });
+  document.addEventListener('keydown', key);
+  let released = false;
+  return () => {
+    if (released) return; released = true;
+    root.classList.remove('intro-locked');
+    document.removeEventListener('touchmove', stop);
+    document.removeEventListener('wheel', stop);
+    document.removeEventListener('keydown', key);
+  };
 }
 
 export function IntroHero({ products, onShopNow, onSelectProduct }: { products: Product[]; onShopNow: () => void; onSelectProduct: (p: Product) => void }) {
@@ -16,41 +39,50 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
   useLayoutEffect(() => {
     const s = sec.current;
     if (!s) return;
-    let done = false, timer = 0;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; // final state, no lock
+    const unlock = lockScroll();
+    let started = false;
+    const timers: number[] = [];
     const start = () => {
-      if (done) return; done = true;
+      if (started) return; started = true;
       const a = art.current, b = box.current;
       if (a && b) {
         const ar = a.getBoundingClientRect(), br = b.getBoundingClientRect();
-        // the painting starts inside the box, standing on the box floor, then travels up to its wall spot
+        // the canvas starts inside the box, standing on the box floor, and travels up to its wall spot
         a.style.setProperty('--dy', `${(br.bottom - br.height * 0.02 - ar.bottom).toFixed(1)}px`);
+        a.style.setProperty('--rise', `${(ar.height * 1.08).toFixed(1)}px`);
+        a.addEventListener('animationend', unlock, { once: true });
       }
       s.classList.add('go');
+      timers.push(window.setTimeout(unlock, ANIM_MS + 900)); // failsafe: always release shortly after the animation should end
     };
     const imgs = Array.from(s.querySelectorAll('img')) as HTMLImageElement[];
     const loaded = Promise.all(imgs.map((i) => (i.complete ? Promise.resolve() : new Promise<void>((r) => { i.onload = i.onerror = () => r(); }))));
     const fonts = (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready ?? Promise.resolve();
-    Promise.all([loaded, fonts]).then(() => requestAnimationFrame(start));
-    timer = window.setTimeout(start, 2500);
-    return () => window.clearTimeout(timer);
+    Promise.all([loaded, fonts]).then(() => requestAnimationFrame(start)).catch(start);
+    timers.push(window.setTimeout(start, 2500)); // images or fonts stuck: start anyway
+    timers.push(window.setTimeout(unlock, 2500 + ANIM_MS + 1500)); // hard failsafe from mount
+    return () => { timers.forEach(window.clearTimeout); unlock(); };
   }, [p?.id]);
   return (
     <section ref={sec} className="intro-hero" aria-label="BagaBay canvas art collection">
-      <img className="intro-wall" src="/assets/intro/wall.webp" alt="" aria-hidden="true" decoding="async" fetchPriority="high" />
-      <div className="intro-stage">
-        {p && (
-          <a ref={art} href={productPath(p)} className="intro-art" aria-label={p.title} onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); onSelectProduct(p); } }}>
-            <i className="intro-nail" />
-            <img src={p.imageUrl} alt={p.title} decoding="async" fetchPriority="high" />
-          </a>
-        )}
-      </div>
-      <div className="intro-boxwrap" aria-hidden="true">
-        <div ref={box} className="intro-boxbox">
-          <i className="intro-boxshadow" />
-          <img className="ib ib-back" src="/assets/intro/box-open-back.webp" alt="" decoding="async" />
-          <img className="ib ib-front" src="/assets/intro/box-open-front.webp" alt="" decoding="async" />
-          <img className="ib ib-shut" src="/assets/intro/box-shut.webp" alt="" decoding="async" />
+      <div className="intro-scene">
+        <div className="intro-scene-in">
+          <img className="intro-wall" src="/assets/intro/wall.webp" alt="" aria-hidden="true" decoding="async" fetchPriority="high" />
+          {p && (
+            <a ref={art} href={productPath(p)} className="intro-art" aria-label={p.title} onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); onSelectProduct(p); } }}>
+              <i className="ia-rest" />
+              <i className="ia-edge ia-l" /><i className="ia-edge ia-r" /><i className="ia-edge ia-t" /><i className="ia-edge ia-b" />
+              <span className="ia-face"><img src={p.imageUrl} alt={p.title} decoding="async" fetchPriority="high" /></span>
+              <i className="intro-nail" />
+            </a>
+          )}
+          <div ref={box} className="intro-boxbox" aria-hidden="true">
+            <i className="intro-boxshadow" />
+            <img className="ib ib-back" src="/assets/intro/box-open-back.webp" alt="" decoding="async" />
+            <img className="ib ib-front" src="/assets/intro/box-open-front.webp" alt="" decoding="async" />
+            <img className="ib ib-shut" src="/assets/intro/box-shut.webp" alt="" decoding="async" />
+          </div>
         </div>
       </div>
       <div className="gallery-hero-copy intro-copy">

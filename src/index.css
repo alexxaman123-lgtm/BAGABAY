@@ -527,42 +527,59 @@ body { background:var(--paper); }
 .fly-canvas ~ .storefront-shell .canvas-category, .fly-canvas ~ .storefront-shell .canvas-card h3, .fly-canvas ~ .storefront-shell .canvas-price,
 .fly-canvas ~ .storefront-shell .canvas-sizes, .fly-canvas ~ .storefront-shell .canvas-add, .fly-canvas ~ .storefront-shell .canvas-wishlist { background:var(--paper); }
 
-/* ===== Intro hero preview (?intro=1): generated box + wall images, painting slides out and hangs. transform + opacity only. ===== */
-.intro-hero { --P:min(46vw,230px); --PH:calc(var(--P)*1.398); --BW:calc(var(--P)/.7); --floor:calc(100vw*.272);
-  position:relative; padding:92px 20px calc(var(--floor) + 18px); display:flex; flex-direction:column; align-items:center; overflow:hidden; isolation:isolate; background:#dccfb9; }
-.intro-wall { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 100%; z-index:0; }
-.intro-stage { position:relative; width:var(--P); height:var(--PH); }
-.intro-art { position:absolute; inset:0; z-index:2; display:block; padding:3px; box-sizing:border-box; background:#2f221d; transform-origin:50% 0; opacity:0;
-  box-shadow:0 22px 26px -16px rgba(48,41,37,.55), 0 3px 7px rgba(48,41,37,.25); }
-.intro-art img { display:block; width:100%; height:100%; object-fit:cover; }
+/* ===== Intro hero preview (?intro=1): full-screen wall scene, scroll locked until the canvas is hung. transform + opacity only. ===== */
+html.intro-locked, html.intro-locked body { overflow:hidden !important; overscroll-behavior:none; touch-action:none; }
+.intro-hero { --SH:clamp(560px,100vh,900px); --SW:calc(var(--SH)*.5625); --P:min(calc(var(--SW)*.4),230px); --PH:calc(var(--P)*1.398); --BW:calc(var(--P)/.7); --D:calc(var(--P)*.09);
+  position:relative; overflow:hidden; isolation:isolate; background:#f1e8d8; padding-bottom:56px; }
+@supports (height:100svh) { .intro-hero { --SH:clamp(560px,100svh,900px); } }
+.intro-scene { position:relative; height:var(--SH); overflow:hidden; background:#e9dfcb; }
+.intro-scene-in { position:absolute; top:0; left:50%; width:var(--SW); height:var(--SH); margin-left:calc(var(--SW)/-2); }
+.intro-wall { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; }
+.intro-art { position:absolute; left:50%; top:15%; width:var(--P); height:var(--PH); margin-left:calc(var(--P)/-2); z-index:2; display:block; transform-style:preserve-3d; transform-origin:50% 0; opacity:0;
+  transform:perspective(900px) translate3d(0,0,0) rotateY(0) rotateX(0) rotate(0); }
+.ia-face { position:absolute; inset:0; overflow:hidden; background:#2a1e19; backface-visibility:hidden; }
+.ia-face img { display:block; width:100%; height:100%; object-fit:cover; }
+.ia-edge { position:absolute; background:linear-gradient(90deg,#120c0a,#2b201b 55%,#171010); }
+.ia-r { top:0; right:0; width:var(--D); height:100%; transform-origin:100% 50%; transform:rotateY(-90deg); }
+.ia-l { top:0; left:0; width:var(--D); height:100%; transform-origin:0 50%; transform:rotateY(90deg); }
+.ia-t { top:0; left:0; width:100%; height:var(--D); transform-origin:50% 0; transform:rotateX(-90deg); background:linear-gradient(180deg,#3a2c25,#1a1210); }
+.ia-b { bottom:0; left:0; width:100%; height:var(--D); transform-origin:50% 100%; transform:rotateX(90deg); background:linear-gradient(180deg,#120c0a,#0d0807); }
+.ia-rest { position:absolute; inset:0; transform:translateZ(-2px); box-shadow:0 24px 28px -16px rgba(48,41,37,.5), 0 3px 8px rgba(48,41,37,.25); }
+.ia-rest::before { content:""; position:absolute; left:100%; top:0; width:calc(var(--D)*.62); height:100%; background:linear-gradient(90deg,#1b1310,#0f0a08); transform-origin:0 0; transform:skewY(40deg); }
+.ia-rest::after { content:""; position:absolute; left:0; top:100%; width:100%; height:calc(var(--D)*.52); background:linear-gradient(180deg,#0d0807,#1a1210); transform-origin:0 0; transform:skewX(50deg); }
 .intro-nail { position:absolute; left:50%; top:-12px; width:7px; height:7px; margin-left:-3.5px; border-radius:50%; background:#ad8751; box-shadow:0 1px 2px rgba(0,0,0,.5); opacity:0; }
-.intro-boxwrap { position:absolute; left:0; right:0; bottom:calc(var(--floor) - 20px); display:flex; justify-content:center; pointer-events:none; }
-.intro-boxbox { position:relative; width:var(--BW); height:calc(var(--BW)*1.2625); }
+.intro-boxbox { position:absolute; left:50%; bottom:13.5%; width:var(--BW); height:calc(var(--BW)*1.2625); margin-left:calc(var(--BW)/-2); pointer-events:none; }
 .ib { position:absolute; left:0; width:100%; height:auto; opacity:0; display:block; }
 .ib-back { top:0; z-index:1; } .ib-front { bottom:0; z-index:3; } .ib-shut { top:0; z-index:4; }
 .intro-boxshadow { position:absolute; left:6%; right:6%; bottom:-10px; height:22px; border-radius:50%; background:radial-gradient(closest-side,rgba(48,35,28,.45),rgba(48,35,28,0)); z-index:0; opacity:0; }
-.intro-copy { position:relative; z-index:5; text-align:center; max-width:750px; margin-top:26px; opacity:0; }
+.intro-copy { position:relative; z-index:5; text-align:center; max-width:750px; margin:34px auto 0; padding:0 20px; }
 .intro-hero h1 { margin:14px 0 12px; font-size:clamp(44px,7.5vw,96px); font-weight:600; line-height:.94; letter-spacing:-.045em; }
 .intro-hero h1 em { color:var(--wine); font-weight:400; }
 .intro-hero h1 .ln { display:block; overflow:hidden; padding:0 .08em .14em; margin-bottom:-.14em; }
-/* final (resting) state is the default so Reduce Motion and no-JS show the hung painting */
-.intro-hero:not(.go) .intro-art, .intro-hero:not(.go) .intro-nail { opacity:0; }
-.intro-hero.go .intro-art { animation:introArt 5.4s cubic-bezier(.33,0,.2,1) both; }
-.intro-hero.go .intro-nail { animation:introNail 5.4s both; }
-.intro-hero.go .ib-front, .intro-hero.go .intro-boxshadow { animation:introIn 5.4s cubic-bezier(.4,0,.2,1) both; }
-.intro-hero.go .ib-shut { animation:introShut 5.4s cubic-bezier(.4,0,.2,1) both; }
-.intro-hero.go .ib-back { animation:introBack 5.4s cubic-bezier(.4,0,.2,1) both; }
-.intro-hero.go .intro-copy { animation:introCopy 5.4s ease both; }
-@keyframes introIn { 0%{opacity:0;transform:translate3d(0,28px,0)} 9%,62%{opacity:1;transform:none} 80%,100%{opacity:0;transform:translate3d(0,34px,0)} }
-@keyframes introShut { 0%{opacity:0;transform:translate3d(0,28px,0)} 9%,17%{opacity:1;transform:none} 25%{opacity:0;transform:none} 100%{opacity:0;transform:none} }
-@keyframes introBack { 0%,16%{opacity:0;transform:none} 26%,62%{opacity:1;transform:none} 80%,100%{opacity:0;transform:translate3d(0,34px,0)} }
+/* resting state (default): painting hung and straight, nail visible, box hidden. Reduce Motion and no-JS end up here. */
+.intro-hero:not(.go) .intro-art { opacity:1; }
+.intro-nail { opacity:1; }
+.intro-hero.go .intro-art { animation:introArt 6.4s cubic-bezier(.33,0,.2,1) both; }
+.intro-hero.go .intro-nail { animation:introNail 6.4s both; }
+.intro-hero.go .ia-rest { animation:introRest 6.4s both; }
+.intro-hero.go .ib-front, .intro-hero.go .intro-boxshadow { animation:introIn 6.4s cubic-bezier(.4,0,.2,1) both; }
+.intro-hero.go .ib-shut { animation:introShut 6.4s cubic-bezier(.4,0,.2,1) both; }
+.intro-hero.go .ib-back { animation:introBack 6.4s cubic-bezier(.4,0,.2,1) both; }
+.intro-hero.go .intro-copy { animation:introCopy 6.4s ease both; }
+@keyframes introIn { 0%{opacity:0;transform:translate3d(0,28px,0)} 8%,56%{opacity:1;transform:none} 74%,100%{opacity:0;transform:translate3d(0,34px,0)} }
+@keyframes introShut { 0%{opacity:0;transform:translate3d(0,28px,0)} 8%,13%{opacity:1;transform:none} 20%{opacity:0;transform:none} 100%{opacity:0;transform:none} }
+@keyframes introBack { 0%,13%{opacity:0;transform:none} 21%,56%{opacity:1;transform:none} 74%,100%{opacity:0;transform:translate3d(0,34px,0)} }
 @keyframes introArt {
-  0%,9%{opacity:0;transform:translate3d(0,var(--dy),0)}
-  10%,30%{opacity:1;transform:translate3d(0,var(--dy),0)}
-  62%{opacity:1;transform:translate3d(0,0,0) rotate(0)}
-  72%{transform:rotate(1.4deg)} 82%{transform:rotate(-.9deg)} 92%,100%{opacity:1;transform:rotate(0)} }
-@keyframes introNail { 0%,66%{opacity:0} 76%,100%{opacity:1} }
-@keyframes introCopy { 0%,78%{opacity:0;transform:translate3d(0,14px,0)} 100%{opacity:1;transform:none} }
+  0%,7%{opacity:0;transform:perspective(900px) translate3d(0,var(--dy),0) rotateY(0) rotateX(0) rotate(0)}
+  8%,24%{opacity:1;transform:perspective(900px) translate3d(0,var(--dy),0) rotateY(0) rotateX(0) rotate(0)}
+  46%{opacity:1;transform:perspective(900px) translate3d(0,calc(var(--dy) - var(--rise)),0) rotateY(-40deg) rotateX(8deg) rotate(-2deg)}
+  60%{opacity:1;transform:perspective(900px) translate3d(0,calc(var(--dy) - var(--rise) - 8px),0) rotateY(-26deg) rotateX(6deg) rotate(-1deg)}
+  78%{opacity:1;transform:perspective(900px) translate3d(0,0,0) rotateY(0) rotateX(0) rotate(0)}
+  86%{transform:perspective(900px) translate3d(0,0,0) rotateY(0) rotateX(0) rotate(1.3deg)}
+  94%{transform:perspective(900px) translate3d(0,0,0) rotateY(0) rotateX(0) rotate(-.8deg)}
+  100%{opacity:1;transform:perspective(900px) translate3d(0,0,0) rotateY(0) rotateX(0) rotate(0)} }
+@keyframes introRest { 0%,76%{opacity:0} 88%,100%{opacity:1} }
+@keyframes introNail { 0%,70%{opacity:0} 80%,100%{opacity:1} }
+@keyframes introCopy { 0%,84%{opacity:0;transform:translate3d(0,14px,0)} 100%{opacity:1;transform:none} }
 .intro-art, .ib, .intro-copy { will-change:transform,opacity; }
-@media (prefers-reduced-motion:reduce){ .intro-hero .intro-art, .intro-hero .intro-nail, .intro-hero .intro-copy { animation:none !important; opacity:1 !important; transform:none !important; } .intro-boxwrap { display:none; } }
-@media (min-width:900px){ .intro-hero{ --P:min(22vw,280px); padding-top:140px; } }
+@media (prefers-reduced-motion:reduce){ .intro-hero .intro-art, .intro-hero .intro-nail, .intro-hero .intro-copy, .intro-hero .ia-rest { animation:none !important; opacity:1 !important; } .intro-boxbox { display:none; } }
