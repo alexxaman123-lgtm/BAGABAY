@@ -79,6 +79,7 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
       <div className="intro-scene">
         <div className="intro-scene-in">
           <img className="intro-wall" src="/assets/intro/wall.webp" alt="" aria-hidden="true" decoding="async" fetchPriority="high" />
+          <i className="intro-nail" aria-hidden="true" />
           {p && (
             <a ref={art} href={productPath(p)} className="intro-art" style={{ ['--art' as string]: `url(${p.imageUrl})` }} aria-label={p.title} onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); onSelectProduct(p); } }}>
               <i className="ia-rest" />
