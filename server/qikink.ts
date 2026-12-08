@@ -1,35 +1,30 @@
-import type { Order, QikinkOrderPayload, QikinkStatusSummary } from '../src/types/commerce';
+import type { Order, QikinkStatusSummary } from '../src/types/commerce';
 import { buildQikinkOrderPayload } from '../src/utils/commerceRules';
 import { sanitizeText } from '../src/utils/sanitize';
 
 const FULFILLMENT_FETCH_TIMEOUT_MS = 10_000;
 
-const ALLOWED_FULFILLMENT_BASES = {
-  sandbox: 'https://sandbox.qikink.com',
-  live: 'https://api.qikink.com',
-} as const;
+const LIVE_FULFILLMENT_BASE = 'https://api.qikink.com';
 
 interface QikinkSecrets {
-  QIKINK_CLIENT_ID?: string;
-  QIKINK_CLIENT_SECRET?: string;
   QIKINK_LIVE_CLIENT_ID?: string;
   QIKINK_LIVE_CLIENT_SECRET?: string;
 }
 
-let cachedToken: { token: string; clientId: string; clientSecret: string; expiresAt: number; env: 'sandbox' | 'live' } | null = null;
+let cachedToken: { token: string; clientId: string; clientSecret: string; expiresAt: number; env: 'live' } | null = null;
 
-export function getQikinkBaseUrl(env: 'sandbox' | 'live'): string {
-  return ALLOWED_FULFILLMENT_BASES[env];
+export function getQikinkBaseUrl(_env: 'live'): string {
+  return LIVE_FULFILLMENT_BASE;
 }
 
-export function getQikinkCredentials(env: 'sandbox' | 'live', secrets: QikinkSecrets = process.env): {
+export function getQikinkCredentials(env: 'live', secrets: QikinkSecrets = process.env): {
   clientId: string;
   clientSecret: string;
   configured: boolean;
-  env: 'sandbox' | 'live';
+  env: 'live';
 } {
-  const clientId = (env === 'live' ? secrets.QIKINK_LIVE_CLIENT_ID : secrets.QIKINK_CLIENT_ID)?.trim() || '';
-  const clientSecret = (env === 'live' ? secrets.QIKINK_LIVE_CLIENT_SECRET : secrets.QIKINK_CLIENT_SECRET)?.trim() || '';
+  const clientId = secrets.QIKINK_LIVE_CLIENT_ID?.trim() || '';
+  const clientSecret = secrets.QIKINK_LIVE_CLIENT_SECRET?.trim() || '';
   return {
     clientId,
     clientSecret,
@@ -40,7 +35,7 @@ export function getQikinkCredentials(env: 'sandbox' | 'live', secrets: QikinkSec
 
 export function getQikinkStatusSummary(
   autoSyncEnabled: boolean,
-  env: 'sandbox' | 'live',
+  env: 'live',
   secrets?: QikinkSecrets
 ): QikinkStatusSummary {
   const { clientId, configured } = getQikinkCredentials(env, secrets);
@@ -54,13 +49,13 @@ export function getQikinkStatusSummary(
   return {
     configured,
     env,
-    baseUrl: env === 'live' ? 'Live Production Gateway' : 'Sandbox Test Gateway',
+    baseUrl: 'Live Production Gateway',
     clientIdMasked: masked,
     autoSyncEnabled,
   };
 }
 
-export async function fetchQikinkAccessToken(env: 'sandbox' | 'live', secrets?: QikinkSecrets): Promise<string> {
+export async function fetchQikinkAccessToken(env: 'live', secrets?: QikinkSecrets): Promise<string> {
   const { clientId, clientSecret, configured } = getQikinkCredentials(env, secrets);
   if (!configured) {
     throw new Error(
@@ -118,14 +113,14 @@ export async function fetchQikinkAccessToken(env: 'sandbox' | 'live', secrets?: 
   return token;
 }
 
-export async function testQikinkConnection(env: 'sandbox' | 'live', secrets?: QikinkSecrets): Promise<{
+export async function testQikinkConnection(env: 'live', secrets?: QikinkSecrets): Promise<{
   ok: boolean;
-  env: 'sandbox' | 'live';
+  env: 'live';
   baseUrl: string;
   message: string;
 }> {
   const { configured } = getQikinkCredentials(env, secrets);
-  const gatewayLabel = env === 'live' ? 'Live Production Gateway' : 'Sandbox Test Gateway';
+  const gatewayLabel = 'Live Production Gateway';
   if (!configured) {
     return {
       ok: false,
@@ -142,9 +137,7 @@ export async function testQikinkConnection(env: 'sandbox' | 'live', secrets?: Qi
       ok: true,
       env,
       baseUrl: gatewayLabel,
-      message: env === 'live'
-        ? 'Authenticated with Qikink Live API. Production order dispatch remains disabled.'
-        : 'Authenticated with Qikink Sandbox API. Sandbox test orders may be dispatched manually.',
+      message: 'Authenticated with Qikink Live API. Only verified paid live orders can be sent.',
     };
   } catch (err) {
     return {
@@ -158,38 +151,26 @@ export async function testQikinkConnection(env: 'sandbox' | 'live', secrets?: Qi
 
 export async function dispatchOrderToQikink(
   order: Order,
-  env: 'sandbox' | 'live',
-  allowSimulation = false,
-  secrets?: QikinkSecrets,
-  sandboxPayload?: QikinkOrderPayload
+  env: 'live',
+  _allowSimulation = false,
+  secrets?: QikinkSecrets
 ): Promise<{
   ok: boolean;
-  syncState: 'synced_live' | 'synced_sandbox' | 'simulated' | 'failed';
+  syncState: 'synced_live' | 'failed';
   qikinkOrderId?: string;
   uncertain?: boolean;
   message: string;
   payload: ReturnType<typeof buildQikinkOrderPayload>;
 }> {
   const { clientId, configured } = getQikinkCredentials(env, secrets);
-  const payload = env === 'sandbox' && sandboxPayload ? sandboxPayload : buildQikinkOrderPayload(order, env);
-
-  if (allowSimulation) {
-    const simId = `FP-SIM-${order.orderNumber.slice(-6)}`;
-    return {
-      ok: true,
-      syncState: 'simulated',
-      qikinkOrderId: simId,
-      message: `Sandbox preview dispatch simulated (${simId}).`,
-      payload,
-    };
-  }
+  const payload = buildQikinkOrderPayload(order, env);
 
   if (!configured) {
     return {
       ok: false,
       syncState: 'failed',
       message:
-        'Fulfillment API secrets are not set yet. Use "Simulate Dispatch" to preview the flow or add your credentials in Settings -> Secrets.',
+        'Fulfillment live API secrets are not set yet. Add your credentials in Cloudflare Settings -> Secrets.',
       payload,
     };
   }
@@ -244,7 +225,7 @@ export async function dispatchOrderToQikink(
     }
     return {
       ok: true,
-      syncState: env === 'live' ? 'synced_live' : 'synced_sandbox',
+      syncState: 'synced_live',
       qikinkOrderId: partnerOrderId,
       message:
         (typeof parsed.message === 'string' && sanitizeText(parsed.message, 180)) ||

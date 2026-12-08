@@ -4,10 +4,9 @@ import { buildSitemap, pageSeo, SITE_URL } from '../src/utils/seo';
 import { checkoutStatus, createPaymentCheckout, paymentWebhook, verifyPayment, type PaymentEnv } from './payments';
 import { Buffer } from 'node:buffer';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { AdminNotification, CartItem, Order, OrderStatus, QikinkOrderPayload, ShippingAddress } from '../src/types/commerce';
-import { aggregateCustomersFromOrders, buildQikinkOrderPayload, calculateOrderTotals, validateSafeImageUrl, validateShippingAddress } from '../src/utils/commerceRules';
+import type { AdminNotification, CartItem, Order, OrderStatus, ShippingAddress } from '../src/types/commerce';
+import { aggregateCustomersFromOrders, buildQikinkOrderPayload, validateSafeImageUrl, validateShippingAddress } from '../src/utils/commerceRules';
 import { sanitizeEmail, sanitizePhone, sanitizePinCode, sanitizeText } from '../src/utils/sanitize';
-import { INITIAL_PRODUCTS } from '../src/catalog/products';
 import { parseProductBody } from '../server/product';
 import { dispatchOrderToQikink, getQikinkStatusSummary, testQikinkConnection } from '../server/qikink';
 import { verifyImageMagicBytes, verifyOrderOwnership } from '../server/security';
@@ -32,12 +31,8 @@ interface Env extends PaymentEnv {
   API_RATE_LIMIT: { limit(options: { key: string }): Promise<{ success: boolean }> };
   ADMIN_PASSWORD?: string;
   CHECKOUT_ENABLED?: string;
-  QIKINK_CLIENT_ID?: string;
-  QIKINK_CLIENT_SECRET?: string;
   QIKINK_LIVE_CLIENT_ID?: string;
   QIKINK_LIVE_CLIENT_SECRET?: string;
-  QIKINK_SANDBOX_SKU?: string;
-  QIKINK_SANDBOX_CATALOG_ITEM?: string;
 }
 
 const ADMIN_DOMAIN = 'admin@bagabay.in';
@@ -50,11 +45,6 @@ const IMAGE_CONTENT_TYPES = {
   webp: 'image/webp',
 } as const;
 const ORDER_STATUSES: OrderStatus[] = ['pending', 'synced_to_qikink', 'in_production', 'shipped', 'delivered', 'cancelled'];
-const TEST_ADDRESS: ShippingAddress = {
-  firstName: 'BagaBay', lastName: 'Sandbox Test', email: 'order-test@example.com', phone: '9999999999',
-  address1: '100 Sandbox Test Street', address2: '', city: 'Bengaluru', province: 'Karnataka', zip: '560001', countryCode: 'IN',
-};
-
 function digest(value: string) {
   return createHash('sha256').update(value).digest();
 }
@@ -89,55 +79,6 @@ function normalizeAddress(input: Partial<ShippingAddress> | undefined): Shipping
   return clean;
 }
 
-async function saveNewOrder(
-  db: Database, key: string, cart: CartItem[], address: ShippingAddress, testSku?: string
-): Promise<Response> {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)) {
-    throw new ApiError(400, 'A valid checkout request ID is required. Refresh the page and try again.');
-  }
-  const isTest = testSku !== undefined;
-  const requestKey = `${isTest ? 'sandbox' : 'checkout'}:${key}`;
-  const requestHash = digest(JSON.stringify([cart, address, testSku])).toString('hex');
-  const findExisting = () => db.prepare('SELECT * FROM orders WHERE request_key = ?').bind(requestKey).first<StoredOrder>();
-  const replay = (row: StoredOrder) => {
-    if (row.request_hash !== requestHash) throw new ApiError(409, 'This checkout request was already used for different details.');
-    return json({ order: readOrder(row) });
-  };
-  const existing = await findExisting();
-  if (existing) return replay(existing);
-
-  const products = isTest ? INITIAL_PRODUCTS : await readCatalog(db);
-  let pricing: ReturnType<typeof calculateOrderTotals>;
-  try {
-    pricing = calculateOrderTotals(cart, products);
-  } catch (error) {
-    throw new ApiError(400, error instanceof Error ? error.message : 'Check the products in your bag.');
-  }
-  const order: Order = {
-    id: crypto.randomUUID(),
-    orderNumber: `BB${randomBytes(6).toString('hex').toUpperCase()}`,
-    createdAt: new Date().toISOString(), gateway: 'COD', status: 'pending', isTest,
-    items: pricing.items.map((item) => testSku ? { ...item, sku: testSku } : item),
-    subtotalInr: pricing.subtotalInr, discountInr: pricing.discountInr,
-    shippingInr: pricing.shippingInr, totalInr: pricing.totalInr,
-    shippingAddress: address, qikinkSyncState: 'not_synced',
-  };
-  const insert = db.prepare(`INSERT INTO orders (id, order_number, request_key, request_hash, created_at, is_test, payload)
-    VALUES (?, ?, ?, ?, ?, ?, ?)`)
-    .bind(order.id, order.orderNumber, requestKey, requestHash, order.createdAt, Number(isTest), JSON.stringify(order));
-  const notice = notification(order, 'new_order', `${isTest ? 'Sandbox test' : 'New order'} #${order.orderNumber}`,
-    isTest ? 'Sandbox test order ready for Qikink.' : 'A new Cash on Delivery order is ready for review.');
-
-  try {
-    await db.batch([insert, notificationStatement(db, notice)]);
-  } catch (error) {
-    const concurrentOrder = await findExisting();
-    if (concurrentOrder) return replay(concurrentOrder);
-    throw error;
-  }
-  return json({ order }, 201);
-}
-
 async function lookupOrder(db: Database, request: Request): Promise<Response> {
   const { orderNumber, contact } = await readBody<{ orderNumber?: unknown; contact?: unknown }>(request);
   const code = sanitizeText(orderNumber, 30).toUpperCase();
@@ -156,77 +97,9 @@ async function lookupOrder(db: Database, request: Request): Promise<Response> {
   });
 }
 
-function getSandboxSku(env: Env): string | undefined {
-  const sku = env.QIKINK_SANDBOX_SKU?.trim();
-  return sku && /^[A-Za-z0-9_-]{1,128}$/.test(sku) ? sku : undefined;
-}
-
-interface SandboxCatalogItem {
-  storeSku: string;
-  catalogSku: string;
-  printTypeId: number;
-  designCode: string;
-  width: number;
-  height: number;
-  placementSku: string;
-  designUrl: string;
-  mockupUrl: string;
-}
-
-function readSandboxCatalogItem(raw: string): SandboxCatalogItem {
-  const error = () => new ApiError(503, 'Check the QIKINK_SANDBOX_CATALOG_ITEM settings in Cloudflare.');
-  let mapped: SandboxCatalogItem;
-  try {
-    mapped = JSON.parse(raw) as SandboxCatalogItem;
-  } catch {
-    throw error();
-  }
-  const isSku = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,50}$/.test(value);
-  const isUrl = (value: unknown) => typeof value === 'string' && value.startsWith('https://')
-    && value.length <= 512 && validateSafeImageUrl(value);
-  const validPrintTypes = [1, 2, 3, 5, 6, 7, 12, 13, 14, 15, 17, 23];
-  if (!mapped || !isSku(mapped.storeSku) || !isSku(mapped.catalogSku)
-    || !validPrintTypes.includes(mapped.printTypeId)
-    || typeof mapped.designCode !== 'string' || !/^[A-Za-z0-9_-]{1,20}$/.test(mapped.designCode)
-    || !Number.isFinite(mapped.width) || mapped.width <= 0
-    || !Number.isFinite(mapped.height) || mapped.height <= 0
-    || typeof mapped.placementSku !== 'string' || !/^[A-Za-z0-9_-]+$/.test(mapped.placementSku)
-    || !isUrl(mapped.designUrl) || !isUrl(mapped.mockupUrl)) {
-    throw error();
-  }
-  return mapped;
-}
-
-function buildSandboxOrderPayload(order: Order, env: Env): QikinkOrderPayload {
-  const payload = buildQikinkOrderPayload(order, 'sandbox');
-  if (!order.isTest || !env.QIKINK_SANDBOX_CATALOG_ITEM) return payload;
-
-  const mapped = readSandboxCatalogItem(env.QIKINK_SANDBOX_CATALOG_ITEM);
-  return {
-    ...payload,
-    line_items: payload.line_items.map((item) => item.sku === mapped.storeSku ? {
-      ...item,
-      search_from_my_products: 0,
-      sku: mapped.catalogSku,
-      print_type_id: mapped.printTypeId,
-      designs: [{
-        design_code: mapped.designCode,
-        width_inches: String(mapped.width),
-        height_inches: String(mapped.height),
-        placement_sku: mapped.placementSku,
-        design_link: mapped.designUrl,
-        mockup_link: mapped.mockupUrl,
-      }],
-    } : item),
-  };
-}
-
 function qikinkSummary(env: Env) {
   return {
-    ...getQikinkStatusSummary(false, 'sandbox', env),
-    sandboxOnly: true,
-    sandboxSkuConfigured: Boolean(getSandboxSku(env)),
-    liveCredentialsConfigured: getQikinkStatusSummary(false, 'live', env).configured,
+    ...getQikinkStatusSummary(false, 'live', env),
   };
 }
 
@@ -244,41 +117,50 @@ async function dashboard(env: Env): Promise<Response> {
       totalRevenueInr: customerOrders.filter((o) => o.status === 'delivered').reduce((sum, o) => sum + o.totalInr, 0),
       totalOrders: customerOrders.length,
       pendingFulfillmentCount: customerOrders.filter((o) => o.status === 'pending').length,
-      syncedCount: orders.filter((o) => o.qikinkSyncState === 'synced_sandbox').length,
+      syncedCount: orders.filter((o) => o.qikinkSyncState === 'synced_live').length,
       activeProductsCount: products.filter((p) => p.status === 'active').length,
       inHousePercent: products.length ? Math.round(products.filter((p) => p.isInHouseExclusive).length / products.length * 100) : 0,
       unreadNotifications: unread?.count ?? 0,
     },
     products, orders, customers: aggregateCustomersFromOrders(customerOrders), qikink: qikinkSummary(env),
+    paymentsLive: checkoutStatus(env).enabled && checkoutStatus(env).mode === 'live',
     notifications: notifications.results.map((row) => ({ ...JSON.parse(row.payload) as AdminNotification, read: Boolean(row.is_read) })),
   });
 }
 
-async function syncSandboxOrder(row: StoredOrder, order: Order, request: Request, env: Env): Promise<Response> {
-  if (!order.isTest || order.paymentProvider === 'razorpay' || order.status === 'cancelled') {
-    throw new ApiError(409, 'Only active sandbox test orders can be sent to Qikink Sandbox.');
-  }
-  const { simulate } = await readBody<{ simulate?: boolean }>(request);
-  if (simulate) {
-    return json({ ok: true, order, message: 'Sandbox payload preview created.', payload: buildSandboxOrderPayload(order, env) });
+async function syncLiveOrder(row: StoredOrder, order: Order, env: Env): Promise<Response> {
+  if (row.is_test !== 0 || order.isTest || order.paymentProvider !== 'razorpay'
+    || order.paymentStatus !== 'paid' || order.gateway !== 'Prepaid' || order.status !== 'pending'
+    || env.RAZORPAY_MODE !== 'live' || !qikinkSummary(env).configured) {
+    throw new ApiError(409, 'Only verified paid live orders can be sent to Qikink Live.');
   }
   if (row.dispatch_state === 'done') {
-    return json({ ok: true, order, message: `Already sent to Qikink Sandbox (${order.qikinkOrderId}).` });
+    return json({ ok: true, order, message: 'This order was already sent to Qikink.' });
   }
-  const sku = getSandboxSku(env);
-  if (!sku || order.items.some((item) => item.sku !== sku)) {
-    throw new ApiError(409, 'Create a new test order with the currently configured Qikink Sandbox SKU.');
+  if (row.dispatch_state !== 'ready') {
+    throw new ApiError(409, 'Check this order in Qikink before attempting another dispatch.');
   }
-  const payload = buildSandboxOrderPayload(order, env);
+  if (!order.razorpayOrderId || !order.razorpayPaymentId
+    || order.items.length === 0 || order.items.some((item) => !/^v-[A-Za-z0-9_-]{1,126}$/.test(item.sku))) {
+    throw new ApiError(409, 'Check the verified payment and live Qikink SKUs before dispatch.');
+  }
   const db = env.DB;
+  const payment = await db.prepare(
+    "SELECT id, mode, state, razorpay_order_id, payment_id FROM payment_checkouts WHERE id = ?"
+  ).bind(order.id).first<{ id: string; mode: string; state: string; razorpay_order_id: string; payment_id: string }>();
+  if (!payment || payment.mode !== 'live' || payment.state !== 'paid'
+    || payment.razorpay_order_id !== order.razorpayOrderId || payment.payment_id !== order.razorpayPaymentId) {
+    throw new ApiError(409, 'Razorpay live payment verification is required before dispatch.');
+  }
   const claimed = await db.prepare(`UPDATE orders SET dispatch_state = 'sending'
-    WHERE id = ? AND dispatch_state = 'ready' AND json_extract(payload, '$.status') = 'pending'`)
+    WHERE id = ? AND is_test = 0 AND dispatch_state = 'ready'
+      AND json_extract(payload, '$.status') = 'pending'
+      AND json_extract(payload, '$.paymentStatus') = 'paid'`)
     .bind(order.id).run();
   if (claimed.meta.changes !== 1) {
-    throw new ApiError(409, 'Check the order number in Qikink before attempting another dispatch.');
+    throw new ApiError(409, 'Check the order in Qikink before attempting another dispatch.');
   }
-
-  const result = await dispatchOrderToQikink(order, 'sandbox', false, env, payload);
+  const result = await dispatchOrderToQikink(order, 'live', false, env);
   const updated: Order = {
     ...order, qikinkSyncState: result.syncState, qikinkLastResponse: result.message,
     ...(result.ok ? {
@@ -288,9 +170,9 @@ async function syncSandboxOrder(row: StoredOrder, order: Order, request: Request
   const update = db.prepare("UPDATE orders SET payload = ?, dispatch_state = ? WHERE id = ? AND dispatch_state = 'sending'")
     .bind(JSON.stringify(updated), result.ok ? 'done' : result.uncertain ? 'review' : 'ready', order.id);
   const notice = notification(order, result.ok ? 'qikink_sync' : 'qikink_error',
-    `Qikink Sandbox #${order.orderNumber}`, result.message);
+    `Qikink Live #${order.orderNumber}`, result.message);
   await db.batch([update, notificationStatement(db, notice)]);
-  return json({ ok: result.ok, order: updated, message: result.message, payload: result.payload }, result.ok ? 200 : 502);
+  return json({ ok: result.ok, order: updated, message: result.message }, result.ok ? 200 : 502);
 }
 
 async function uploadArtwork(request: Request, env: Env): Promise<Response> {
@@ -378,19 +260,10 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
   if (method === 'POST' && path === '/api/admin/upload') return uploadArtwork(request, env);
   if (method === 'POST' && path === '/api/admin/qikink/test') {
     const { environment } = await readBody<{ environment?: unknown }>(request);
-    if (environment !== undefined && environment !== 'sandbox' && environment !== 'live') {
-      throw new ApiError(400, 'Choose sandbox or live to test the connection.');
+    if (environment !== undefined && environment !== 'live') {
+      throw new ApiError(400, 'Only live credentials can be tested.');
     }
-    return json(await testQikinkConnection(environment === 'live' ? 'live' : 'sandbox', env));
-  }
-  if (method === 'POST' && path === '/api/admin/qikink/settings') {
-    return json({ qikink: qikinkSummary(env), error: 'This deployment supports manual Sandbox dispatch.' }, 409);
-  }
-  if (method === 'POST' && path === '/api/admin/orders/sandbox') {
-    const sku = getSandboxSku(env);
-    if (!sku) throw new ApiError(503, 'Set QIKINK_SANDBOX_SKU to a product SKU accepted by Qikink Sandbox.');
-    return saveNewOrder(db, request.headers.get('Idempotency-Key') ?? '',
-      [{ productId: INITIAL_PRODUCTS[0].id, size: '8x12', quantity: 1 }], TEST_ADDRESS, sku);
+    return json(await testQikinkConnection('live', env));
   }
   if (method === 'POST' && path === '/api/admin/notifications/read') {
     const id = sanitizeText((await readBody<{ id?: unknown }>(request)).id, 80);
@@ -423,8 +296,8 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
     const row = await db.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first<StoredOrder>();
     if (!row) throw new ApiError(404, 'Order not found.');
     const order = readOrder(row);
-    if (method === 'GET' && action === 'qikink-payload') return json({ env: 'sandbox', payload: buildSandboxOrderPayload(order, env) });
-    if (method === 'POST' && action === 'qikink-sync') return syncSandboxOrder(row, order, request, env);
+    if (method === 'GET' && action === 'qikink-payload') return json({ env: 'live', payload: buildQikinkOrderPayload(order, 'live') });
+    if (method === 'POST' && action === 'qikink-sync') return syncLiveOrder(row, order, env);
     if (method === 'PATCH' && action === 'status') {
       const { status } = await readBody<{ status: OrderStatus }>(request);
       if (!ORDER_STATUSES.includes(status)) throw new ApiError(400, 'Invalid order status.');

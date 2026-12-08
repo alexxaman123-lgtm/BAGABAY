@@ -12,7 +12,7 @@ export interface StoreDatabase {
   orderSequence: number;
   adminCredentialHash: string | null; // format: salt:scryptHex
   autoSyncQikink: boolean;
-  qikinkEnv: 'sandbox' | 'live';
+  qikinkEnv: 'live';
   products: Product[];
   orders: Order[];
   notifications: AdminNotification[];
@@ -221,9 +221,7 @@ export function loadStore(): StoreDatabase {
       const raw = fs.readFileSync(DATA_FILE, 'utf8');
       const parsed = JSON.parse(raw) as StoreDatabase;
       if (parsed && Array.isArray(parsed.products) && Array.isArray(parsed.orders)) {
-        if (parsed.qikinkEnv !== 'live' && parsed.qikinkEnv !== 'sandbox') {
-          parsed.qikinkEnv = 'sandbox';
-        }
+        parsed.qikinkEnv = 'live';
         // Auto-migrate legacy placeholder catalog to the 18 primary stretched canvases
         const validCats = new Set(['Astrological Artworks', 'Religious Artworks', 'God Artworks']);
         const hasLegacyCatalog =
@@ -325,7 +323,7 @@ export function loadStore(): StoreDatabase {
     orderSequence: 4,
     adminCredentialHash: null,
     autoSyncQikink: false,
-    qikinkEnv: 'sandbox',
+    qikinkEnv: 'live',
     products: createInitialProducts(),
     orders: createSeedOrders(),
     notifications: createSeedNotifications(),
