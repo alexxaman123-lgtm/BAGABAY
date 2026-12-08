@@ -1,3 +1,4 @@
+import { canvas3q } from '../utils/mockups';
 import { useEffect, useState } from 'react';
 import { ArrowRight, Check, Heart, Minus, Plus, ShoppingBag, Truck, PackageCheck } from 'lucide-react';
 import type { PrintSizeKey, Product } from '../types/commerce';
@@ -14,6 +15,7 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
   const [added, setAdded] = useState(false);
   useEffect(() => { if (!added) return; const timer = window.setTimeout(() => setAdded(false), 1400); return () => window.clearTimeout(timer); }, [added]);
   const gallery = [
+    { src: canvas3q(product.imageUrl), label: 'Canvas' },
     { src: product.roomMockupUrl, label: 'Living room' },
     { src: product.imageUrl, label: 'Artwork' },
     { src: product.studioAngleUrl, label: 'Canvas profile' },
@@ -42,6 +44,6 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
       <details><summary>Shipping & care</summary><p>We aim to dispatch within 2 business days of order confirmation. Dust gently with a dry, soft cloth. Avoid moisture and prolonged direct sunlight.</p><a href="/shipping-policy">Read our shipping policy <ArrowRight size={14}/></a></details>
       <details><summary>Damage & replacement</summary><p>If your canvas arrives damaged or defective, contact us within 7 days of delivery. Eligible damage or defects qualify for a replacement or refund.</p><a href="/refund-policy">Read our refund policy <ArrowRight size={14}/></a></details>
     </section></div>
-    <section className="related-products" aria-labelledby="related-heading"><p className="eyebrow">Continue your collection</p><h2 id="related-heading">More art to <em>come home to.</em></h2><div className="catalog-grid">{related.map(p => <CanvasProductCard key={p.id} product={p} isWishlisted={wishlistIds.includes(p.id)} onToggleWishlist={onToggleWishlist} onOpenProduct={onSelectProduct} onAddToCart={onAddToCart}/>)}</div><a href="/shop" className="text-link" onClick={e => { e.preventDefault(); onShop(); }}>All canvases <ArrowRight size={16}/></a></section>
+    <section className="related-products" aria-labelledby="related-heading"><h2 id="related-heading">More art to <em>come home to.</em></h2><div className="catalog-grid">{related.map(p => <CanvasProductCard key={p.id} product={p} isWishlisted={wishlistIds.includes(p.id)} onToggleWishlist={onToggleWishlist} onOpenProduct={onSelectProduct} onAddToCart={onAddToCart}/>)}</div><a href="/shop" className="text-link" onClick={e => { e.preventDefault(); onShop(); }}>All canvases <ArrowRight size={16}/></a></section>
   </div>;
 }

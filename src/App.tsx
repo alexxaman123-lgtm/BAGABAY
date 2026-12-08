@@ -9,7 +9,7 @@ const AdminAuthGate = lazy(() => import('./components/AdminAuthGate').then(m => 
 const AdminCrmView = lazy(() => import('./components/AdminCrmView').then(m => ({ default: m.AdminCrmView })));
 const InfoPageView = lazy(() => import('./components/InfoPageView').then(m => ({ default: m.InfoPageView })));
 
-type Route = { kind: 'home' | 'shop' | 'admin' | 'notFound' } | { kind: 'product'; slug: string } | { kind: 'info'; slug: InfoPageSlug };
+type Route = { kind: 'home' | 'admin' | 'notFound' } | { kind: 'shop'; collection?: string } | { kind: 'product'; slug: string } | { kind: 'info'; slug: InfoPageSlug };
 function resolve(path: string): Route {
   path = path.toLowerCase().replace(/\/+$/, '') || '/';
   if (path === '/admin' || path.startsWith('/admin/')) return { kind: 'admin' };
@@ -42,13 +42,13 @@ export default function App() {
   }, []);
   useEffect(() => { updatePageSeo(window.location.pathname, products); }, [route, products]);
   const navigate = useCallback((target: Route) => {
-    const path = target.kind === 'product' ? productPath(target) : target.kind === 'info' ? INFO_PAGES[target.slug].path : target.kind === 'admin' ? '/admin' : target.kind === 'shop' ? '/shop' : '/';
-    if (window.location.pathname !== path) window.history.pushState({}, '', path);
+    const path = target.kind === 'product' ? productPath(target) : target.kind === 'info' ? INFO_PAGES[target.slug].path : target.kind === 'admin' ? '/admin' : target.kind === 'shop' ? (target.collection ? `/shop?c=${encodeURIComponent(target.collection)}` : '/shop') : '/';
+    if (window.location.pathname + window.location.search !== path) window.history.pushState({}, '', path);
     setRoute(target);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
   const fallback = <main className="premium-content" role="status">Loading BagaBay…</main>;
   if (route.kind === 'admin') return <Suspense fallback={fallback}>{!adminToken ? <AdminAuthGate onAuthenticated={setAdminToken} onBackToStore={() => navigate({ kind: 'home' })}/> : <AdminCrmView token={adminToken} onLogout={() => setAdminToken(null)} onOpenStorefront={() => { fetchProducts(); navigate({ kind: 'home' }); }} onCatalogMutated={fetchProducts}/>}</Suspense>;
   if (route.kind === 'info') return <Suspense fallback={fallback}><InfoPageView slug={route.slug} onNavigatePage={slug => navigate({ kind: 'info', slug })} onBackToStore={() => navigate({ kind: 'home' })}/></Suspense>;
-  return <StorefrontView products={products} loading={false} page={route.kind === 'product' ? 'product' : route.kind === 'shop' ? 'shop' : route.kind === 'notFound' ? 'notFound' : 'home'} productSlug={route.kind === 'product' ? route.slug : undefined} onNavigateProduct={p => navigate({ kind: 'product', slug: p.slug })} onNavigateShop={() => navigate({ kind: 'shop' })} onNavigateHome={() => navigate({ kind: 'home' })} onNavigatePage={slug => navigate({ kind: 'info', slug })}/>;
+  return <StorefrontView products={products} loading={false} shopKey={window.location.search} page={route.kind === 'product' ? 'product' : route.kind === 'shop' ? 'shop' : route.kind === 'notFound' ? 'notFound' : 'home'} productSlug={route.kind === 'product' ? route.slug : undefined} onNavigateProduct={p => navigate({ kind: 'product', slug: p.slug })} onNavigateShop={collection => navigate({ kind: 'shop', collection })} onNavigateHome={() => navigate({ kind: 'home' })} onNavigatePage={slug => navigate({ kind: 'info', slug })}/>;
 }

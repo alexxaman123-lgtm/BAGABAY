@@ -22,6 +22,10 @@ import { ProductPageView } from './ProductPageView';
 import { CatalogPage } from './CatalogPage';
 import { GalleryHero } from './GalleryHero';
 import { CategoryShowcase } from './CategoryShowcase';
+import { ProductRail } from './ProductRail';
+import { ReviewsMarquee } from './ReviewsMarquee';
+import { CanvasStory } from './CanvasStory';
+import { useHomeMotion } from './motion/useHomeMotion';
 import { CartCheckoutDrawer } from './CartCheckoutDrawer';
 import { AccountDrawer, SearchOverlay } from './AccountSearchOverlays';
 import { ShopCatalogModal } from './ShopCatalogModal';
@@ -35,13 +39,21 @@ interface StorefrontViewProps {
   page: 'home' | 'shop' | 'product' | 'notFound';
   productSlug?: string;
   onNavigateProduct: (product: Product) => void;
-  onNavigateShop: () => void;
+  onNavigateShop: (collection?: string) => void;
+  shopKey?: string;
   onNavigateHome: () => void;
   onNavigatePage: (slug: InfoPageSlug) => void;
 }
 
 const WISHLIST_STORAGE_KEY = 'bagabay_wishlist_ids_v1';
 const CART_STORAGE_KEY = 'bagabay_cart_v1';
+
+const RAILS: { key: string; title: string; all: string; match: (p: Product) => boolean }[] = [
+  { key: 'bestsellers', title: 'Best sellers', all: 'All best sellers', match: (p) => p.isBestSeller },
+  { key: 'gods', title: 'Gods', all: 'All gods', match: (p) => p.category === 'God Artworks' },
+  { key: 'divine', title: 'Divine art', all: 'All divine art', match: (p) => p.category === 'Religious Artworks' },
+  { key: 'zodiac', title: 'Zodiac', all: 'All zodiac', match: (p) => p.category === 'Astrological Artworks' },
+];
 
 const TOP_PROMO_REPEATS = [
   'GET 15% OFF ON ORDERS ABOVE ₹2500',
@@ -51,8 +63,9 @@ const TOP_PROMO_REPEATS = [
   'GET 15% OFF ON ORDERS ABOVE ₹2500',
 ];
 
-function StorefrontInner({ products, loading, page, productSlug, onNavigateProduct, onNavigateShop, onNavigateHome, onNavigatePage }: StorefrontViewProps) {
+function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavigateProduct, onNavigateShop, onNavigateHome, onNavigatePage }: StorefrontViewProps) {
   const { scrollToTarget } = useSmoothScroll();
+  useHomeMotion(page === 'home');
 
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
@@ -577,13 +590,13 @@ function StorefrontInner({ products, loading, page, productSlug, onNavigateProdu
           </nav>
 
           <p className="text-xs font-semibold text-[#D8BE91]/80 pt-6">
-            A little cosmic. A lot iconic.
+            
           </p>
         </div>
       )}
 
       <main>
-        {page === 'product' && selectedProduct ? <ProductPageView key={selectedProduct.id} product={selectedProduct} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onShop={onNavigateShop} onAddToCart={handleAddToCart}/> : page === 'shop' ? <CatalogPage products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onAddToCart={handleAddToCart}/> : page === 'notFound' || page === 'product' ? <section className="not-found premium-content"><p className="eyebrow">BagaBay</p><h1>Something moved.<br/><em>Beautiful art is still here.</em></h1><p>This page or artwork is no longer available.</p><a className="premium-button" href="/shop" onClick={e => { e.preventDefault(); onNavigateShop(); }}>Explore all canvases <ArrowRight size={16}/></a></section> : <>
+        {page === 'product' && selectedProduct ? <ProductPageView key={selectedProduct.id} product={selectedProduct} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onShop={onNavigateShop} onAddToCart={handleAddToCart}/> : page === 'shop' ? <CatalogPage key={shopKey} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onAddToCart={handleAddToCart}/> : page === 'notFound' || page === 'product' ? <section className="not-found premium-content"><p className="eyebrow">BagaBay</p><h1>Something moved.<br/><em>Beautiful art is still here.</em></h1><p>This page or artwork is no longer available.</p><a className="premium-button" href="/shop" onClick={e => { e.preventDefault(); onNavigateShop(); }}>Explore all canvases <ArrowRight size={16}/></a></section> : <>
         {/* SECTION B — Full-Bleed Must-Be-Nuts-Layout Hero with B&W Woodcut Baga Lion & Floating Stretched Canvases */}
         <GalleryHero
           products={activeProducts}
@@ -593,80 +606,28 @@ function StorefrontInner({ products, loading, page, productSlug, onNavigateProdu
 
         <CategoryShowcase products={activeProducts} onShop={onNavigateShop} />
 
-        {/* SECTION F — Featured Stretched Canvases (8 Primary Designs, 2-Column Mobile, Frameless Drop-Shadow Gallery) */}
-        <section
-          id="featured-artworks"
-          aria-labelledby="featured-heading"
-          className="featured-section scroll-mt-20 bg-[#302925] text-[#F7F2E9] py-12 sm:py-16 lg:py-20 border-b border-[#D8BE91]/20"
-        >
-          <div className="max-w-[1360px] mx-auto px-4 sm:px-8 lg:px-12">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7 sm:mb-10">
-              <div>
-                <p className="text-xs font-semibold tracking-[0.12em] uppercase text-[#D8BE91] mb-1.5">
-                  Gallery-wrapped stretched canvases
-                </p>
-                <MixedHeadline
-                  as="h2"
-                  id="featured-heading"
-                  size="section"
-                  layout="inline"
-                  uprightText="The stars have"
-                  italicText="good taste."
-                  uprightClass="text-[#F7F2E9]"
-                  italicClass="text-[#71342F]"
-                />
-              </div>
-              <p className="text-sm text-[#F7F2E9]/70 max-w-xs">
-                Art with a story. Find your canvas, explore it in a room, and make a little space for meaning.
-              </p>
-            </div>
+        <CanvasStory products={activeProducts} onShop={onNavigateShop} />
 
-            {loading ? (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6">
-                {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => (
-                  <div
-                    key={idx}
-                    className="aspect-square rounded-[16px] bg-[#302925] animate-pulse"
-                  />
-                ))}
-              </div>
-            ) : (
-              <div
-                ref={featuredGridRef}
-                className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-7"
-              >
-                {featuredCanvases.map((product) => (
-                  <CanvasProductCard
-                    key={product.id}
-                    product={product}
-                    isWishlisted={wishlistIds.includes(product.id)}
-                    onToggleWishlist={toggleWishlist}
-                    onOpenProduct={openProduct}
-                    onAddToCart={handleAddToCart}
-                  />
-                ))}
-              </div>
-            )}
+        <div id="featured-artworks">
+          {RAILS.map((rail) => (
+            <ProductRail
+              key={rail.key}
+              id={`rail-${rail.key}`}
+              title={rail.title}
+              allLabel={rail.all}
+              products={activeProducts.filter(rail.match)}
+              wishlistIds={wishlistIds}
+              onToggleWishlist={toggleWishlist}
+              onOpenProduct={openProduct}
+              onAddToCart={handleAddToCart}
+              onViewAll={() => onNavigateShop(rail.key)}
+            />
+          ))}
+        </div>
 
-            <div className="mt-8 sm:mt-10 flex justify-center">
-              <MagneticButton
-                type="button"
-                onClick={openShopAll}
-                className="min-h-[48px] px-7 sm:px-9 rounded-full bg-[#D8BE91] hover:bg-[#71342F] text-[#231F1C] hover:text-[#F7F2E9] border-2 border-[#231F1C] font-bold text-sm sm:text-[15px] inline-flex items-center gap-2.5 shadow-sm transition-colors whitespace-nowrap"
-              >
-                <span>Shop All {activeProducts.length} Canvases</span>
-                <ArrowRight className="w-4 h-4" />
-              </MagneticButton>
-            </div>
-          </div>
-        </section>
+        <ReviewsMarquee />
 
-        <section id="about" aria-labelledby="cosmic-banner-heading" className="brand-statement">
-          <p className="eyebrow">The BagaBay promise</p>
-          <h2 id="cosmic-banner-heading">Art that makes <em>a house a home.</em></h2>
-          <p>Original astrological and devotional canvases designed in-house, gallery wrapped on solid pinewood and delivered ready to hang.</p>
-          <a href="/shop" className="premium-button" onClick={e => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); openShopAll(); } }}>Explore all canvases <ArrowRight size={16} /></a>
-        </section>
+        <section id="about" aria-labelledby="cosmic-banner-heading" className="brand-statement"><h2 id="cosmic-banner-heading">Art that makes <em>a house a home.</em></h2><a href="/shop" className="premium-button" onClick={e => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); openShopAll(); } }}>Shop all <ArrowRight size={16} /></a></section>
         </>}
       </main>
 
@@ -680,13 +641,6 @@ function StorefrontInner({ products, loading, page, productSlug, onNavigateProdu
                 <span>BagaBay</span>
                 <FourPointStar className="w-4 h-4 text-[#D8BE91]" fill="#D8BE91" />
               </div>
-              <p className="font-editorial-italic text-lg text-[#D8BE91]">
-                Good vibes. Great walls.
-              </p>
-              <p className="text-xs sm:text-sm text-[#F7F2E9]/65 max-w-xs leading-relaxed">
-                Original astrological &amp; devotional gallery-wrapped stretched canvases shipped
-                ready to hang across India.
-              </p>
             </div>
 
             {/* Footer Link Groups (Accordion on Mobile, 3 Balanced Columns on Desktop) */}
