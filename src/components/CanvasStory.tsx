@@ -18,7 +18,6 @@ export function CanvasStory({ products, onShop }: { products: Product[]; onShop:
     const el = root.current;
     const mm = gsap.matchMedia();
     mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const mobile = window.matchMedia('(max-width: 900px)').matches;
       const stages = el.querySelectorAll<HTMLElement>('[data-stage]');
       const lines = el.querySelectorAll<HTMLElement>('[data-line]');
       gsap.set(stages[1], { clipPath: 'inset(100% 0% 0% 0%)' });
@@ -26,7 +25,7 @@ export function CanvasStory({ products, onShop }: { products: Product[]; onShop:
       gsap.set(lines.length ? [lines[1], lines[2]] : [], { autoAlpha: 0, y: 24 });
       const tl = gsap.timeline({
         defaults: { ease: 'power2.inOut', duration: 1 },
-        scrollTrigger: { trigger: el, start: 'top top', end: mobile ? '+=140%' : '+=200%', pin: true, scrub: 0.5, anticipatePin: 1 },
+        scrollTrigger: { trigger: el, start: 'top top', end: 'bottom bottom', scrub: 0.5 },
       });
       tl.to(lines[0], { autoAlpha: 0, y: -24 }, 1)
         .fromTo(stages[1], { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)' }, 1)
