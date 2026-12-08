@@ -21,6 +21,7 @@ import { CanvasProductCard } from './CanvasProductCard';
 import { ProductPageView } from './ProductPageView';
 import { CatalogPage } from './CatalogPage';
 import { GalleryHero } from './GalleryHero';
+import { IntroHero, introEnabled } from './IntroHero';
 import { CategoryShowcase } from './CategoryShowcase';
 import { ProductRail } from './ProductRail';
 import { ReviewsMarquee } from './ReviewsMarquee';
@@ -606,11 +607,9 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
       <main>
         {page === 'product' && selectedProduct ? <ProductPageView key={selectedProduct.id} product={selectedProduct} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onShop={onNavigateShop} onAddToCart={handleAddToCart} onBuyNow={handleBuyNow}/> : page === 'shop' ? <CatalogPage key={shopKey} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onAddToCart={handleAddToCart}/> : page === 'notFound' || page === 'product' ? <section className="not-found premium-content"><p className="eyebrow">BagaBay</p><h1>Something moved.<br/><em>Beautiful art is still here.</em></h1><p>This page or artwork is no longer available.</p><a className="premium-button" href="/shop" onClick={e => { e.preventDefault(); onNavigateShop(); }}>Explore all canvases <ArrowRight size={16}/></a></section> : <>
         {/* SECTION B — Full-Bleed Must-Be-Nuts-Layout Hero with B&W Woodcut Baga Lion & Floating Stretched Canvases */}
-        <GalleryHero
-          products={activeProducts}
-          onShopNow={onNavigateShop}
-          onSelectProduct={openProduct}
-        />
+        {introEnabled()
+          ? <IntroHero products={activeProducts} onShopNow={onNavigateShop} onSelectProduct={openProduct} />
+          : <GalleryHero products={activeProducts} onShopNow={onNavigateShop} onSelectProduct={openProduct} />}
 
         <div id="featured-artworks">
           {RAILS.slice(0, 2).map((rail) => (
