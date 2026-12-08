@@ -3,6 +3,7 @@ import type { Product } from './types/commerce';
 import { INITIAL_PRODUCTS } from './catalog/products';
 import { StorefrontView } from './components/StorefrontView';
 import { BackgroundCanvases } from './components/BackgroundCanvases';
+import { FlyingCanvas } from './components/FlyingCanvas';
 import { INFO_PAGES, resolveInfoPageFromPath, type InfoPageSlug } from './data/legalPages';
 import { productPath, updatePageSeo } from './utils/seo';
 
@@ -51,5 +52,5 @@ export default function App() {
   const fallback = <main className="premium-content" role="status">Loading BagaBay…</main>;
   if (route.kind === 'admin') return <Suspense fallback={fallback}>{!adminToken ? <AdminAuthGate onAuthenticated={setAdminToken} onBackToStore={() => navigate({ kind: 'home' })}/> : <AdminCrmView token={adminToken} onLogout={() => setAdminToken(null)} onOpenStorefront={() => { fetchProducts(); navigate({ kind: 'home' }); }} onCatalogMutated={fetchProducts}/>}</Suspense>;
   if (route.kind === 'info') return <Suspense fallback={fallback}><InfoPageView slug={route.slug} onNavigatePage={slug => navigate({ kind: 'info', slug })} onBackToStore={() => navigate({ kind: 'home' })}/></Suspense>;
-  return <><BackgroundCanvases products={products}/><StorefrontView products={products} loading={false} shopKey={window.location.search} page={route.kind === 'product' ? 'product' : route.kind === 'shop' ? 'shop' : route.kind === 'notFound' ? 'notFound' : 'home'} productSlug={route.kind === 'product' ? route.slug : undefined} onNavigateProduct={p => navigate({ kind: 'product', slug: p.slug })} onNavigateShop={collection => navigate({ kind: 'shop', collection })} onNavigateHome={() => navigate({ kind: 'home' })} onNavigatePage={slug => navigate({ kind: 'info', slug })}/></>;
+  return <><BackgroundCanvases products={products}/><FlyingCanvas products={products}/><StorefrontView products={products} loading={false} shopKey={window.location.search} page={route.kind === 'product' ? 'product' : route.kind === 'shop' ? 'shop' : route.kind === 'notFound' ? 'notFound' : 'home'} productSlug={route.kind === 'product' ? route.slug : undefined} onNavigateProduct={p => navigate({ kind: 'product', slug: p.slug })} onNavigateShop={collection => navigate({ kind: 'shop', collection })} onNavigateHome={() => navigate({ kind: 'home' })} onNavigatePage={slug => navigate({ kind: 'info', slug })}/></>;
 }
