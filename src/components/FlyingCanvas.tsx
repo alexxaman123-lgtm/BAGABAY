@@ -6,16 +6,18 @@ import { canvas3q } from '../utils/mockups';
 function flyEnabled(): boolean {
   try {
     const q = new URLSearchParams(window.location.search).get('fly');
-    if (q === '1') localStorage.setItem('bb-fly', '1');
+    if (q === '1') { localStorage.setItem('bb-fly', '1'); localStorage.removeItem('bb-bg'); } // fly replaces the bg layer
     else if (q === '0') localStorage.removeItem('bb-fly');
-    return localStorage.getItem('bb-fly') === '1';
+    const on = localStorage.getItem('bb-fly') === '1';
+    document.documentElement.classList.toggle('fly-on', on);
+    return on;
   } catch { return false; }
 }
 
 
 /**
- * One canvas travels left to right across the top of the page, spinning, driven by scroll plus a slow drift of its own.
- * Its artwork swaps with a blur transition twice per crossing and on each page change.
+ * One canvas goes back and forth across the top of the page (left to right, then back), spinning, driven by scroll
+ * plus a slow drift of its own. Its artwork swaps with a blur transition at each turn-around and on each page change.
  * Single fixed element, transform and opacity driven from one rAF loop, no scroll library, mounted once in App.
  */
 export function FlyingCanvas({ products }: { products: Product[] }) {
@@ -31,7 +33,7 @@ export function FlyingCanvas({ products }: { products: Product[] }) {
   useEffect(() => {
     const w = wrap.current, A = a.current, B = b.current;
     if (!enabled || reduce || !w || !A || !B || imgs.length === 0) return;
-    let front = A, back = B, cur = -1, salt = 0, path = window.location.pathname, x = -200, rot = 0, raf = 0, last = 0;
+    let front = A, back = B, cur = -1, salt = 0, path = window.location.pathname, x = 6, rot = 0, raf = 0, last = 0;
     const t0 = performance.now();
     const show = (i: number) => {
       const src = imgs[i % imgs.length];
@@ -54,20 +56,20 @@ export function FlyingCanvas({ products }: { products: Product[] }) {
       const vw = window.innerWidth, sy = window.scrollY, t = (now - t0) / 1000;
       if (window.location.pathname !== path) { path = window.location.pathname; salt += 1; }
       const size = w.offsetWidth;
-      const span = vw + size;
-      // Travel left to right: scroll pushes it along, and it keeps drifting on its own so it is never static.
-      const travel = sy * 0.4 + t * 26 + salt * span * 0.5;
-      const pos = (travel % span) / span; // 0 = just off the left edge, 1 = just off the right edge
-      const idx = Math.floor((travel / span) * 2);
+      const room = Math.max(0, vw - size - 12);
+      const span = Math.max(500, vw * 1.2); // px of travel for one trip across the screen
+      // One canvas goes back and forth: left to right, then right to left. Scroll drives it, a slow drift keeps it alive.
+      const travel = sy * 0.4 + t * 26 + salt * span;
+      const u = (travel / span) % 2; // 0..2, triangle wave: out and back
+      const pos = 0.5 - 0.5 * Math.cos(Math.PI * u); // eased 0..1..0
+      const idx = Math.floor(travel / span); // swap artwork at each turn-around
       if (idx !== cur) show(idx);
-      const tx = pos * span - size;
-      const ty = Math.sin(travel / 170) * 22 + Math.sin(t * 0.9) * 5; // gentle arc as it crosses
-      const tr = travel * 0.55 + t * 18; // spins with scroll and on its own
+      const tx = 6 + pos * room;
+      const ty = Math.sin(travel / 170) * 22 + Math.sin(t * 0.9) * 5;
+      const tr = travel * 0.55 + t * 18; // keeps rotating
       x += (tx - x) * 0.25; rot = tr;
-      if (Math.abs(tx - x) > span * 0.5) x = tx; // wrapped: restart from the left edge instead of sliding back
-      const edge = Math.min(1, pos * 8, (1 - pos) * 8);
       w.style.transform = `translate3d(${x.toFixed(1)}px,${ty.toFixed(1)}px,0) rotate(${rot.toFixed(1)}deg)`;
-      w.style.opacity = String(Math.min(1, (now - t0) / 900) * Math.max(0, edge));
+      w.style.opacity = String(Math.min(1, (now - t0) / 900));
     };
     const vis = () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else if (!raf) raf = requestAnimationFrame(frame); };
     document.addEventListener('visibilitychange', vis);
