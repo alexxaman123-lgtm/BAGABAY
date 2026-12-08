@@ -74,6 +74,10 @@ const ORDER_STATUS_COLORS: Record<OrderStatus, string> = {
   cancelled: 'text-red-700',
 };
 
+function displayLegacyNote(value: string): string {
+  return value.replace(/Qikink Sandbox/gi, 'Legacy test fulfillment').replace(/sandbox/gi, 'test environment');
+}
+
 function formatDateShort(iso: string): string {
   try {
     return new Date(iso).toLocaleDateString('en-IN', {
@@ -515,12 +519,12 @@ export function AdminCrmView({
                               }`}
                             >
                               <div className="flex items-start justify-between gap-2">
-                                <p className="font-bold text-neutral-950">{notif.title}</p>
+                                <p className="font-bold text-neutral-950">{displayLegacyNote(notif.title)}</p>
                                 <span className="font-mono text-[11px] text-neutral-400 shrink-0 tabular-nums">
                                   {formatDateShort(notif.createdAt)}
                                 </span>
                               </div>
-                              <p className="text-neutral-600 mt-1 leading-relaxed">{notif.message}</p>
+                              <p className="text-neutral-600 mt-1 leading-relaxed">{displayLegacyNote(notif.message)}</p>
                               {notif.orderId && (
                                 <button
                                   type="button"
@@ -590,7 +594,7 @@ export function AdminCrmView({
                           : 'bg-amber-50 border-amber-200 text-amber-900'
                       }`}
                     >
-                      {syncNotice.text}
+                      {displayLegacyNote(syncNotice.text)}
                     </div>
                   )}
 
@@ -762,7 +766,7 @@ export function AdminCrmView({
                             </div>
                             {selectedOrder.qikinkLastResponse && (
                               <p className="text-[11px] text-neutral-600 bg-neutral-50 p-2.5 rounded-lg border border-neutral-200">
-                                {selectedOrder.qikinkLastResponse}
+                                {displayLegacyNote(selectedOrder.qikinkLastResponse)}
                               </p>
                             )}
 
