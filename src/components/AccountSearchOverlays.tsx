@@ -1,3 +1,4 @@
+import { canvas3q } from '../utils/mockups';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowUpRight, Heart, Package, Plus, Search, Trash2, X } from 'lucide-react';
 import type { PrintSizeKey, Product } from '../types/commerce';
@@ -45,7 +46,7 @@ export function SearchOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#231F1C]/85 flex items-start justify-center p-4 sm:p-8 overflow-y-auto"
+      className="lt fixed inset-0 z-50 bg-[#231F1C]/85 flex items-start justify-center p-4 sm:p-8 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="Search BagaBay artworks"
@@ -111,7 +112,7 @@ export function SearchOverlay({
                     >
                       <div className="w-16 h-16 bg-transparent shrink-0 flex items-center justify-center">
                         <ArtworkImage
-                          src={product.imageUrl}
+                          src={canvas3q(product.imageUrl)}
                           alt={product.title}
                           category={product.category}
                           className="w-full h-full object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.55)]"
@@ -250,7 +251,7 @@ export function AccountDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#231F1C]/80"
+      className="lt fixed inset-0 z-50 flex justify-end bg-[#231F1C]/80"
       role="dialog"
       aria-modal="true"
       aria-label="Account, Wishlist and Order Tracking"
@@ -332,7 +333,7 @@ export function AccountDrawer({
                         className="w-16 h-16 bg-transparent shrink-0 flex items-center justify-center"
                       >
                         <ArtworkImage
-                          src={product.imageUrl}
+                          src={canvas3q(product.imageUrl)}
                           alt={product.title}
                           category={product.category}
                           className="w-full h-full object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.55)]"

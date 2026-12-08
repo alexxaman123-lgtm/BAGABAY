@@ -1,3 +1,4 @@
+import { canvas3q } from '../utils/mockups';
 import { useEffect, useState } from 'react';
 import { ArrowRight, Check, Heart, Minus, Plus, ShoppingBag, Truck, PackageCheck } from 'lucide-react';
 import type { PrintSizeKey, Product } from '../types/commerce';
@@ -14,6 +15,7 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
   const [added, setAdded] = useState(false);
   useEffect(() => { if (!added) return; const timer = window.setTimeout(() => setAdded(false), 1400); return () => window.clearTimeout(timer); }, [added]);
   const gallery = [
+    { src: canvas3q(product.imageUrl), label: 'Canvas' },
     { src: product.roomMockupUrl, label: 'Living room' },
     { src: product.imageUrl, label: 'Artwork' },
     { src: product.studioAngleUrl, label: 'Canvas profile' },

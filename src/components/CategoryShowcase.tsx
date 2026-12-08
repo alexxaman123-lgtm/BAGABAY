@@ -1,3 +1,4 @@
+import { canvas3q } from '../utils/mockups';
 import type { Product } from '../types/commerce';
 
 const CATEGORIES = [
@@ -16,7 +17,7 @@ export function CategoryShowcase({ products, onShop }: { products: Product[]; on
             const lead = items.find((p) => p.isFeatured) ?? items[0];
             return (
               <a key={c.key} href={`/shop?c=${c.slug}`} className="category-card" onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); onShop(c.slug); } }}>
-                <span className="category-art">{lead && <img src={lead.imageUrl} alt={lead.title} decoding="async" />}</span>
+                <span className="category-art">{lead && <img src={canvas3q(lead.imageUrl)} alt={lead.title} decoding="async" />}</span>
                 <strong className="category-label">{c.label}</strong>
                 <span className="category-title">{c.title}</span>
               </a>

@@ -1,3 +1,4 @@
+import { canvas3q } from '../utils/mockups';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
@@ -243,7 +244,7 @@ export function CartCheckoutDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#231F1C]/75 sm:p-3"
+      className="lt fixed inset-0 z-50 flex justify-end bg-[#231F1C]/75 sm:p-3"
       role="dialog"
       aria-modal="true"
       aria-label="Shopping Cart and One-Step Checkout"
@@ -469,7 +470,7 @@ export function CartCheckoutDrawer({
                     >
                       <div className="w-16 h-16 bg-transparent shrink-0 flex items-center justify-center">
                         <ArtworkImage
-                          src={item.imageUrl}
+                          src={canvas3q(item.imageUrl)}
                           alt={item.title}
                           category={prod?.category}
                           className="w-full h-full object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.55)]"

@@ -83,7 +83,7 @@ export function InfoPageView({
   };
 
   return (
-    <div className="min-h-screen bg-[#231F1C] text-[#F7F2E9] flex flex-col">
+    <div className="lt lt-root min-h-screen bg-[#231F1C] text-[#F7F2E9] flex flex-col">
       {/* Clean Single-Row Top Bar matching Storefront Contract */}
       <header className="sticky top-0 z-30 h-16 bg-[#231F1C]/95 backdrop-blur-sm border-b border-[#F7F2E9]/12">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-8 h-full flex items-center justify-between gap-4">
