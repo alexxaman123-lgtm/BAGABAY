@@ -105,6 +105,8 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
   const [shopModalOpen, setShopModalOpen] = useState(false);
   const [openFooterGroup, setOpenFooterGroup] = useState<string | null>(null);
   const [headerScrolled, setHeaderScrolled] = useState(false);
+  const [heroSolid, setHeroSolid] = useState(false); // header turns white once the intro hero has scrolled away
+  const introHome = page === 'home' && introEnabled();
 
   const mobileMenuRef = useRef<HTMLDivElement | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
@@ -115,6 +117,8 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
   useEffect(() => {
     const onScroll = () => {
       setHeaderScrolled(window.scrollY > 36);
+      const hero = document.querySelector('.intro-hero') as HTMLElement | null;
+      setHeroSolid(hero ? window.scrollY > hero.offsetTop + hero.offsetHeight - 110 : false);
       if (progressBarRef.current) {
         const docHeight = document.documentElement.scrollHeight - window.innerHeight;
         const progress = docHeight > 0 ? Math.min(1, Math.max(0, window.scrollY / docHeight)) : 0;
@@ -358,7 +362,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
   };
 
   return (
-    <div id="top" className={`storefront-shell premium-theme min-h-screen bg-[#231F1C] text-[#F7F2E9] ${page !== 'home' ? 'inner-page' : ''}`}>
+    <div id="top" className={`storefront-shell premium-theme min-h-screen bg-[#231F1C] text-[#F7F2E9] ${page !== 'home' ? 'inner-page' : ''} ${introHome ? 'intro-home' : ''} ${heroSolid ? 'hero-solid' : ''}`}>
       {/* SECTION A — Continuous Repeating Top Promo Bar (matches Must Be Nuts layout) */}
       <div className="promo-bar h-9 flex items-center justify-center">
         <span className="text-[10px] sm:text-xs font-semibold tracking-[0.14em] uppercase whitespace-nowrap">Free shipping across India</span>

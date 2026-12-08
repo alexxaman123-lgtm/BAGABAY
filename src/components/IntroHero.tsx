@@ -45,6 +45,16 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
   const art = useRef<HTMLAnchorElement | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
+    // hold the copy and painting until the wall picture is ready, so no text shows on a blank background
+    const s0 = sec.current;
+    if (!s0) return;
+    const w = s0.querySelector('img.intro-wall') as HTMLImageElement | null;
+    const ok = () => s0.classList.add('wall-ok');
+    if (!w || (w.complete && w.naturalWidth)) ok(); else { w.addEventListener('load', ok); w.addEventListener('error', ok); }
+    const t = window.setTimeout(ok, 3000);
+    return () => { window.clearTimeout(t); w?.removeEventListener('load', ok); w?.removeEventListener('error', ok); };
+  }, []);
+  useLayoutEffect(() => {
     const s = sec.current;
     if (!s) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; // final state, no lock
