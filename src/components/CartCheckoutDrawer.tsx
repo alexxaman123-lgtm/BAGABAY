@@ -60,18 +60,13 @@ const EMPTY_ADDRESS: ShippingAddress = {
   countryCode: 'IN',
 };
 
+/** UPI apps Razorpay Checkout offers for INR orders. Overlapped round logos, like the sample checkout. */
 function PaymentMethodBadges() {
   return (
-    <span className="inline-flex items-center gap-1" aria-hidden="true">
-      <span className="w-6 h-6 rounded-full bg-[#F7F2E9] text-[#231F1C] text-[9px] font-extrabold inline-flex items-center justify-center shadow-sm">
-        UPI
-      </span>
-      <span className="w-6 h-6 rounded-full bg-[#F7F2E9] text-[#5F259F] text-[10px] font-extrabold inline-flex items-center justify-center shadow-sm">
-        Pe
-      </span>
-      <span className="w-6 h-6 rounded-full bg-[#F7F2E9] text-[#1A73E8] text-[10px] font-extrabold inline-flex items-center justify-center shadow-sm">
-        G
-      </span>
+    <span className="pay-badges" aria-hidden="true">
+      <img src="/assets/pay/phonepe.png" alt="" width="26" height="26" decoding="async" />
+      <img src="/assets/pay/gpay.png" alt="" width="26" height="26" decoding="async" />
+      <img src="/assets/pay/paytm.png" alt="" width="26" height="26" decoding="async" />
     </span>
   );
 }
@@ -879,7 +874,7 @@ export function CartCheckoutDrawer({
                   type="submit"
                   form="checkout-form"
                   disabled={submitting}
-                  className="w-full h-12 px-5 rounded-[12px] bg-[#71342F] hover:bg-[#D8BE91] disabled:opacity-60 text-[#F7F2E9] hover:text-[#231F1C] font-extrabold text-sm sm:text-base flex items-center justify-between transition-colors shadow-[0_8px_20px_rgba(239,48,43,0.3)]"
+                  className="pay-shine relative overflow-hidden w-full h-12 px-5 rounded-[12px] bg-[#71342F] hover:bg-[#D8BE91] disabled:opacity-60 text-[#F7F2E9] hover:text-[#231F1C] font-extrabold text-sm sm:text-base flex items-center justify-between transition-colors shadow-[0_8px_20px_rgba(239,48,43,0.3)]"
                 >
                   <span>
                     {submitting

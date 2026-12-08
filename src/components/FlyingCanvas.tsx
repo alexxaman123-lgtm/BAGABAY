@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Product } from '../types/commerce';
 import { canvas3q } from '../utils/mockups';
 
+/** Only non-deity artwork flies (no gods, saints or sacred figures). */
+const NON_DEITY = /(dual-reflections|madhubani-twin-peacocks|royal-folk-red-elephant|sacred-kashi-ghats|sacred-lotus-river-yantra|seven-galloping-horses|seven-horses-ocean|seven-white-horses)/;
+
 /** On for everyone. ?fly=0 turns it off in that browser (remembered), ?fly=1 turns it back on. */
 function flyEnabled(): boolean {
   try {
@@ -27,7 +30,7 @@ export function FlyingCanvas({ products }: { products: Product[] }) {
   const b = useRef<HTMLImageElement | null>(null);
   const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const imgs = useMemo(() => {
-    const list = products.filter((p) => /^\/assets\/designs\//.test(p.imageUrl)).map((p) => canvas3q(p.imageUrl));
+    const list = products.filter((p) => /^\/assets\/designs\//.test(p.imageUrl) && NON_DEITY.test(p.imageUrl)).map((p) => canvas3q(p.imageUrl));
     return Array.from(new Set(list));
   }, [products]);
   useEffect(() => {
@@ -69,7 +72,9 @@ export function FlyingCanvas({ products }: { products: Product[] }) {
       const tr = travel * 0.55 + t * 18; // keeps rotating
       x += (tx - x) * 0.25; rot = tr;
       w.style.transform = `translate3d(${x.toFixed(1)}px,${ty.toFixed(1)}px,0) rotate(${rot.toFixed(1)}deg)`;
-      w.style.opacity = String(Math.min(1, (now - t0) / 900));
+      const fade = Math.max(0, 1 - sy / (window.innerHeight * 0.75)); // hero only: gone once scrolled past the first screen, never crosses section titles
+      w.style.opacity = String(Math.min(1, (now - t0) / 900) * fade * 0.9);
+      w.style.visibility = fade <= 0 ? 'hidden' : 'visible';
     };
     const vis = () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else if (!raf) raf = requestAnimationFrame(frame); };
     document.addEventListener('visibilitychange', vis);
