@@ -1,5 +1,5 @@
 import { canvas3q } from '../utils/mockups';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import {
@@ -37,6 +37,7 @@ import { ArtworkImage } from './ArtworkImage';
 
 interface CartCheckoutDrawerProps {
   open: boolean;
+  startAtCheckout?: boolean;
   cart: CartItem[];
   products: Product[];
   onClose: () => void;
@@ -77,6 +78,7 @@ function PaymentMethodBadges() {
 
 export function CartCheckoutDrawer({
   open,
+  startAtCheckout = false,
   cart,
   products,
   onClose,
@@ -100,10 +102,8 @@ export function CartCheckoutDrawer({
 
   const handleClose = () => {
     if (submitting) return;
-    if (step === 'confirmed') {
-      setStep('bag');
-      setConfirmedOrder(null);
-    }
+    setStep('bag');
+    if (step === 'confirmed') setConfirmedOrder(null);
     setError(null);
     setCouponFeedback(null);
     onClose();
@@ -167,7 +167,7 @@ export function CartCheckoutDrawer({
     setCouponInput('');
   };
 
-  const handleOpenCheckout = async () => {
+  const handleOpenCheckout = useCallback(async () => {
     setCheckingCheckout(true);
     setError(null);
     try {
@@ -183,7 +183,11 @@ export function CartCheckoutDrawer({
     } finally {
       setCheckingCheckout(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (open && startAtCheckout) void handleOpenCheckout();
+  }, [open, startAtCheckout, handleOpenCheckout]);
 
   const handlePlaceOrder = async (e: FormEvent) => {
     e.preventDefault();

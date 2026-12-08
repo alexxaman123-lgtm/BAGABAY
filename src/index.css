@@ -259,6 +259,10 @@
 .quantity-control > span { min-width:28px; text-align:center; }
 .wishlist-toggle { margin-left:auto; color:var(--wine); padding:12px; border:1px solid var(--line); }
 .product-add { width:100%; }
+.product-buy-now { background:var(--wine); color:var(--paper); margin-bottom:10px; }
+.product-buy-now:disabled { opacity:.55; cursor:not-allowed; }
+.product-buy-now + .product-add { background:transparent; color:var(--wine); }
+.product-buy-now + .product-add:hover { background:#71342f12; transform:translateY(-1px); }
 .purchase-note { text-align:center; margin:12px 0 21px; font-size:9px; color:var(--muted); }
 .product-reassurance { padding:18px 0; display:flex; flex-direction:column; gap:12px; border-top:1px solid var(--line); font-size:11px; }
 .product-reassurance span { display:flex; align-items:center; gap:12px; }

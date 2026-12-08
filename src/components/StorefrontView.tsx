@@ -97,6 +97,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
   const selectedProduct = products.find(p => p.slug === productSlug && p.status === 'active');
   const goToSection = (target: string) => { if (page !== 'home') { onNavigateHome(); requestAnimationFrame(() => document.querySelector(target)?.scrollIntoView({ behavior: 'smooth' })); } else scrollToTarget(target); };
   const [cartOpen, setCartOpen] = useState(false);
+  const [buyNowItem, setBuyNowItem] = useState<CartItem | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -291,7 +292,14 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
     );
   };
 
+  const handleBuyNow = (productId: string, size: PrintSizeKey, quantity: number) => {
+    setBuyNowItem({ productId, size, quantity });
+    setShopModalOpen(false);
+    setCartOpen(true);
+  };
+
   const handleAddToCart = (productId: string, size: PrintSizeKey, quantity: number) => {
+    setBuyNowItem(null);
     setCart((prev) => {
       const idx = prev.findIndex((i) => i.productId === productId && i.size === size);
       if (idx >= 0) {
@@ -472,7 +480,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
 
             <button
               type="button"
-              onClick={() => setCartOpen(true)}
+              onClick={() => { setBuyNowItem(null); setCartOpen(true); }}
               aria-label={`Open shopping bag with ${cartCount} items`}
               className="relative w-10 h-10 rounded-full flex items-center justify-center text-[#F7F2E9] hover:bg-[#231F1C]/30 hover:text-[#D8BE91] transition-colors shrink-0"
             >
@@ -596,7 +604,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
       )}
 
       <main>
-        {page === 'product' && selectedProduct ? <ProductPageView key={selectedProduct.id} product={selectedProduct} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onShop={onNavigateShop} onAddToCart={handleAddToCart}/> : page === 'shop' ? <CatalogPage key={shopKey} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onAddToCart={handleAddToCart}/> : page === 'notFound' || page === 'product' ? <section className="not-found premium-content"><p className="eyebrow">BagaBay</p><h1>Something moved.<br/><em>Beautiful art is still here.</em></h1><p>This page or artwork is no longer available.</p><a className="premium-button" href="/shop" onClick={e => { e.preventDefault(); onNavigateShop(); }}>Explore all canvases <ArrowRight size={16}/></a></section> : <>
+        {page === 'product' && selectedProduct ? <ProductPageView key={selectedProduct.id} product={selectedProduct} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onShop={onNavigateShop} onAddToCart={handleAddToCart} onBuyNow={handleBuyNow}/> : page === 'shop' ? <CatalogPage key={shopKey} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onAddToCart={handleAddToCart}/> : page === 'notFound' || page === 'product' ? <section className="not-found premium-content"><p className="eyebrow">BagaBay</p><h1>Something moved.<br/><em>Beautiful art is still here.</em></h1><p>This page or artwork is no longer available.</p><a className="premium-button" href="/shop" onClick={e => { e.preventDefault(); onNavigateShop(); }}>Explore all canvases <ArrowRight size={16}/></a></section> : <>
         {/* SECTION B — Full-Bleed Must-Be-Nuts-Layout Hero with B&W Woodcut Baga Lion & Floating Stretched Canvases */}
         <GalleryHero
           products={activeProducts}
@@ -875,13 +883,14 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
       {/* Shopping Bag & Checkout Drawer */}
       <CartCheckoutDrawer
         open={cartOpen}
-        cart={cart}
+        cart={buyNowItem ? [buyNowItem] : cart}
         products={products}
-        onClose={() => setCartOpen(false)}
-        onUpdateQty={handleUpdateQty}
-        onChangeSize={handleChangeSize}
-        onRemoveItem={handleRemoveItem}
-        onOrderPlaced={() => setCart([])}
+        startAtCheckout={buyNowItem !== null}
+        onClose={() => { setCartOpen(false); setBuyNowItem(null); }}
+        onUpdateQty={(id, size, delta) => buyNowItem ? setBuyNowItem(prev => prev && prev.productId === id && prev.size === size ? { ...prev, quantity: Math.max(1, prev.quantity + delta) } : prev) : handleUpdateQty(id, size, delta)}
+        onChangeSize={(id, oldSize, newSize) => buyNowItem ? setBuyNowItem(prev => prev && prev.productId === id && prev.size === oldSize ? { ...prev, size: newSize } : prev) : handleChangeSize(id, oldSize, newSize)}
+        onRemoveItem={(id, size) => buyNowItem ? setBuyNowItem(prev => prev && prev.productId === id && prev.size === size ? null : prev) : handleRemoveItem(id, size)}
+        onOrderPlaced={() => { if (buyNowItem) setBuyNowItem(null); else setCart([]); }}
       />
 
       {/* Search Overlay */}

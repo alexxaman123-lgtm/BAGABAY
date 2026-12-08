@@ -5,8 +5,8 @@ import type { PrintSizeKey, Product } from '../types/commerce';
 import { formatInr, PRINT_SIZE_SPECS } from '../utils/commerceRules';
 import { CanvasProductCard } from './CanvasProductCard';
 
-interface Props { product: Product; products: Product[]; wishlistIds: string[]; onToggleWishlist: (id: string) => void; onSelectProduct: (product: Product) => void; onShop: () => void; onAddToCart: (id: string, size: PrintSizeKey, quantity: number) => void; }
-export function ProductPageView({ product, products, wishlistIds, onToggleWishlist, onSelectProduct, onShop, onAddToCart }: Props) {
+interface Props { product: Product; products: Product[]; wishlistIds: string[]; onToggleWishlist: (id: string) => void; onSelectProduct: (product: Product) => void; onShop: () => void; onAddToCart: (id: string, size: PrintSizeKey, quantity: number) => void; onBuyNow: (id: string, size: PrintSizeKey, quantity: number) => void; }
+export function ProductPageView({ product, products, wishlistIds, onToggleWishlist, onSelectProduct, onShop, onAddToCart, onBuyNow }: Props) {
   const sizes: PrintSizeKey[] = ['8x12', '16x20', '20x30'];
   const [size, setSize] = useState<PrintSizeKey>(() => sizes.find(s => product.variants[s].inStock) ?? '8x12');
   const [quantity, setQuantity] = useState(1);
@@ -37,6 +37,7 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
       <div className="product-size-heading"><h2>Choose your size</h2><span>{PRINT_SIZE_SPECS[size].dimensionsCm}</span></div>
       <div className="product-sizes" role="group" aria-label="Canvas size">{sizes.map(key => <button key={key} type="button" disabled={!product.variants[key].inStock} aria-pressed={key === size} onClick={() => setSize(key)}><strong>{PRINT_SIZE_SPECS[key].shortLabel}</strong><span>{formatInr(product.variants[key].priceInr)}</span>{!product.variants[key].inStock && <small>Sold out</small>}</button>)}</div>
       <div className="product-quantity-row"><span>Quantity</span><div className="quantity-control"><button type="button" aria-label="Decrease quantity" disabled={quantity === 1} onClick={() => setQuantity(q => Math.max(1,q-1))}><Minus size={16}/></button><span>{quantity}</span><button type="button" aria-label="Increase quantity" disabled={quantity === 20} onClick={() => setQuantity(q => Math.min(20,q+1))}><Plus size={16}/></button></div><button className="wishlist-toggle" type="button" onClick={() => onToggleWishlist(product.id)} aria-pressed={wishlistIds.includes(product.id)} aria-label={wishlistIds.includes(product.id) ? 'Remove from wishlist' : 'Save to wishlist'}><Heart size={19} fill={wishlistIds.includes(product.id) ? 'currentColor' : 'none'}/></button></div>
+      <button className="premium-button product-add product-buy-now" type="button" disabled={!variant.inStock} onClick={() => onBuyNow(product.id, size, quantity)}><span>Buy now · {formatInr(variant.priceInr * quantity)}</span><ArrowRight size={18}/></button>
       <button className="premium-button product-add" type="button" disabled={!variant.inStock} onClick={() => { if (variant.inStock) { onAddToCart(product.id,size,quantity); setAdded(true); } }}>{added ? <Check size={18}/> : <ShoppingBag size={18}/>}<span>{!variant.inStock ? 'Currently unavailable' : added ? 'Added to bag' : 'Add to bag · ' + formatInr(variant.priceInr * quantity)}</span></button>
       <p className="purchase-note">Secure online checkout · UPI, cards & more through Razorpay</p>
       <div className="product-reassurance"><span><Truck size={18}/> Free India delivery above ₹1,499</span><span><PackageCheck size={18}/> Gallery wrapped. Ready to hang.</span></div>
