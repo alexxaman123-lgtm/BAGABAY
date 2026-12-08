@@ -47,10 +47,10 @@ const WISHLIST_STORAGE_KEY = 'bagabay_wishlist_ids_v1';
 const CART_STORAGE_KEY = 'bagabay_cart_v1';
 
 const RAILS: { key: string; title: string; all: string; match: (p: Product) => boolean }[] = [
-  { key: 'toppicks', title: 'Top picks', all: 'All top picks', match: (p) => p.isBestSeller },
+  { key: 'bestsellers', title: 'Best sellers', all: 'All best sellers', match: (p) => p.isBestSeller },
+  { key: 'gods', title: 'Gods', all: 'All gods', match: (p) => p.category === 'God Artworks' },
+  { key: 'divine', title: 'Divine art', all: 'All divine art', match: (p) => p.category === 'Religious Artworks' },
   { key: 'zodiac', title: 'Zodiac', all: 'All zodiac', match: (p) => p.category === 'Astrological Artworks' },
-  { key: 'divine', title: 'Divine', all: 'All divine', match: (p) => p.category === 'God Artworks' },
-  { key: 'sacred', title: 'Sacred', all: 'All sacred', match: (p) => p.category === 'Religious Artworks' },
 ];
 
 const TOP_PROMO_REPEATS = [

@@ -2,9 +2,9 @@ import { canvas3q } from '../utils/mockups';
 import type { Product } from '../types/commerce';
 
 const CATEGORIES = [
-  { key: 'God Artworks', slug: 'divine', label: 'Canvases', title: 'Divine' },
+  { key: 'God Artworks', slug: 'gods', label: 'Canvases', title: 'Gods' },
   { key: 'Astrological Artworks', slug: 'zodiac', label: 'Paintings', title: 'Zodiac' },
-  { key: 'Religious Artworks', slug: 'sacred', label: 'Wall Art', title: 'Sacred' },
+  { key: 'Religious Artworks', slug: 'divine', label: 'Wall Art', title: 'Divine art' },
 ];
 
 export function CategoryShowcase({ products, onShop }: { products: Product[]; onShop: (collection?: string) => void }) {
