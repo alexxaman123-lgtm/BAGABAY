@@ -459,3 +459,32 @@
 .lt [class*="bg-[#231519]"] [class*="text-[#FFD3D2]"], .lt [class*="bg-[#231519]"][class*="text-[#FFD3D2]"] { color:var(--wine)!important; }
 .lt button[aria-label^="Close"][class] { background-color:transparent!important; color:#f7f2e9!important; }
 .lt.lt button[aria-label^="Close"][class][class] { background-color:transparent!important; }
+
+/* Motion pass */
+.gallery-hero h1 .ln { display:block; overflow:hidden; padding:0 .08em .14em; margin-bottom:-.14em; }
+.gallery-hero h1 .ln > span { display:inline-block; will-change:transform; }
+.brand-statement h2 .mw { display:inline-block; }
+.canvas-story { background:var(--paper); border-top:1px solid var(--line); }
+.canvas-story-pin { min-height:100vh; min-height:100svh; max-width:1280px; margin:auto; padding:80px 48px 40px; display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:48px; }
+.canvas-story-copy { position:relative; min-height:260px; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:28px; }
+.canvas-story-copy h2 { font:600 clamp(34px,4.6vw,64px)/1.02 var(--font-display); letter-spacing:-.03em; color:var(--ink); }
+.canvas-story-copy h2[data-line] { position:absolute; left:0; top:0; }
+.canvas-story-copy h2[data-line]:nth-of-type(1) { position:relative; }
+.canvas-story-copy .premium-button { margin-top:8px; }
+.canvas-story-stage { position:relative; aspect-ratio:4/5; max-height:76svh; justify-self:center; width:100%; max-width:560px; background:var(--paper-deep); overflow:hidden; }
+.story-stage { position:absolute; inset:0; display:grid; place-items:center; background:var(--paper-deep); }
+.story-flat img, .story-angle img { width:84%; height:84%; object-fit:contain; }
+.story-flat img { width:70%; height:auto; max-height:80%; box-shadow:0 18px 40px #30292522; }
+.story-room img { width:100%; height:100%; object-fit:cover; }
+@media(max-width:900px) {
+  .canvas-story-pin { grid-template-columns:1fr; padding:76px 20px 28px; gap:22px; align-content:center; }
+  .canvas-story-copy { min-height:140px; gap:16px; order:2; }
+  .canvas-story-copy h2 { font-size:clamp(28px,8vw,40px); }
+  .canvas-story-stage { max-height:52svh; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .canvas-story-pin { min-height:0; padding:64px 20px; }
+  .canvas-story-copy h2[data-line] { position:static; }
+  .canvas-story-copy h2[data-line]:not(:first-of-type) { display:none; }
+  .story-flat, .story-room { display:none; }
+}

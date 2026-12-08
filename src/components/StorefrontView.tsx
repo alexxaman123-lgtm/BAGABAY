@@ -24,6 +24,8 @@ import { GalleryHero } from './GalleryHero';
 import { CategoryShowcase } from './CategoryShowcase';
 import { ProductRail } from './ProductRail';
 import { ReviewsMarquee } from './ReviewsMarquee';
+import { CanvasStory } from './CanvasStory';
+import { useHomeMotion } from './motion/useHomeMotion';
 import { CartCheckoutDrawer } from './CartCheckoutDrawer';
 import { AccountDrawer, SearchOverlay } from './AccountSearchOverlays';
 import { ShopCatalogModal } from './ShopCatalogModal';
@@ -63,6 +65,7 @@ const TOP_PROMO_REPEATS = [
 
 function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavigateProduct, onNavigateShop, onNavigateHome, onNavigatePage }: StorefrontViewProps) {
   const { scrollToTarget } = useSmoothScroll();
+  useHomeMotion(page === 'home');
 
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
@@ -602,6 +605,8 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
         />
 
         <CategoryShowcase products={activeProducts} onShop={onNavigateShop} />
+
+        <CanvasStory products={activeProducts} onShop={onNavigateShop} />
 
         <div id="featured-artworks">
           {RAILS.map((rail) => (
