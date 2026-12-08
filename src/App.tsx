@@ -38,13 +38,24 @@ export default function App() {
   }, []);
   useEffect(() => { fetchProducts(); }, [fetchProducts]);
   useEffect(() => {
-    const pop = () => { setRoute(resolve(window.location.pathname)); window.scrollTo({ top: 0, behavior: 'auto' }); };
+    // Back/forward inside the site restores the exact scroll spot saved on that history entry.
+    let t = 0;
+    const save = () => { window.clearTimeout(t); t = window.setTimeout(() => { try { window.history.replaceState({ ...(window.history.state ?? {}), y: window.scrollY }, ''); } catch { /* ignore */ } }, 200); };
+    const pop = (e: PopStateEvent) => {
+      setRoute(resolve(window.location.pathname));
+      const y = typeof e.state?.y === 'number' ? e.state.y : 0;
+      let tries = 0;
+      const apply = () => { window.scrollTo({ top: y, behavior: 'auto' }); if (Math.abs(window.scrollY - y) > 2 && tries++ < 25) window.setTimeout(apply, 40); };
+      requestAnimationFrame(() => requestAnimationFrame(apply));
+    };
+    window.addEventListener('scroll', save, { passive: true });
     window.addEventListener('popstate', pop);
-    return () => window.removeEventListener('popstate', pop);
+    return () => { window.removeEventListener('popstate', pop); window.removeEventListener('scroll', save); window.clearTimeout(t); };
   }, []);
   useEffect(() => { updatePageSeo(window.location.pathname, products); }, [route, products]);
   const navigate = useCallback((target: Route) => {
     const path = target.kind === 'product' ? productPath(target) : target.kind === 'info' ? INFO_PAGES[target.slug].path : target.kind === 'admin' ? '/admin' : target.kind === 'shop' ? (target.collection ? `/shop?c=${encodeURIComponent(target.collection)}` : '/shop') : '/';
+    try { window.history.replaceState({ ...(window.history.state ?? {}), y: window.scrollY }, ''); } catch { /* ignore */ }
     if (window.location.pathname + window.location.search !== path) window.history.pushState({}, '', path);
     setRoute(target);
     window.scrollTo({ top: 0, behavior: 'auto' });

@@ -51,7 +51,7 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
     const s0 = sec.current;
     if (!s0) return;
     const w = s0.querySelector('img.intro-wall') as HTMLImageElement | null;
-    const ok = () => s0.classList.add('wall-ok');
+    const ok = () => { s0.classList.add('wall-ok'); requestAnimationFrame(() => requestAnimationFrame(() => (window as unknown as { __bbCoverOff?: () => void }).__bbCoverOff?.())); };
     if (!w || (w.complete && w.naturalWidth)) ok(); else { w.addEventListener('load', ok); w.addEventListener('error', ok); }
     const t = window.setTimeout(ok, 3000);
     return () => { window.clearTimeout(t); w?.removeEventListener('load', ok); w?.removeEventListener('error', ok); };
