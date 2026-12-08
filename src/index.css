@@ -593,3 +593,7 @@ body { background:var(--paper); }
 .pay-shine:disabled::after { animation:none; opacity:0; }
 @keyframes payShine { 0%{transform:translate3d(-130%,0,0) skewX(-18deg)} 55%,100%{transform:translate3d(360%,0,0) skewX(-18deg)} }
 @media (prefers-reduced-motion:reduce){ .pay-shine::after{ animation:none; opacity:0; } }
+
+/* Phones: the wall art is 9:16, so on a short viewport it was narrower than the screen and left strips at the sides. Make the scene at least as wide as the screen. */
+@media (max-width:700px) { .intro-hero { --SH:max(clamp(560px,100vh,900px), calc(100vw*1.7778)); } }
+@supports (height:100svh) { @media (max-width:700px) { .intro-hero { --SH:max(clamp(560px,100svh,900px), calc(100vw*1.7778)); } } }

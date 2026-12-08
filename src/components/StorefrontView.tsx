@@ -447,10 +447,10 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
                 e.preventDefault();
                 onNavigateHome();
               }}
-              className="inline-flex items-center gap-1.5 font-display text-xl sm:text-2xl font-extrabold uppercase tracking-[0.02em] leading-none text-[#F7F2E9] hover:text-[#D8BE91] transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2.5 font-display text-xl sm:text-2xl font-extrabold uppercase tracking-[0.02em] leading-none text-[#F7F2E9] hover:text-[#D8BE91] transition-colors whitespace-nowrap shrink-0"
             >
-              <span>BagaBay</span>
-              <FourPointStar className="w-3.5 h-3.5 shrink-0" fill="#D8BE91" />
+              <span className="pr-0.5">BagaBay</span>
+              <FourPointStar className="w-3 h-3 shrink-0" fill="#D8BE91" />
             </a>
           </div>
 
