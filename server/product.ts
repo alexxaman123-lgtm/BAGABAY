@@ -58,8 +58,8 @@ export function parseProductBody(
   for (const size of sizes) {
     const incoming = rawVariants[size] || {};
     const priceNum = Number(incoming.priceInr);
-    if (!Number.isFinite(priceNum) || priceNum < 99 || priceNum > 99999) {
-      return { error: `Price for ${PRINT_SIZE_SPECS[size].label} must be between ₹99 and ₹99,999.` };
+    if (!Number.isInteger(priceNum) || priceNum < 1 || priceNum > 99999) {
+      return { error: `Price for ${PRINT_SIZE_SPECS[size].label} must be a whole rupee amount between ₹1 and ₹99,999.` };
     }
     const inputSku = incoming.qikinkSku;
     const cleanedSku = sanitizeSku(inputSku);
