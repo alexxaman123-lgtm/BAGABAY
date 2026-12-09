@@ -420,7 +420,7 @@ export function AdminProductModal({
                     <input
                       id={`price-${sizeKey}`}
                       type="number"
-                      min={99}
+                      min={1}
                       max={99999}
                       required
                       value={variants[sizeKey].priceInr}
