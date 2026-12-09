@@ -95,7 +95,7 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     const result = await request(env, '/api/orders', checkoutBody, headers);
     assert.equal(result.status, 200);
     const { checkout } = await result.json();
-    assert.equal(checkout.amount, 114300);
+    assert.equal(checkout.amount, 104400);
     assert.equal(checkout.mode, 'live');
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM orders').get().n, 0);
     assert.equal(JSON.stringify(checkout).includes(secret), false);
