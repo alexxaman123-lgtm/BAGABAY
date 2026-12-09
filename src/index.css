@@ -600,13 +600,13 @@ body { background:var(--paper); }
 
 /* Computer screens: a wide wall scene fills the window, the copy sits on the wall at the left, the canvas hangs above the console on the right. */
 @media (min-width:901px) {
-  .intro-hero { --SH:clamp(600px,90vh,900px); --P:clamp(190px,calc(var(--SH)*.31),300px); }
+  .intro-hero { --SH:clamp(600px,90vh,900px); --P:clamp(190px,calc(var(--SH)*.30),290px); }
   .intro-scene-in { left:0; width:100%; margin-left:0; }
   .intro-scene-in picture { display:contents; }
   .intro-wall { object-position:50% 45%; }
-  .intro-art { left:76%; top:11%; }
-  .intro-nail { left:76%; top:calc(11% + 9px); }
-  .intro-boxbox { left:76%; }
+  .intro-art { left:84.5%; top:9%; }
+  .intro-nail { left:84.5%; top:calc(9% + 9px); }
+  .intro-boxbox { left:84.5%; }
   .intro-copy { align-items:flex-start; text-align:left; justify-content:center; max-width:min(46vw,560px); padding:0 0 0 clamp(40px,7vw,120px); }
   .intro-copy a { margin-top:clamp(22px,2.4vw,34px); }
   .intro-hero h1 { font-size:clamp(40px,3.9vw,64px); margin-bottom:14px; }
