@@ -20,9 +20,7 @@ import type { CartItem, Order, PrintSizeKey, Product, ShippingAddress } from '..
 import {
   calculateOrderTotals,
   DISCOUNT_TIERS,
-  FLAT_SHIPPING_INR,
   formatInr,
-  FREE_SHIPPING_THRESHOLD_INR,
   PRINT_SIZE_SPECS,
   validateShippingAddress,
 } from '../utils/commerceRules';
@@ -143,11 +141,7 @@ export function CartCheckoutDrawer({
   const nextTier = DISCOUNT_TIERS.find((t) => subtotal < t.thresholdInr) ?? null;
   const maxThreshold = DISCOUNT_TIERS[DISCOUNT_TIERS.length - 1].thresholdInr;
   const progressPercent = Math.min(100, Math.max(0, (subtotal / maxThreshold) * 100));
-  const shippingSaved =
-    breakdown && breakdown.shippingInr === 0 && breakdown.subtotalInr >= FREE_SHIPPING_THRESHOLD_INR
-      ? FLAT_SHIPPING_INR
-      : 0;
-  const totalSaved = (breakdown?.discountInr ?? 0) + shippingSaved;
+  const totalSaved = breakdown?.discountInr ?? 0;
 
   const handleApplyCoupon = (e: FormEvent) => {
     e.preventDefault();
@@ -400,7 +394,7 @@ export function CartCheckoutDrawer({
                     </>
                   ) : (
                     <span className="text-[#D8BE91]">
-                      15% OFF unlocked! Maximum savings &amp; free delivery active.
+                      15% OFF unlocked! Delivery included with every canvas.
                     </span>
                   )}
                 </p>
@@ -593,14 +587,6 @@ export function CartCheckoutDrawer({
                             </span>
                           </div>
                         )}
-                        {shippingSaved > 0 && (
-                          <div className="flex justify-between">
-                            <span>Free Pan-India Delivery</span>
-                            <span className="text-[#D8BE91] font-semibold tabular-nums">
-                              -{formatInr(shippingSaved)}
-                            </span>
-                          </div>
-                        )}
                       </div>
                     )}
                   </div>
@@ -625,7 +611,7 @@ export function CartCheckoutDrawer({
               <div className="bg-[#18181E] border border-[#F7F2E9]/10 rounded-[12px] px-3.5 py-2.5 flex items-center justify-between text-xs">
                 <span className="text-[#F7F2E9]/75">
                   {totalUnits} {totalUnits === 1 ? 'canvas' : 'canvases'} ·{' '}
-                  {breakdown.shippingInr === 0 ? 'Free Delivery' : `Delivery ${formatInr(breakdown.shippingInr)}`}
+                  Delivery included
                 </span>
                 <span className="font-bold text-[#D8BE91] tabular-nums">
                   {formatInr(breakdown.totalInr)}
@@ -851,7 +837,7 @@ export function CartCheckoutDrawer({
                     <div className="flex justify-between">
                       <span>Shipping</span>
                       <span className="tabular-nums text-[#F7F2E9]">
-                        {breakdown.shippingInr === 0 ? 'Free' : formatInr(breakdown.shippingInr)}
+                        Included
                       </span>
                     </div>
                   </div>

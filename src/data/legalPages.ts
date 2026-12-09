@@ -136,7 +136,7 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
       'Clear terms governing your use of BagaBay, original artwork purchases, pricing, and intellectual property.',
     lastUpdated: STORE_LEGAL_ENTITY.lastUpdated,
     summaryPoints: [
-      'All prices are listed in Indian Rupees (INR) inclusive of applicable taxes.',
+      'All prices are listed in Indian Rupees (INR) inclusive of applicable taxes and standard delivery.',
       'Automatic bundle savings (5%, 10%, and 15% off) apply directly in your cart.',
       'All BagaBay artworks and mockups are protected original intellectual property.',
     ],
@@ -157,11 +157,11 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
       {
         heading: '03. Pricing, Auto-Discounts & Payments',
         paragraphs: [
-          'All listed prices are in Indian Rupees (₹ / INR) and are inclusive of applicable GST unless otherwise stated. BagaBay reserves the right to adjust pricing or promotional offers prior to order confirmation.',
+          'All listed prices are in Indian Rupees (₹ / INR) and include applicable GST and standard delivery unless otherwise stated. BagaBay reserves the right to adjust pricing or promotional offers prior to order confirmation.',
         ],
         bullets: [
           'Progressive Cart Discounts: 5% off on orders above ₹999, 10% off on orders above ₹1,499, and 15% off on orders above ₹2,500 apply automatically at checkout without coupon codes.',
-          'Shipping Charges: Free standard shipping at a merchandise subtotal of ₹1,499 or more before discounts. Standard shipping is ₹99 below that amount.',
+          'Shipping Charges: Standard delivery across serviceable locations in India is included in the listed product price. No separate shipping charge is added at checkout.',
           'Payment Modes: We accept online payments through Razorpay, including the methods available in checkout. Cash on Delivery is not available.',
         ],
       },
@@ -199,7 +199,7 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
     lastUpdated: STORE_LEGAL_ENTITY.lastUpdated,
     effectiveDate: POLICY_EFFECTIVE_DATE,
     summaryPoints: [
-      'Free shipping on serviceable orders with a merchandise subtotal of ₹1,499 or more before discounts. Shipping is ₹99 below that amount.',
+      'Standard delivery across serviceable locations in India is included in every listed product price, with no extra shipping charge at checkout.',
       'Estimated dispatch within 2 business days of order confirmation.',
       'After dispatch, allow 3–5 business days for major metros, 5–7 for other cities, or 7–10 for remote locations.',
     ],
@@ -224,12 +224,12 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
       {
         heading: '03. Shipping Charges',
         paragraphs: [
-          'We keep shipping straightforward with zero hidden handling fees:',
+          'Standard delivery is included in every listed product price, with zero hidden handling fees:',
         ],
         bullets: [
-          'Free standard shipping on serviceable orders with a merchandise subtotal of ₹1,499 or more before discounts.',
-          'A flat ₹99 standard shipping charge applies below that subtotal.',
-          'All orders are paid online and qualify for the same transparent shipping rates.',
+          'No separate standard delivery fee is added at checkout for serviceable orders across India.',
+          'The amount due is the product price after any eligible automatic discount.',
+          'All orders are paid online; Cash on Delivery is unavailable.'
         ],
       },
       {
@@ -365,7 +365,7 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
     summaryPoints: [
       'Ready to hang right out of the box — no extra framing required.',
       'Available in 3 proportions: 8×12", 16×20", and 20×30".',
-      'Automatic 5% / 10% / 15% cart discounts plus free shipping above ₹1,499.',
+      'Automatic 5% / 10% / 15% cart discounts; standard delivery is included on every order.',
     ],
     sections: [],
   },
@@ -432,9 +432,9 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'discounts-shipping',
     category: 'Shipping & Delivery',
-    question: 'How do the automatic cart discounts and free shipping work?',
+    question: 'How do automatic cart discounts and delivery work?',
     answer:
-      'Discounts unlock automatically in your cart with zero coupon codes: get 5% off above ₹999, 10% off above ₹1,499, and 15% off above ₹2,500. Standard shipping is free at a merchandise subtotal of ₹1,499 or more before discounts and ₹99 below that amount.',
+      'Discounts unlock automatically in your cart with zero coupon codes: get 5% off above ₹999, 10% off above ₹1,499, and 15% off above ₹2,500. Standard delivery across serviceable locations in India is included in each product price, with no extra shipping charge at checkout.',
   },
   {
     id: 'delivery-time',

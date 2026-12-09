@@ -58,7 +58,7 @@ const RAILS: { key: string; title: string; all: string; match: (p: Product) => b
 
 const TOP_PROMO_REPEATS = [
   'GET 15% OFF ON ORDERS ABOVE ₹2500',
-  'FREE DELIVERY ACROSS INDIA ABOVE ₹1499',
+  'DELIVERY INCLUDED ON EVERY ORDER',
   'GET 15% OFF ON ORDERS ABOVE ₹2500',
   'READY-TO-HANG STRETCHED CANVASES',
   'GET 15% OFF ON ORDERS ABOVE ₹2500',
@@ -779,7 +779,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
                       </a>
                     </li>
                     <li className="pt-1 text-xs text-[#F7F2E9]/55 leading-relaxed">
-                      Free Pan-India delivery above ₹1,499 · 48-hr dispatch · 7-day replacement
+                      Delivery included across India · 48-hr dispatch · 7-day replacement
                     </li>
                   </ul>
                 ),

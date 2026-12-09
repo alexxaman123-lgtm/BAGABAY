@@ -415,7 +415,7 @@ export function AdminProductModal({
                   </div>
                   <div className="col-span-4">
                     <label htmlFor={`price-${sizeKey}`} className="block text-[11px] text-neutral-600 mb-0.5">
-                      Price (₹)
+                      Price (₹, delivery included)
                     </label>
                     <input
                       id={`price-${sizeKey}`}

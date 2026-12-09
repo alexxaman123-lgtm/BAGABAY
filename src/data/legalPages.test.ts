@@ -50,7 +50,8 @@ test('all 7 BagaBay policy and info pages ship complete, consistent compliance c
 
   const shippingText = JSON.stringify(INFO_PAGES['shipping-policy']);
   assert.match(shippingText, /48 business hours/i);
-  assert.match(shippingText, /₹1,499/);
+  assert.match(shippingText, /included in every listed product price/i);
+  assert.doesNotMatch(shippingText, /₹99/);
 
   const refundText = JSON.stringify(INFO_PAGES['refund-policy']);
   assert.match(refundText, /7 calendar days/i);

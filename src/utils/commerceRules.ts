@@ -63,8 +63,6 @@ export const DISCOUNT_TIERS: DiscountTier[] = [
 
 export const BUNDLE_DISCOUNT_THRESHOLD_INR = 2500;
 export const BUNDLE_DISCOUNT_RATE = 0.15;
-export const FREE_SHIPPING_THRESHOLD_INR = 1499;
-export const FLAT_SHIPPING_INR = 99;
 
 export function getActiveDiscountTier(subtotalInr: number): DiscountTier | null {
   let active: DiscountTier | null = null;
@@ -146,9 +144,9 @@ export function calculateOrderTotals(
   const activeTier = getActiveDiscountTier(subtotalInr);
   const discountRate = activeTier ? activeTier.rate : 0;
   const discountInr = activeTier ? Math.round(subtotalInr * activeTier.rate) : 0;
-  const afterDiscount = subtotalInr - discountInr;
-  const shippingInr = subtotalInr >= FREE_SHIPPING_THRESHOLD_INR ? 0 : FLAT_SHIPPING_INR;
-  const totalInr = afterDiscount + shippingInr;
+  // Listed product prices include delivery; never add a separate shipping charge.
+  const shippingInr = 0;
+  const totalInr = subtotalInr - discountInr;
 
   return {
     items,
