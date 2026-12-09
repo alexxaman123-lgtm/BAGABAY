@@ -108,11 +108,11 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
             <img className="ib ib-shut" src="/assets/intro/box-shut.webp" alt="" decoding="async" />
           </div>
         </div>
-        <div className="gallery-hero-copy intro-copy">
+      </div>
+      <div className="gallery-hero-copy intro-copy">
         <h1><span className="ln"><span>Sacred art.</span></span><span className="ln"><span><em>Beautiful spaces.</em></span></span></h1>
         <p className="hero-offer">Canvases <i>·</i> Paintings <i>·</i> Wall Art</p>
         <a href="/shop" className="premium-button" onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); onShopNow(); } }}>Shop now <ArrowRight size={17} /></a>
-        </div>
       </div>
     </section>
   );
