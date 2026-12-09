@@ -92,7 +92,10 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
     <section ref={sec} className="intro-hero" aria-label="BagaBay canvas art collection">
       <div className="intro-scene">
         <div className="intro-scene-in">
-          <img className="intro-wall" src="/assets/intro/wall.webp" alt="" aria-hidden="true" decoding="async" fetchPriority="high" />
+          <picture>
+            <source media="(min-width:901px)" srcSet="/assets/intro/wall-wide.webp" />
+            <img className="intro-wall" src="/assets/intro/wall.webp" alt="" aria-hidden="true" decoding="async" fetchPriority="high" />
+          </picture>
           <i className="intro-nail" aria-hidden="true" />
           {p && (
             <a ref={art} href={productPath(p)} className="intro-art" style={{ ['--art' as string]: `url(${p.imageUrl})` }} aria-label={p.title} onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); onSelectProduct(p); } }}>
