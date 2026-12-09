@@ -2,7 +2,8 @@
 <html lang="en">
   <head>
     <script>try{history.scrollRestoration='manual';if(location.pathname==='/'){scrollTo(0,0);}}catch(e){}</script>
-    <link rel="preload" as="image" href="/assets/intro/wall.webp" type="image/webp" />
+    <link rel="preload" as="image" href="/assets/intro/wall.webp" type="image/webp" media="(max-width:900px)" />
+    <link rel="preload" as="image" href="/assets/intro/wall-wide.webp" type="image/webp" media="(min-width:901px)" />
     <style>#bb-cover{position:fixed;inset:0;z-index:2147483000;background:#e9dfcb;opacity:1;transition:opacity .25s ease}#bb-cover.off{opacity:0;pointer-events:none}</style>
     <script>try{if(location.pathname==='/'&&!/[?&]intro=0/.test(location.search)){var d=document.createElement('div');d.id='bb-cover';d.setAttribute('aria-hidden','true');(document.body||document.documentElement).appendChild(d);var done=function(){d.className='off';setTimeout(function(){d.remove()},400)};window.__bbCoverOff=done;setTimeout(done,4000)}}catch(e){}</script>
     <meta charset="UTF-8" />

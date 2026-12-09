@@ -568,8 +568,8 @@ body { background:var(--paper); }
 @keyframes introArt {
   0%,7%{visibility:hidden;transform:perspective(720px) translate3d(0,var(--dy),0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
   8%,24%{visibility:visible;transform:perspective(720px) translate3d(0,var(--dy),0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
-  46%{transform:perspective(720px) translate3d(0,calc(var(--dy) - var(--rise)),0) translate3d(0,calc(var(--PH)/2),0) rotateY(-52deg) rotateX(4deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
-  62%{transform:perspective(720px) translate3d(0,calc(var(--dy) - var(--rise) - 10px),0) translate3d(0,calc(var(--PH)/2),0) rotateY(-34deg) rotateX(3deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
+  46%{transform:perspective(720px) translate3d(0,calc(var(--dy) - min(var(--rise),var(--dy))),0) translate3d(0,calc(var(--PH)/2),0) rotateY(-52deg) rotateX(4deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
+  62%{transform:perspective(720px) translate3d(0,calc(var(--dy) - min(var(--rise),var(--dy)) - 10px),0) translate3d(0,calc(var(--PH)/2),0) rotateY(-34deg) rotateX(3deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
   82%{transform:perspective(720px) translate3d(0,0px,0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
   90%{transform:perspective(720px) translate3d(0,0px,0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(1deg)}
   96%{transform:perspective(720px) translate3d(0,0px,0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(-.6deg)}
@@ -598,17 +598,23 @@ body { background:var(--paper); }
 @media (max-width:700px) { .intro-hero { --SH:max(clamp(560px,100vh,900px), calc(100vw*1.7778)); } }
 @supports (height:100svh) { @media (max-width:700px) { .intro-hero { --SH:max(clamp(560px,100svh,900px), calc(100vw*1.7778)); } } }
 
-/* Computer screens: the copy sits on the paper at the left and the wall scene fills a full-height panel on the right. */
+/* Computer screens: a wide wall scene fills the window, the copy sits on the wall at the left, the canvas hangs above the console on the right. */
 @media (min-width:901px) {
-  .intro-hero { --SH:clamp(600px,86vh,880px); --P:min(calc(var(--SW)*.40),250px); display:grid; grid-template-columns:minmax(0,1fr) min(calc(var(--SH)*.5625),52vw); align-items:stretch; background:var(--paper); }
-  .intro-scene { grid-column:2; grid-row:1; height:var(--SH); }
-  .intro-copy { grid-column:1; grid-row:1; position:static; inset:auto; align-items:flex-start; text-align:left; padding:0 clamp(40px,6vw,110px); justify-content:center; }
+  .intro-hero { --SH:clamp(600px,90vh,900px); --P:clamp(190px,calc(var(--SH)*.31),300px); }
+  .intro-scene-in { left:0; width:100%; margin-left:0; }
+  .intro-scene-in picture { display:contents; }
+  .intro-wall { object-position:50% 45%; }
+  .intro-art { left:76%; top:11%; }
+  .intro-nail { left:76%; top:calc(11% + 9px); }
+  .intro-boxbox { left:76%; }
+  .intro-copy { align-items:flex-start; text-align:left; justify-content:center; max-width:min(46vw,560px); padding:0 0 0 clamp(40px,7vw,120px); }
   .intro-copy a { margin-top:clamp(22px,2.4vw,34px); }
-  .intro-hero h1 { font-size:clamp(42px,4.1vw,68px); margin-bottom:14px; }
+  .intro-hero h1 { font-size:clamp(40px,3.9vw,64px); margin-bottom:14px; }
   .intro-copy .hero-offer { font-size:13px; letter-spacing:.24em; }
-  .intro-copy h1, .intro-copy .hero-offer { text-shadow:none; }
+  .intro-copy h1, .intro-copy .hero-offer { text-shadow:0 1px 22px rgba(247,242,233,.95), 0 0 3px rgba(247,242,233,.75); }
+  .intro-scene::before { display:none; }
 }
-@supports (height:100svh) { @media (min-width:901px) { .intro-hero { --SH:clamp(600px,86svh,880px); } } }
+@supports (height:100svh) { @media (min-width:901px) { .intro-hero { --SH:clamp(600px,90svh,900px); } } }
 
 /* Hold copy and painting until the wall picture is ready (no text flash) */
 .intro-hero:not(.wall-ok) .intro-copy, .intro-hero:not(.wall-ok) .intro-art, .intro-hero:not(.wall-ok) .intro-nail { visibility:hidden; }
