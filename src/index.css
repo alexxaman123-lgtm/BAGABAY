@@ -598,6 +598,18 @@ body { background:var(--paper); }
 @media (max-width:700px) { .intro-hero { --SH:max(clamp(560px,100vh,900px), calc(100vw*1.7778)); } }
 @supports (height:100svh) { @media (max-width:700px) { .intro-hero { --SH:max(clamp(560px,100svh,900px), calc(100vw*1.7778)); } } }
 
+/* Computer screens: the copy sits on the paper at the left and the wall scene fills a full-height panel on the right. */
+@media (min-width:901px) {
+  .intro-hero { --SH:clamp(600px,86vh,880px); --P:min(calc(var(--SW)*.40),250px); display:grid; grid-template-columns:minmax(0,1fr) min(calc(var(--SH)*.5625),52vw); align-items:stretch; background:var(--paper); }
+  .intro-scene { grid-column:2; grid-row:1; height:var(--SH); }
+  .intro-copy { grid-column:1; grid-row:1; position:static; inset:auto; align-items:flex-start; text-align:left; padding:0 clamp(40px,6vw,110px); justify-content:center; }
+  .intro-copy a { margin-top:clamp(22px,2.4vw,34px); }
+  .intro-hero h1 { font-size:clamp(42px,4.1vw,68px); margin-bottom:14px; }
+  .intro-copy .hero-offer { font-size:13px; letter-spacing:.24em; }
+  .intro-copy h1, .intro-copy .hero-offer { text-shadow:none; }
+}
+@supports (height:100svh) { @media (min-width:901px) { .intro-hero { --SH:clamp(600px,86svh,880px); } } }
+
 /* Hold copy and painting until the wall picture is ready (no text flash) */
 .intro-hero:not(.wall-ok) .intro-copy, .intro-hero:not(.wall-ok) .intro-art, .intro-hero:not(.wall-ok) .intro-nail { visibility:hidden; }
 .intro-hero.pre .intro-copy { opacity:0; }
@@ -614,6 +626,16 @@ body { background:var(--paper); }
 .storefront-shell.intro-home:not(.hero-solid) > header a.font-display { text-shadow:0 1px 6px rgba(20,10,4,.5); }
 .storefront-shell.intro-home.hero-solid > header { background:rgba(255,255,255,.98) !important; border-bottom-color:#30292514; }
 .storefront-shell.intro-home.hero-solid > header, .storefront-shell.intro-home.hero-solid > header a.font-display, .storefront-shell.intro-home.hero-solid > header button { color:#1b1612; }
+
+/* Computer screens: the hero copy sits on paper, so the header stays ink-dark there (it goes white-on-white otherwise). */
+@media (min-width:901px) {
+  .storefront-shell.intro-home:not(.hero-solid) > header,
+  .storefront-shell.intro-home:not(.hero-solid) > header [class*="text-[#F7F2E9]"],
+  .storefront-shell.intro-home:not(.hero-solid) > header a.font-display,
+  .storefront-shell.intro-home:not(.hero-solid) > header button { color:#1b1612; }
+  .storefront-shell.intro-home:not(.hero-solid) > header svg { filter:none; }
+  .storefront-shell.intro-home:not(.hero-solid) > header a.font-display { text-shadow:none; }
+}
 
 /* Story stage 1: the artwork hung on the same wall as the hero. Soft shadow, thin visible sides, nail hidden behind the canvas. */
 .story-wall { display:block; background:#e9dfcb; }
