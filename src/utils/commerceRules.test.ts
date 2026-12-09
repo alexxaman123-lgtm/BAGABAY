@@ -59,18 +59,18 @@ const sampleProducts: Product[] = [
   },
 ];
 
-test('calculateOrderTotals applies shipping below ₹1499 and no discount below ₹2500', () => {
+test('calculateOrderTotals includes delivery in the listed price below ₹1499', () => {
   const result = calculateOrderTotals(
     [{ productId: 'prod-leo', size: '8x12', quantity: 1 }],
     sampleProducts
   );
   assert.equal(result.subtotalInr, 599);
   assert.equal(result.discountInr, 0);
-  assert.equal(result.shippingInr, 99);
-  assert.equal(result.totalInr, 698);
+  assert.equal(result.shippingInr, 0);
+  assert.equal(result.totalInr, 599);
 });
 
-test('calculateOrderTotals applies 15% bundle discount above ₹2500 and free shipping', () => {
+test('calculateOrderTotals applies 15% bundle discount without an extra shipping charge', () => {
   const result = calculateOrderTotals(
     [{ productId: 'prod-leo', size: '20x30', quantity: 2 }],
     sampleProducts
@@ -90,7 +90,8 @@ test('calculateOrderTotals applies progressive 5% (₹999) and 10% (₹1499) aut
   assert.equal(tier5.subtotalInr, 1299);
   assert.equal(tier5.discountRate, 0.05);
   assert.equal(tier5.discountInr, 65);
-  assert.equal(tier5.shippingInr, 99);
+  assert.equal(tier5.shippingInr, 0);
+  assert.equal(tier5.totalInr, 1234);
 
   const tier10 = calculateOrderTotals(
     [{ productId: 'prod-leo', size: '20x30', quantity: 1 }],
@@ -101,6 +102,24 @@ test('calculateOrderTotals applies progressive 5% (₹999) and 10% (₹1499) aut
   assert.equal(tier10.discountInr, 200);
   assert.equal(tier10.shippingInr, 0);
   assert.equal(tier10.totalInr, 1799);
+});
+
+test('calculateOrderTotals charges exactly ₹1 for a ₹1 canvas', () => {
+  const canvas: Product = {
+    ...sampleProducts[0],
+    variants: {
+      ...sampleProducts[0].variants,
+      '8x12': { ...sampleProducts[0].variants['8x12'], priceInr: 1 },
+    },
+  };
+  const result = calculateOrderTotals(
+    [{ productId: canvas.id, size: '8x12', quantity: 1 }],
+    [canvas]
+  );
+  assert.equal(result.subtotalInr, 1);
+  assert.equal(result.discountInr, 0);
+  assert.equal(result.shippingInr, 0);
+  assert.equal(result.totalInr, 1);
 });
 
 test('generateQikinkOrderNumber stays strictly <= 15 characters', () => {
