@@ -597,7 +597,7 @@ export function CartCheckoutDrawer({
 
           {/* STEP 2: ONE-STEP EXPRESS CHECKOUT (ALL SHIPPING + PAYMENT ON ONE SCREEN) */}
           {step === 'checkout' && breakdown && (
-            <form id="checkout-form" onSubmit={handlePlaceOrder} className="space-y-3.5">
+            <form id="checkout-form" autoComplete="on" onSubmit={handlePlaceOrder} className="space-y-3.5">
               {error && (
                 <div
                   role="alert"
@@ -625,6 +625,7 @@ export function CartCheckoutDrawer({
                   </label>
                   <input
                     id="checkout-first-name"
+                    name="given-name" autoComplete="given-name" autoCapitalize="words"
                     type="text"
                     required
                     maxLength={60}
@@ -640,6 +641,7 @@ export function CartCheckoutDrawer({
                   </label>
                   <input
                     id="checkout-last-name"
+                    name="family-name" autoComplete="family-name" autoCapitalize="words"
                     type="text"
                     required
                     maxLength={60}
@@ -658,9 +660,10 @@ export function CartCheckoutDrawer({
                   </label>
                   <input
                     id="checkout-phone"
+                    name="tel" autoComplete="tel" inputMode="tel"
                     type="tel"
                     required
-                    maxLength={15}
+                    maxLength={20}
                     value={address.phone}
                     onChange={(e) => setAddress({ ...address, phone: e.target.value })}
                     placeholder="9876543210"
@@ -673,6 +676,7 @@ export function CartCheckoutDrawer({
                   </label>
                   <input
                     id="checkout-email"
+                    name="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false}
                     type="email"
                     required
                     maxLength={120}
@@ -690,6 +694,7 @@ export function CartCheckoutDrawer({
                 </label>
                 <input
                   id="checkout-address1"
+                  name="address-line1" autoComplete="address-line1" autoCapitalize="words"
                   type="text"
                   required
                   maxLength={160}
@@ -706,6 +711,7 @@ export function CartCheckoutDrawer({
                 </label>
                 <input
                   id="checkout-address2"
+                  name="address-line2" autoComplete="address-line2" autoCapitalize="words"
                   type="text"
                   maxLength={120}
                   value={address.address2}
@@ -722,6 +728,7 @@ export function CartCheckoutDrawer({
                   </label>
                   <input
                     id="checkout-city"
+                    name="address-level2" autoComplete="address-level2" autoCapitalize="words"
                     type="text"
                     required
                     maxLength={80}
@@ -737,6 +744,7 @@ export function CartCheckoutDrawer({
                   </label>
                   <input
                     id="checkout-province"
+                    name="address-level1" autoComplete="address-level1" autoCapitalize="words"
                     type="text"
                     required
                     maxLength={80}
@@ -752,9 +760,10 @@ export function CartCheckoutDrawer({
                   </label>
                   <input
                     id="checkout-zip"
+                    name="postal-code" autoComplete="postal-code" inputMode="numeric"
                     type="text"
                     required
-                    maxLength={6}
+                    maxLength={8}
                     value={address.zip}
                     onChange={(e) => setAddress({ ...address, zip: e.target.value })}
                     placeholder="400050"
