@@ -1,6 +1,6 @@
 import type { Product } from '../src/types/commerce';
 import { FAQ_ITEMS, INFO_PAGES } from '../src/data/legalPages';
-import { escapeHtml as e, pageSeo, productPath, scriptJson } from '../src/utils/seo';
+import { escapeHtml as e, pageSeo, productPath, scriptJson, SHOP_INTRO } from '../src/utils/seo';
 
 // The initial HTML carries crawlable content and metadata. React replaces the
 // first render once its bundle loads, using the same active catalog snapshot.
@@ -15,7 +15,7 @@ export function renderSeoHtml(template: string, pathname: string, products: Prod
   } else if (seo.info) {
     const p=seo.info;
     body='<h1>' + e(p.title) + '</h1><p>' + e(p.subtitle) + '</p>' + (p.effectiveDate ? '<p>Effective date: ' + e(p.effectiveDate) + '</p>' : '') + '<ul>' + p.summaryPoints.map(x => '<li>' + e(x) + '</li>').join('') + '</ul>' + p.sections.map(s => '<section><h2>' + e(s.heading) + '</h2>' + s.paragraphs.map(x => '<p>' + e(x) + '</p>').join('') + (s.bullets ? '<ul>' + s.bullets.map(x => '<li>' + e(x) + '</li>').join('') + '</ul>' : '') + '</section>').join('');
-  } else if (!seo.noindex) body='<h1>' + (seo.path === '/shop' ? 'Original canvas wall art' : 'Sacred art. Beautiful spaces.') + '</h1><p>' + e(seo.description) + '</p><ul>' + links + '</ul>';
+  } else if (!seo.noindex) body='<h1>' + (seo.path === '/shop' ? 'Original canvas wall art' : 'Sacred art. Beautiful spaces.') + '</h1><p>' + e(seo.path === '/shop' ? SHOP_INTRO : seo.description) + '</p><ul>' + links + '</ul>';
   else if (seo.notFound) body='<h1>Page not found</h1><p>This artwork or page is no longer available.</p><a href="/shop">Explore all canvases</a>';
   if (seo.info?.slug === 'faq') body += FAQ_ITEMS.map(faq => '<section><h2>' + e(faq.question) + '</h2><p>' + e(faq.answer) + '</p></section>').join('');
   const tags=[
