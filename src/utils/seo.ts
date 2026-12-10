@@ -6,7 +6,18 @@ export const SITE_URL = 'https://bagabay.com';
 // the same description on both pages is a duplicate signal, and Search Console reports the weaker
 // page as "Crawled - currently not indexed".
 export const HOME_DESCRIPTION = 'Original devotional, Vastu and Indian folk canvas art. Explore gallery-wrapped stretched canvases, beautiful room previews and three sizes, delivered ready to hang across India.';
-export const SHOP_DESCRIPTION = 'Shop every BagaBay canvas in one place: devotional, Vastu and Indian folk wall art, gallery-wrapped and hand-stretched in three ready-to-hang sizes, with a room preview of each piece.';
+export const SHOP_DESCRIPTION = 'Shop original devotional, Vastu and Indian folk canvas wall art. Gallery-wrapped on 380 GSM canvas, hand-stretched, ready to hang, delivered across India.';
+// The visible intro paragraph on /shop, also used in the crawlable first render.
+export const SHOP_INTRO = 'Every canvas here is designed in our own studio and printed to order, so the piece you see is the piece that arrives. Devotional portraits of Shiva, Ganesha, Krishna and the goddesses sit alongside Vastu horse paintings, Madhubani and Pichwai folk work, and a few modern pieces for rooms that want something quieter. Each design comes gallery-wrapped on 380 GSM canvas over solid pinewood, hand-stretched and ready to hang, in three sizes from 8×12 to 20×30 inches, with a room preview so you can see it on a wall before you order.';
+// A product's description is also its search snippet, where only the first sentence or so is
+// shown. Keep the full paragraph on the page and in the structured data, and publish a
+// complete opening sentence as the meta description.
+export function snippet(text: string, limit = 180): string {
+  if (text.length <= limit) return text;
+  const first = /^.{40,}?[.!?](?=\s|$)/.exec(text);
+  if (first && first[0].length <= limit) return first[0];
+  return text.slice(0, limit - 1).replace(/[\s,;:]+\S*$/, '') + '…';
+}
 export const productPath = (product: Pick<Product,'slug'>) => '/products/' + encodeURIComponent(product.slug);
 export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!));
 export const scriptJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
@@ -25,7 +36,7 @@ export function pageSeo(pathname: string, products: Product[]) {
   const canonicalPath = product ? productPath(product) : info?.path ?? path;
   const url = SITE_URL + canonicalPath;
   const title = product ? product.title + ' | BagaBay' : info ? info.title + ' | BagaBay' : admin ? 'Admin CRM | BagaBay' : notFound ? 'Page not found | BagaBay' : path === '/shop' ? 'Shop Original Canvas Wall Art | BagaBay' : 'BagaBay | Sacred Art. Beautiful Spaces.';
-  const description = product?.description ?? info?.subtitle ?? (path === '/shop' ? SHOP_DESCRIPTION : HOME_DESCRIPTION);
+  const description = product ? snippet(product.description) : info?.subtitle ?? (path === '/shop' ? SHOP_DESCRIPTION : HOME_DESCRIPTION);
   const image = publicImage(product?.roomMockupUrl || product?.imageUrl || active[0]?.roomMockupUrl || active[0]?.imageUrl);
   const schema: Record<string,unknown>[] = [];
   if (product) {
