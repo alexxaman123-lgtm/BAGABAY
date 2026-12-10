@@ -336,7 +336,10 @@ export default {
       }
       if (path !== '/api' && !path.startsWith('/api/')) {
         if (!['GET','HEAD'].includes(request.method)) return env.ASSETS.fetch(request);
-        if (path === '/robots.txt') return new Response(request.method === 'HEAD' ? null : 'User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: ' + SITE_URL + '/sitemap.xml\n', { headers: { 'Content-Type':'text/plain; charset=utf-8', 'Cache-Control':'public, max-age=300' } });
+        // /admin is deliberately not disallowed. Every admin page already sends noindex (meta tag and
+        // X-Robots-Tag), but a robots.txt block stops Google from ever seeing that noindex, so an admin
+        // URL that was crawled earlier stays indexed. Crawlable + noindex is what removes it.
+        if (path === '/robots.txt') return new Response(request.method === 'HEAD' ? null : 'User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ' + SITE_URL + '/sitemap.xml\n', { headers: { 'Content-Type':'text/plain; charset=utf-8', 'Cache-Control':'public, max-age=300' } });
         if (path === '/sitemap.xml') {
           await initializeDatabase(env.DB);
           return new Response(request.method === 'HEAD' ? null : buildSitemap(await readCatalog(env.DB)), { headers: { 'Content-Type':'application/xml; charset=utf-8', 'Cache-Control':'public, max-age=300' } });

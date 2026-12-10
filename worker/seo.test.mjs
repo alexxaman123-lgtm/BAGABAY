@@ -64,7 +64,22 @@ test('HTML and inline data safely escape catalog text and do not execute script 
 test('robots publishes sitemap, HEAD has no body, and static files are not rewritten as pages',async () => {
   const {get}=await fixture(); const robots=await (await get('/robots.txt')).text();
   assert.match(robots,/Sitemap: https:\/\/bagabay.com\/sitemap.xml/);
-  assert.match(robots,/Disallow: \/admin/);
+  assert.match(robots,/Disallow: \/api\//);
+  // /admin must stay crawlable: its noindex can only be read if robots.txt does not block it.
+  assert.ok(!/Disallow: \/admin/.test(robots));
   for (const path of ['/shop','/sitemap.xml','/robots.txt']) { const response=await get(path,'HEAD'); assert.equal(response.status,200); assert.equal(await response.text(),''); }
   assert.equal(await (await get('/assets/app.js')).text(),'static asset');
+});
+
+test('home and /shop publish separate descriptions with self-referencing canonicals',async () => {
+  const {get}=await fixture();
+  const read=async path => { const html=await (await get(path)).text();
+    return { desc:(html.match(/<meta name="description" content="([^"]*)"/)||[])[1],
+             canonical:(html.match(/<link rel="canonical" href="([^"]*)"/)||[])[1],
+             robots:(html.match(/<meta name="robots" content="([^"]*)"/)||[])[1] }; };
+  const home=await read('/'); const shop=await read('/shop');
+  assert.ok(home.desc&&shop.desc); assert.notEqual(home.desc,shop.desc);
+  assert.equal(home.canonical,'https://bagabay.com/');
+  assert.equal(shop.canonical,'https://bagabay.com/shop');
+  assert.match(home.robots,/index/); assert.match(shop.robots,/index/);
 });
