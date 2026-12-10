@@ -1,4 +1,5 @@
 import { ApiError, json, readBody } from './http';
+import { htmlRedirectTarget, isAssetPath, secureRedirectTarget } from './canonical';
 import { renderSeoHtml } from './seo';
 import { buildSitemap, pageSeo, SITE_URL } from '../src/utils/seo';
 import { checkoutStatus, createPaymentCheckout, paymentWebhook, verifyPayment, type PaymentEnv } from './payments';
@@ -45,6 +46,18 @@ const IMAGE_CONTENT_TYPES = {
   webp: 'image/webp',
 } as const;
 const ORDER_STATUSES: OrderStatus[] = ['pending', 'synced_to_qikink', 'in_production', 'shipped', 'delivered', 'cancelled'];
+const NOT_FOUND_HTML = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Page not found | BagaBay</title><meta name="robots" content="noindex, follow"><meta name="description" content="This artwork or page is no longer available."></head><body><h1>Page not found</h1><p>This artwork or page is no longer available.</p><a href="/shop">Explore all canvases</a></body></html>';
+
+// Cloudflare Pages answers a missing file with the SPA shell, which carries no
+// canonical of its own. Every /page.html or /missing.png would then be a
+// duplicate page Search Console reports as "Duplicate without user-selected
+// canonical", so file paths that are not real assets get a real 404 instead.
+function notFoundResponse(method: string): Response {
+  return new Response(method === 'HEAD' ? null : NOT_FOUND_HTML, {
+    status: 404,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex, follow' },
+  });
+}
 function digest(value: string) {
   return createHash('sha256').update(value).digest();
 }
@@ -314,6 +327,8 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
+    const secure = secureRedirectTarget(url, request.method);
+    if (secure) return Response.redirect(secure, 301);
     const artwork = /^\/uploads\/(artwork-[a-f0-9]{32}\.(png|jpg|webp))$/.exec(path);
     try {
       if (artwork) {
@@ -326,7 +341,13 @@ export default {
           await initializeDatabase(env.DB);
           return new Response(request.method === 'HEAD' ? null : buildSitemap(await readCatalog(env.DB)), { headers: { 'Content-Type':'application/xml; charset=utf-8', 'Cache-Control':'public, max-age=300' } });
         }
-        if (/\.[a-z0-9]+$/i.test(path) || path.startsWith('/assets/') || path.startsWith('/src/') || path.startsWith('/uploads/')) return env.ASSETS.fetch(request);
+        const legacyHtml = htmlRedirectTarget(path);
+        if (legacyHtml) return Response.redirect(new URL(legacyHtml + url.search, url.origin).href, 301);
+        if (isAssetPath(path)) {
+          const asset = await env.ASSETS.fetch(request);
+          if (asset.ok && (asset.headers.get('content-type') ?? '').includes('text/html')) return notFoundResponse(request.method);
+          return asset;
+        }
         await initializeDatabase(env.DB);
         const products=(await readCatalog(env.DB)).filter(p => p.status === 'active');
         const seo=pageSeo(path,products);
