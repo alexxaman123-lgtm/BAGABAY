@@ -56,7 +56,7 @@ export function createInitialProducts(): Product[] {
       id: 'prod-mahadev-dhyana-canvas',
       slug: 'mahadev-dhyana-stretched-canvas',
       title: 'Mahadev Dhyana Stretched Canvas',
-      subtitle: 'Kailash Contemplation & Crescent Moon Edition',
+      subtitle: 'Kailash Contemplation Edition',
       zodiacSign: 'Lord Shiva',
       category: 'God Artworks',
       description:
