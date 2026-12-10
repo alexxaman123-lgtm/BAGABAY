@@ -10,6 +10,7 @@ export function introEnabled(): boolean {
 
 const SCROLL_KEYS = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'End', 'Home']);
 const ANIM_MS = 6400;
+const DESKTOP_ANIM_MS = 3600;
 /** In memory only: set once the intro has started in this page load. Navigating inside the site (product, back, logo) never replays it; a reload or new tab does. */
 let introPlayed = false;
 
@@ -63,29 +64,33 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
     if (introPlayed) return; // came back inside the site: show the hung canvas at once, no animation, no lock
     introPlayed = true;
     s.classList.add('pre'); // hide the hung painting until the animation starts (set before first paint)
-    const unlock = lockScroll(performance.now() + 2500 + ANIM_MS + 1200);
+    const desktop = window.matchMedia('(min-width: 901px)').matches;
+    const duration = desktop ? DESKTOP_ANIM_MS : ANIM_MS;
+    const unlock = lockScroll(performance.now() + 2500 + duration + 1200);
     let started = false;
     const timers: number[] = [];
     const start = () => {
       if (started) return; started = true;
       const a = art.current, b = box.current;
-      if (a && b) {
+      if (a && b && !desktop) {
         const ar = a.getBoundingClientRect(), br = b.getBoundingClientRect();
         // the canvas starts inside the box, standing on the box floor, and travels up to its wall spot
         a.style.setProperty('--dy', `${(br.bottom - br.height * 0.02 - ar.bottom).toFixed(1)}px`);
         a.style.setProperty('--rise', `${(ar.height * 1.08).toFixed(1)}px`);
-        a.addEventListener('animationend', (ev) => { if (ev.animationName === 'introArt') unlock(); });
       }
+      a?.addEventListener('animationend', (ev) => {
+        if (ev.animationName === 'introArt' || ev.animationName === 'desktopArt') unlock();
+      });
       s.classList.remove('pre');
       s.classList.add('go');
-      timers.push(window.setTimeout(unlock, ANIM_MS + 900)); // failsafe: always release shortly after the animation should end
+      timers.push(window.setTimeout(unlock, duration + 900)); // failsafe: always release shortly after the animation should end
     };
     const imgs = Array.from(s.querySelectorAll('img')) as HTMLImageElement[];
     const loaded = Promise.all(imgs.map((i) => (i.complete ? Promise.resolve() : new Promise<void>((r) => { i.onload = i.onerror = () => r(); }))));
     const fonts = (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready ?? Promise.resolve();
     Promise.all([loaded, fonts]).then(() => requestAnimationFrame(start)).catch(start);
     timers.push(window.setTimeout(start, 2500)); // images or fonts stuck: start anyway
-    timers.push(window.setTimeout(unlock, 2500 + ANIM_MS + 1500)); // hard failsafe from mount
+    timers.push(window.setTimeout(unlock, 2500 + duration + 1500)); // hard failsafe from mount
     return () => { timers.forEach(window.clearTimeout); unlock(); s.classList.remove('pre'); };
   }, []);
   return (
@@ -93,7 +98,7 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
       <div className="intro-scene">
         <div className="intro-scene-in">
           <picture>
-            <source media="(min-width:901px)" srcSet="/assets/intro/wall-wide.webp" />
+            <source media="(min-width:901px)" srcSet="/assets/intro/wall-centered.webp" />
             <img className="intro-wall" src="/assets/intro/wall.webp" alt="" aria-hidden="true" decoding="async" fetchPriority="high" />
           </picture>
           <i className="intro-nail" aria-hidden="true" />
@@ -110,6 +115,12 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
             <img className="ib ib-front" src="/assets/intro/box-open-front.webp" alt="" decoding="async" />
             <img className="ib ib-shut" src="/assets/intro/box-shut.webp" alt="" decoding="async" />
           </div>
+          {p && (
+            <div className="intro-desktop-pack" aria-hidden="true">
+              <i className="idp-lid" />
+              <i className="idp-front">BagaBay</i>
+            </div>
+          )}
         </div>
       </div>
       <div className="gallery-hero-copy intro-copy">
