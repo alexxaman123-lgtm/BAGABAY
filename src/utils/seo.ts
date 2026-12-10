@@ -2,6 +2,11 @@ import type { Product } from '../types/commerce';
 import { INFO_PAGES, resolveInfoPageFromPath } from '../data/legalPages';
 import { validateSafeImageUrl } from './sanitize';
 export const SITE_URL = 'https://bagabay.com';
+// Home and /shop share one first render apart from this text, so they carry separate descriptions:
+// the same description on both pages is a duplicate signal, and Search Console reports the weaker
+// page as "Crawled - currently not indexed".
+export const HOME_DESCRIPTION = 'Original devotional, Vastu and Indian folk canvas art. Explore gallery-wrapped stretched canvases, beautiful room previews and three sizes, delivered ready to hang across India.';
+export const SHOP_DESCRIPTION = 'Shop every BagaBay canvas in one place: devotional, Vastu and Indian folk wall art, gallery-wrapped and hand-stretched in three ready-to-hang sizes, with a room preview of each piece.';
 export const productPath = (product: Pick<Product,'slug'>) => '/products/' + encodeURIComponent(product.slug);
 export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!));
 export const scriptJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
@@ -20,7 +25,7 @@ export function pageSeo(pathname: string, products: Product[]) {
   const canonicalPath = product ? productPath(product) : info?.path ?? path;
   const url = SITE_URL + canonicalPath;
   const title = product ? product.title + ' | BagaBay' : info ? info.title + ' | BagaBay' : admin ? 'Admin CRM | BagaBay' : notFound ? 'Page not found | BagaBay' : path === '/shop' ? 'Shop Original Canvas Wall Art | BagaBay' : 'BagaBay | Sacred Art. Beautiful Spaces.';
-  const description = product?.description ?? info?.subtitle ?? 'Original devotional, Vastu and Indian folk canvas art. Explore gallery-wrapped stretched canvases, beautiful room previews and three sizes, delivered ready to hang across India.';
+  const description = product?.description ?? info?.subtitle ?? (path === '/shop' ? SHOP_DESCRIPTION : HOME_DESCRIPTION);
   const image = publicImage(product?.roomMockupUrl || product?.imageUrl || active[0]?.roomMockupUrl || active[0]?.imageUrl);
   const schema: Record<string,unknown>[] = [];
   if (product) {
