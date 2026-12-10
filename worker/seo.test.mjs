@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import worker from './index.ts';
-import { readCatalog, initializeDatabase, writeCatalogOverride } from './database.ts';
+import { readCatalog, initializeDatabase, writeCatalogOverride, refreshOverrideCopy, COPY_REFRESH } from './database.ts';
 import { INFO_PAGES } from '../src/data/legalPages.ts';
 import { scriptJson } from '../src/utils/seo.ts';
 
@@ -82,4 +82,23 @@ test('home and /shop publish separate descriptions with self-referencing canonic
   assert.equal(home.canonical,'https://bagabay.com/');
   assert.equal(shop.canonical,'https://bagabay.com/shop');
   assert.match(home.robots,/index/); assert.match(shop.robots,/index/);
+});
+
+test('one-time copy refresh brings seed copy in a catalog override up to date and keeps its prices',async () => {
+  const db=new SQLiteBinding(); await initializeDatabase(db);
+  const seed=(await readCatalog(db))[0];
+  const stale=structuredClone(seed);
+  stale.description=COPY_REFRESH[seed.id].description+' and the rest of the previous paragraph.';
+  stale.subtitle=COPY_REFRESH[seed.id].subtitle;
+  stale.variants['8x12'].priceInr=1575;
+  await writeCatalogOverride(db,seed.id,stale);
+  assert.equal(await refreshOverrideCopy(db),1);
+  const after=(await readCatalog(db)).find(p => p.id===seed.id);
+  assert.equal(after.description,seed.description);
+  assert.equal(after.subtitle,seed.subtitle);
+  assert.equal(after.variants['8x12'].priceInr,1575);
+  assert.equal(await refreshOverrideCopy(db),0);
+  await writeCatalogOverride(db,seed.id,{...seed,description:'Our own words about this canvas.'});
+  assert.equal(await refreshOverrideCopy(db),0);
+  assert.equal((await readCatalog(db)).find(p => p.id===seed.id).description,'Our own words about this canvas.');
 });

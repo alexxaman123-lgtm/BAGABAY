@@ -71,6 +71,58 @@ const PAYMENT_SCHEMA = [
   'INSERT OR IGNORE INTO bagabay_schema (version) VALUES (2)',
 ];
 
+// Some catalog overrides were saved from the seed catalog before the current product copy
+// existed. Their real edits are prices, stock and SKUs, so this one-time pass brings the
+// description and subtitle up to the current seed copy and leaves every other field alone.
+// The guard matches the opening words of the old copy, so an override carrying different
+// words is never rewritten.
+export const COPY_REFRESH: Record<string, { description: string; subtitle?: string }> = {
+    'prod-mahadev-dhyana-canvas': { description: 'A serene, high-contrast studio portrait of Lord Shiva in', subtitle: 'Kailash Contemplation & Crescent Moon Edition' },
+    'prod-seven-horses-sunset-canvas': { description: 'Seven luminous white horses galloping across golden wate' },
+    'prod-shri-ganesha-floral-canvas': { description: 'Warm folk-inspired Shri Ganesha adorned with blossoms an' },
+    'prod-shri-krishna-lotus-canvas': { description: 'An expressive devotional artwork depicting Shri Krishna ' },
+    'prod-sacred-kashi-ghats-canvas': { description: 'A panoramic architectural homage to the sacred ghats of ' },
+    'prod-marble-buddha-mandala-canvas': { description: 'Sculptural serene Buddha framed by an intricate mandala ' },
+    'prod-surya-dev-madhubani-canvas': { description: 'Traditional Madhubani linework celebrating radiant Surya' },
+    'prod-seven-horses-crimson-canvas': { description: 'Bold crimson sunrise energy paired with seven unstoppabl' },
+    'prod-seven-horses-ocean-canvas': { description: 'Seven white horses charging over luminous ocean waves at' },
+    'prod-gaja-lakshmi-canvas': { description: 'Regal Gaja Lakshmi composition flanked by ceremonial whi' },
+    'prod-maa-saraswati-canvas': { description: 'Luminous portrait of Maa Saraswati playing the wooden ve' },
+    'prod-sacred-lotus-river-canvas': { description: 'A meditative landscape where blooming sacred lotuses mee' },
+    'prod-neem-karoli-baba-canvas': { description: 'Warm devotional portrait honoring Neem Karoli Baba (Maha' },
+    'prod-pichwai-kamdhenu-canvas': { description: 'Classic Pichwai-inspired sacred Kamdhenu surrounded by l' },
+    'prod-royal-folk-elephant-canvas': { description: 'Hand-illustrated folk art terracotta elephant draped in ' },
+    'prod-madhubani-twin-peacocks-canvas': { description: 'Vibrant turquoise twin peacocks mirrored around a bloomi' },
+    'prod-kundalini-ink-meditation-canvas': { description: 'Dramatic monochrome ink study depicting rising kundalini' },
+    'prod-dual-reflections-cubist-canvas': { description: 'Bold modern cubist portrait exploring twin perspectives ' },
+};
+
+export async function refreshOverrideCopy(db: Database): Promise<number> {
+  const seed = new Map(INITIAL_PRODUCTS.map((product) => [product.id, product]));
+  const { results } = await db.prepare('SELECT id, payload FROM catalog_overrides').all<{ id: string; payload: string | null }>();
+  const updates: Statement[] = [];
+  for (const row of results) {
+    const previous = COPY_REFRESH[row.id];
+    const current = seed.get(row.id);
+    if (!previous || !row.payload || !current) continue;
+    const product = JSON.parse(row.payload) as Product;
+    let changed = false;
+    if (typeof product.description === 'string' && product.description.startsWith(previous.description) && product.description !== current.description) {
+      product.description = current.description;
+      changed = true;
+    }
+    if (previous.subtitle && product.subtitle === previous.subtitle && product.subtitle !== current.subtitle) {
+      product.subtitle = current.subtitle;
+      changed = true;
+    }
+    if (changed) {
+      updates.push(db.prepare('INSERT INTO catalog_overrides (id, payload) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET payload = excluded.payload').bind(row.id, JSON.stringify(product)));
+    }
+  }
+  if (updates.length) await db.batch(updates);
+  return updates.length;
+}
+
 // Wrangler provisions the database during the first deploy. Create the schema in an atomic batch.
 export async function initializeDatabase(db: Database): Promise<void> {
   const schema = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'bagabay_schema'")
@@ -81,6 +133,11 @@ export async function initializeDatabase(db: Database): Promise<void> {
   const payments = await db.prepare('SELECT version FROM bagabay_schema WHERE version = 2').first();
   if (!payments) {
     await db.batch(PAYMENT_SCHEMA.map((sql) => db.prepare(sql)));
+  }
+  const copy = await db.prepare('SELECT version FROM bagabay_schema WHERE version = 3').first();
+  if (!copy) {
+    await refreshOverrideCopy(db);
+    await db.prepare('INSERT OR IGNORE INTO bagabay_schema (version) VALUES (3)').run();
   }
 }
 
