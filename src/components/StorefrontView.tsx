@@ -24,6 +24,7 @@ import { GalleryHero } from './GalleryHero';
 import { IntroHero, introEnabled } from './IntroHero';
 import { CategoryShowcase } from './CategoryShowcase';
 import { ProductRail } from './ProductRail';
+import { BestsellerCylinder } from './BestsellerCylinder';
 import { ReviewsMarquee } from './ReviewsMarquee';
 import { CanvasStory } from './CanvasStory';
 import { useHomeMotion } from './motion/useHomeMotion';
@@ -616,9 +617,10 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
           : <GalleryHero products={activeProducts} onShopNow={onNavigateShop} onSelectProduct={openProduct} />}
 
         <div id="featured-artworks">
-          {RAILS.slice(0, 2).map((rail) => (
-            <ProductRail key={rail.key} id={`rail-${rail.key}`} title={rail.title} allLabel={rail.all} products={activeProducts.filter(rail.match)} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onOpenProduct={openProduct} onAddToCart={handleAddToCart} onViewAll={() => onNavigateShop(rail.key)} />
-          ))}
+          {RAILS.slice(0, 2).map((rail) => {
+            const Rail = rail.key === 'bestsellers' ? BestsellerCylinder : ProductRail;
+            return <Rail key={rail.key} id={`rail-${rail.key}`} title={rail.title} allLabel={rail.all} products={activeProducts.filter(rail.match)} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onOpenProduct={openProduct} onAddToCart={handleAddToCart} onViewAll={() => onNavigateShop(rail.key)} />;
+          })}
         </div>
 
         <CanvasStory products={activeProducts} onShop={onNavigateShop} />
