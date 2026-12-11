@@ -1,0 +1,10 @@
+# P1 production activation checklist
+
+This change is intentionally opt-in; no provider secrets are committed. Use Cloudflare Worker settings, not the frontend, for configuration.
+
+- **Qikink:** verify all 54 size mappings against the actual artwork and sizes in Qikink. Confirm there is no duplicate live SKU, verify a paid order end-to-end and set QIKINK_AUTO_DISPATCH_AFTER to the UTC timestamp of the activation. The scheduled task processes new paid orders after their six-hour cancellation window, using the existing dispatch lock. Failures and uncertain dispatches require review in Qikink; do not blindly resubmit. Clearing the timestamp disables auto-dispatch.
+- **Shipment tracking:** record the actual courier and AWB in CRM; the existing ownership-verified order lookup shows them to customers. Automated provider tracking remains blocked until the live API endpoint, response schema and order-ID matching are verified.
+- **Email:** verify a sending domain with Resend, configure RESEND_API_KEY as a secret and ORDER_EMAIL_FROM as a verified sender; set ORDER_EMAIL_START_AT to a UTC activation timestamp. Scheduled confirmations are sent once per verified payment, with an idempotency key. Review failed or stuck claims in order_email_delivery before any manual resend. No historical customer emails are sent before the activation time.
+- **Analytics:** configure GA4_MEASUREMENT_ID and META_PIXEL_ID (public IDs). Tags only load after optional consent. Confirm page view and a paid purchase event in provider dashboards. No Meta CAPI configured; never share secrets in browser code. Browser attribution is not guaranteed for blocked scripts, closed tabs, or denied consent.
+- **CRM:** enter actual production/shipping cost, payment fee, refund and other variable costs. Recorded contribution only covers fully costed orders and excludes overhead and any unentered tax adjustments; it is not net profit.
+- **Deployment:** run GitHub verification, review changes, deploy via existing Cloudflare integration and perform a controlled live checkout. Do not enable automatic fulfilment until all SKU mapping checks pass.

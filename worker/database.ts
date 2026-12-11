@@ -134,6 +134,7 @@ export async function initializeDatabase(db: Database): Promise<void> {
   if (!payments) {
     await db.batch(PAYMENT_SCHEMA.map((sql) => db.prepare(sql)));
   }
+  await db.prepare("CREATE TABLE IF NOT EXISTS order_email_delivery (order_id TEXT PRIMARY KEY, state TEXT NOT NULL, updated_at TEXT NOT NULL)").run();
   const copy = await db.prepare('SELECT version FROM bagabay_schema WHERE version = 3').first();
   if (!copy) {
     await refreshOverrideCopy(db);

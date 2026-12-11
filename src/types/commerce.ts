@@ -99,6 +99,8 @@ export interface Order {
   qikinkOrderId?: string;
   qikinkLastResponse?: string;
   qikinkSyncedAt?: string;
+  shipment?: { carrier: string; trackingNumber: string };
+  finance?: { fulfillmentCostInr: number; paymentFeeInr: number; refundInr: number; otherCostInr: number };
 }
 
 export interface AdminNotification {

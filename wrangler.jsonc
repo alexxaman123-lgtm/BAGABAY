@@ -16,6 +16,7 @@
     "nodejs_compat"
   ],
   "keep_vars": true,
+  "triggers": { "crons": ["*/10 * * * *"] },
   "d1_databases": [
     {
       "binding": "DB",
