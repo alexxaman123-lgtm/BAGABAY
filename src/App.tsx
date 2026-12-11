@@ -1,4 +1,4 @@
-import { AnalyticsConsent } from './components/AnalyticsConsent';
+import { analyticsPage } from './utils/analytics';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import type { Product } from './types/commerce';
 import { INITIAL_PRODUCTS } from './catalog/products';
@@ -52,6 +52,9 @@ export default function App() {
     return () => { window.removeEventListener('popstate', pop); window.removeEventListener('scroll', save); window.clearTimeout(t); };
   }, []);
   useEffect(() => { updatePageSeo(window.location.pathname, products); }, [route, products]);
+  useEffect(() => {
+    if (route.kind !== 'info' && route.kind !== 'admin') void analyticsPage();
+  }, [route]);
   const navigate = useCallback((target: Route) => {
     const path = target.kind === 'product' ? productPath(target) : target.kind === 'info' ? INFO_PAGES[target.slug].path : target.kind === 'admin' ? '/admin' : target.kind === 'shop' ? (target.collection ? `/shop?c=${encodeURIComponent(target.collection)}` : '/shop') : '/';
     try { window.history.replaceState({ ...(window.history.state ?? {}), y: window.scrollY }, ''); } catch { /* ignore */ }
@@ -62,6 +65,6 @@ export default function App() {
   const fallback = <main className="premium-content" role="status">Loading BagaBay…</main>;
   if (route.kind === 'admin') return <Suspense fallback={fallback}>{!adminToken ? <AdminAuthGate onAuthenticated={setAdminToken} onBackToStore={() => navigate({ kind: 'home' })}/> : <AdminCrmView token={adminToken} onLogout={() => setAdminToken(null)} onOpenStorefront={() => { fetchProducts(); navigate({ kind: 'home' }); }} onCatalogMutated={fetchProducts}/>}</Suspense>;
   if (route.kind === 'info') return <Suspense fallback={fallback}><InfoPageView slug={route.slug} onNavigatePage={slug => navigate({ kind: 'info', slug })} onBackToStore={() => navigate({ kind: 'home' })}/></Suspense>;
-  return <><AnalyticsConsent routeKey={window.location.pathname}/><StorefrontView products={products} loading={false} shopKey={window.location.search} page={route.kind === 'product' ? 'product' : route.kind === 'shop' ? 'shop' : route.kind === 'notFound' ? 'notFound' : 'home'} productSlug={route.kind === 'product' ? route.slug : undefined} onNavigateProduct={p => navigate({ kind: 'product', slug: p.slug })} onNavigateShop={collection => navigate({ kind: 'shop', collection })} onNavigateHome={() => navigate({ kind: 'home' })} onNavigatePage={slug => navigate({ kind: 'info', slug })}/></>;
+  return <StorefrontView products={products} loading={false} shopKey={window.location.search} page={route.kind === 'product' ? 'product' : route.kind === 'shop' ? 'shop' : route.kind === 'notFound' ? 'notFound' : 'home'} productSlug={route.kind === 'product' ? route.slug : undefined} onNavigateProduct={p => navigate({ kind: 'product', slug: p.slug })} onNavigateShop={collection => navigate({ kind: 'shop', collection })} onNavigateHome={() => navigate({ kind: 'home' })} onNavigatePage={slug => navigate({ kind: 'info', slug })}/>;
 }
 

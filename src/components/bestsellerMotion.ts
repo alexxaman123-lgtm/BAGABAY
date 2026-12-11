@@ -1,4 +1,4 @@
-export const AUTO_DEGREES_PER_SECOND = -4;
+export const AUTO_DEGREES_PER_SECOND = -7;
 
 export function normalizeAngle(angle: number): number {
   return ((angle % 360) + 360) % 360;
@@ -8,22 +8,17 @@ export function dragDegrees(pixels: number, viewportWidth: number): number {
   return pixels * (viewportWidth < 640 ? 0.13 : 0.075);
 }
 
-/** An elongated oval: the visible inner arc recedes at the middle of the page. */
-export function ovalPose(angle: number, viewportWidth: number) {
-  const radians = normalizeAngle(angle) * Math.PI / 180;
-  const sin = Math.sin(radians), cos = Math.cos(radians);
-  const radiusX = viewportWidth < 640 ? viewportWidth * 0.8 + 170 : viewportWidth * 0.59 + 90;
-  const radiusZ = Math.min(250, Math.max(100, viewportWidth * 0.18));
-  const rise = viewportWidth < 640 ? 38 : 62;
-  const front = cos >= -0.00001;
-  return {
-    x: sin * radiusX,
-    y: cos * rise,
-    z: -cos * radiusZ,
-    // Inward-facing tangents, with the return arc facing away behind the page edges.
-    yaw: front ? -Math.atan2(radiusZ * sin, radiusX * cos) * 180 / Math.PI : 180,
-    front,
-  };
+/** A camera just outside a tilted drum exposes the curved band across the viewport. */
+export function drumGeometry(width: number) {
+  const radius = Math.max(1, width * 0.71);
+  const rise = Math.min(width * 0.23, 210);
+  return { radius, rise, perspective: radius * 2.25, tilt: Math.asin(rise / radius) * 180 / Math.PI };
+}
+
+/** Wrap a narrow piece of the texture onto the same cylinder as the artwork centre. */
+export function stripPose(offset: number, radius: number) {
+  const radians = offset / radius;
+  return { x: radius * Math.sin(radians), z: radius * (Math.cos(radians) - 1), yaw: radians * 180 / Math.PI };
 }
 
 /** Time-based damping keeps release momentum consistent at 30, 60 and 120 Hz. */

@@ -2,15 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { INITIAL_PRODUCTS } from '../catalog/products';
-import { advanceCylinder, dragDegrees, normalizeAngle, ovalPose } from './bestsellerMotion';
+import { advanceCylinder, dragDegrees, normalizeAngle, drumGeometry, stripPose } from './bestsellerMotion';
 import { bestsellerArtwork } from './bestsellerArtwork';
 
 test('automatic rotation moves right to left and crosses the seam without reversing', () => {
   assert.equal(normalizeAngle(-1), 359);
   assert.equal(normalizeAngle(721), 1);
-  const result = advanceCylinder(1, -4, 1, true);
-  assert.equal(result.angle, 357);
-  assert.equal(result.velocity, -4);
+  const result = advanceCylinder(1, -7, 1, true);
+  assert.equal(result.angle, 354);
+  assert.equal(result.velocity, -7);
 });
 
 test('release momentum is frame-rate independent and converges to automatic rotation', () => {
@@ -21,7 +21,7 @@ test('release momentum is frame-rate independent and converges to automatic rota
   };
   const slow = simulate(30), fast = simulate(120);
   assert.ok(Math.abs(slow.angle - fast.angle) < 0.00001);
-  assert.ok(Math.abs(slow.velocity + 4) < 0.01);
+  assert.ok(Math.abs(slow.velocity + 7) < 0.01);
   assert.ok(Math.abs(slow.velocity - fast.velocity) < 0.00001);
   assert.ok(dragDegrees(-100, 390) < dragDegrees(-100, 1440));
 });
@@ -54,20 +54,21 @@ test('changed and newly curated images use live media instead of a stale dedicat
   assert.equal(bestsellerArtwork({ ...product, slug: 'new-product' }).src, product.imageUrl);
 });
 
-test('the oval extends beyond both page edges and bends inward through the middle', () => {
+test('drum spans the viewport and its tilted axis projects a low centre and rising sides', () => {
   for (const width of [320, 390, 1280, 1920]) {
-    const middle = ovalPose(0, width), right = ovalPose(90, width), left = ovalPose(270, width);
-    assert.equal(middle.x, 0);
-    assert.ok(right.x > width / 2 && left.x < -width / 2);
-    assert.ok(middle.z < right.z && middle.y > right.y);
-    assert.ok(ovalPose(35, width).yaw < 0 && ovalPose(325, width).yaw > 0);
-    assert.equal(ovalPose(180, width).front, false);
+    const { radius, rise, tilt, perspective } = drumGeometry(width);
+    const projectedRadius = radius / Math.sqrt(1 + 2 * radius / perspective);
+    assert.ok(projectedRadius * 2 >= width);
+    assert.ok(tilt > 0 && tilt < 25);
+    assert.ok(Math.abs(radius * Math.sin(tilt * Math.PI / 180) - rise) < 1e-8);
   }
 });
 
-test('the oval completes a seamless closed loop at every viewport width', () => {
-  for (const width of [390, 1280]) {
-    assert.deepEqual(ovalPose(0, width), ovalPose(360, width));
-    assert.deepEqual(ovalPose(-30, width), ovalPose(330, width));
+test('canvas pieces follow the drum surface and turn through a complete revolution', () => {
+  const { radius } = drumGeometry(390);
+  for (const offset of [-60, -30, 0, 30, 60, radius * Math.PI * 2]) {
+    const pose = stripPose(offset, radius);
+    assert.ok(Math.abs(Math.hypot(pose.x, pose.z + radius) - radius) < 1e-8);
+    assert.ok(Math.abs(pose.yaw - offset / radius * 180 / Math.PI) < 1e-8);
   }
 });
