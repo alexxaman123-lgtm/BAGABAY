@@ -1,60 +1,73 @@
-/* Local styles: only the home-page bestseller section uses this cylinder. */
-.bb-cylinder .bb-cylinder-inner { padding-bottom: 12px; }
-.bb-cylinder .bb-cylinder-head { align-items: center; }
-.bb-cylinder-kicker { color: var(--wine); font: 600 10px/1.4 var(--font-sans); letter-spacing: .22em; text-transform: uppercase; margin-bottom: 8px; }
-.bb-cylinder-controls { display: flex; gap: 8px; flex-shrink: 0; }
-.bb-cylinder-controls button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; color: var(--ink); background: var(--paper); }
-.bb-cylinder-controls button:hover { border-color: var(--wine); color: var(--wine); }
+/* Homepage Bestsellers only. A wide, shallow inner oval enters and exits offscreen. */
+.bb-cylinder { padding-top: 64px; }
+.bb-cylinder .bb-cylinder-head { align-items: center; margin-bottom: 0; }
+.bb-cylinder-kicker { margin-bottom: 10px; color: var(--wine); font: 500 10px/1.4 var(--font-sans); letter-spacing: .22em; text-transform: uppercase; }
+.bb-cylinder-motion { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px; color: var(--muted); font: 400 11px var(--font-sans); }
 .bb-cylinder-stage {
-  --bb-radius: clamp(225px, 34vw, 440px);
-  --bb-card-width: clamp(220px, 26vw, 300px);
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr);
-  justify-items: center; align-items: start; isolation: isolate;
-  perspective: 1050px; perspective-origin: 50% 43%;
-  overflow: hidden; overflow: clip; padding: 22px 0 16px;
-  touch-action: pan-y pinch-zoom;
-  background: radial-gradient(ellipse at 50% 42%, var(--paper-deep) 0%, transparent 66%);
+  --bb-art-width: clamp(300px, 25vw, 380px);
+  --bb-art-height: 340px;
+  position: relative; height: 500px; width: 100%;
+  perspective: 1500px; perspective-origin: 50% 50%;
+  overflow: clip; touch-action: pan-y pinch-zoom; cursor: grab;
+  user-select: none; -webkit-user-select: none;
 }
-.bb-cylinder-slide {
-  position: relative; grid-area: 1 / 1; width: var(--bb-card-width);
-  min-width: 0; display: grid;
-  transform: translate3d(calc(var(--bb-x) * var(--bb-radius)), 0, calc(var(--bb-z) * var(--bb-radius))) rotateY(var(--bb-yaw));
-  transform-origin: center center;
-  backface-visibility: hidden;
-  transition: transform 620ms cubic-bezier(.22,.75,.2,1), opacity 350ms ease, visibility 350ms;
+.bb-cylinder-stage[data-dragging] { cursor: grabbing; }
+.bb-cylinder-world, .bb-cylinder-rotor { position: absolute; width: 0; height: 0; transform-style: preserve-3d; }
+.bb-cylinder-world { left: 50%; top: 43%; }
+.bb-cylinder-artwork {
+  position: absolute; top: calc(var(--bb-art-height) * -.5 - 25px); left: calc(var(--bb-art-width) * -.5);
+  width: var(--bb-art-width); margin: 0; backface-visibility: hidden;
+  will-change: transform;
 }
-.bb-cylinder-slide[data-front="true"] { opacity: 1; }
-.bb-cylinder-slide[data-distance="1"] { opacity: .79; }
-.bb-cylinder-slide[data-distance="2"] { opacity: .47; }
-.bb-cylinder-slide[data-distance="3"] { opacity: 0; visibility: hidden; pointer-events: none; transition: none; }
-.bb-cylinder-card { grid-area: 1 / 1; background: var(--paper); padding: 12px; min-width: 0; border: 1px solid var(--line); }
-.bb-cylinder-slide[data-front="true"] .bb-cylinder-card { border-color: var(--gold); box-shadow: 0 14px 32px #30292518; }
-.bb-cylinder-card .canvas-card { width: 100%; height: 100%; }
-.bb-cylinder-card .canvas-card-image { background: transparent; }
-.bb-cylinder-card .canvas-card h3 { overflow-wrap: anywhere; }
-.bb-cylinder-select { position: absolute; inset: 0; width: 100%; cursor: pointer; background: transparent; }
-.bb-cylinder-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 12px; padding: 9px 0 20px; }
-.bb-cylinder-pagination { display: flex; align-items: center; gap: 1px; }
-.bb-cylinder-pagination button { width: 28px; height: 30px; display: grid; place-items: center; }
-.bb-cylinder-pagination button span { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); opacity: .45; transition: width .2s ease, opacity .2s ease; }
-.bb-cylinder-pagination button[aria-current="true"] span { width: 20px; border-radius: 10px; background: var(--wine); opacity: 1; }
-.bb-cylinder-counter { font: 600 11px var(--font-sans); letter-spacing: .08em; color: var(--ink); font-variant-numeric: tabular-nums; }
-.bb-cylinder-counter span:not(.sr-only) { color: var(--muted); }
-.bb-cylinder-footer .product-rail-all { margin: 5px 0 0 auto; }
-.bb-cylinder-controls button:focus-visible, .bb-cylinder-pagination button:focus-visible, .bb-cylinder-stage:focus-visible { outline: 2px solid var(--wine); outline-offset: 3px; }
-@media (max-width: 1023px) {
-  .bb-cylinder-stage { --bb-radius: clamp(180px, 38vw, 350px); --bb-card-width: clamp(210px, 36vw, 280px); }
-  .bb-cylinder-slide[data-distance="2"] { visibility: hidden; opacity: 0; pointer-events: none; }
+.bb-cylinder-art { display: flex; align-items: center; justify-content: center; width: 100%; height: var(--bb-art-height); -webkit-user-drag: none; }
+.bb-cylinder-art img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.bb-cylinder-caption { margin: 14px auto 0; max-width: 270px; text-align: center; }
+.bb-cylinder-caption h3 { margin: 0; color: var(--ink); font: 400 13px/1.5 var(--font-sans); text-wrap: balance; }
+.bb-cylinder-caption h3 a { text-decoration: none; }
+.bb-cylinder-caption h3 a:hover { color: var(--wine); }
+.bb-cylinder-caption p { margin-top: 6px; color: var(--muted); font: 400 11px/1.5 var(--font-sans); }
+.bb-cylinder-caption p span { color: var(--ink); font-variant-numeric: tabular-nums; }
+.bb-cylinder-footer { display: flex; align-items: center; gap: 24px; padding-bottom: 26px; }
+.bb-cylinder-hint { display: flex; align-items: center; gap: 12px; color: var(--muted); font: 400 11px var(--font-sans); }
+.bb-cylinder-hint > span[aria-hidden] { font-size: 19px; }
+.bb-cylinder-controls { display: flex; gap: 4px; }
+.bb-cylinder-controls button { display: grid; place-items: center; width: 44px; height: 44px; color: var(--ink); }
+.bb-cylinder-controls button:hover, .bb-cylinder-motion:hover { color: var(--wine); }
+.bb-cylinder-footer .product-rail-all { margin: 0 0 0 auto; }
+.bb-cylinder a:focus-visible, .bb-cylinder button:focus-visible, .bb-cylinder-stage:focus-visible { outline: 2px solid var(--wine); outline-offset: 5px; }
+.bb-cylinder-stage:focus-visible { outline-offset: -8px; }
+@media (max-width: 900px) {
+  .bb-cylinder-stage { --bb-art-width: 280px; --bb-art-height: 310px; height: 460px; }
 }
 @media (max-width: 639px) {
-  .bb-cylinder .bb-cylinder-inner { padding: 0 18px 10px; }
-  .bb-cylinder .bb-cylinder-head { padding-right: 0; margin-bottom: 14px; }
-  .bb-cylinder-stage { --bb-radius: clamp(175px, 63vw, 290px); --bb-card-width: min(72%, 260px); perspective: 700px; padding: 12px 0 15px; margin-inline: -18px; }
-  .bb-cylinder-card { padding: 8px; }
-  .bb-cylinder-controls button { width: 40px; height: 40px; }
-  .bb-cylinder-footer { gap: 4px 10px; }
-  .bb-cylinder-footer .product-rail-all { flex-basis: max-content; margin: 5px 0 0; }
+  .bb-cylinder { padding-top: 40px; }
+  .bb-cylinder .bb-cylinder-heading, .bb-cylinder .bb-cylinder-footer { padding-inline: 20px; }
+  .bb-cylinder .bb-cylinder-head { padding: 0; }
+  .bb-cylinder-stage { --bb-art-width: 232px; --bb-art-height: 270px; height: 390px; perspective: 1000px; }
+  .bb-cylinder-world { top: 43%; }
+  .bb-cylinder-caption { margin-top: 10px; max-width: 205px; }
+  .bb-cylinder-caption h3 { font-size: 12px; }
+  .bb-cylinder-caption p { font-size: 10px; }
+  .bb-cylinder-footer { flex-wrap: wrap; gap: 6px 14px; padding-bottom: 22px; }
+  .bb-cylinder-hint { font-size: 10px; gap: 8px; }
+  .bb-cylinder-footer .product-rail-all { font-size: 9px; letter-spacing: .08em; }
+  .bb-cylinder-controls { gap: 0; }
+  .bb-cylinder-controls button { width: 36px; min-height: 44px; }
+}
+@media (max-width: 359px) {
+  .bb-cylinder-footer .bb-cylinder-hint { flex-basis: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bb-cylinder-slide, .bb-cylinder-pagination button span { transition: none !important; }
+  .bb-cylinder-stage { height: auto; perspective: none; padding: 32px 20px; overflow: visible; cursor: auto; }
+  .bb-cylinder-world, .bb-cylinder-rotor { position: static; width: auto; height: auto; transform: none; will-change: auto; }
+  .bb-cylinder-rotor { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 24px; max-width: 1200px; margin: auto; }
+  .bb-cylinder-artwork { position: static; width: auto; transform: none !important; pointer-events: auto !important; will-change: auto; }
+  .bb-cylinder-artwork[data-loop-copy] { display: none; }
+  .bb-cylinder-art { height: 250px; }
+  .bb-cylinder-motion, .bb-cylinder-hint, .bb-cylinder-controls { display: none; }
 }
+@media (prefers-reduced-motion: reduce) and (max-width: 639px) {
+  .bb-cylinder-rotor { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; }
+  .bb-cylinder-art { height: 190px; }
+}
+

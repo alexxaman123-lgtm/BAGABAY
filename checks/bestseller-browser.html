@@ -1,0 +1,44 @@
+<!-- Browser acceptance harness. After npm run build, copy this file into dist/ and open it through the preview server. Synthetic pointer capture is stubbed; verify native drag separately. -->
+<!doctype html><html><head><meta charset="utf-8"><title>Baga Bay Carousel QA</title><style>
+body{margin:0;background:#e4e7e9;font:14px system-ui;color:#18212a}header{padding:12px;display:flex;gap:12px;align-items:center;position:sticky;top:0;background:white;z-index:2}button{padding:8px 12px}#status{font-weight:600}iframe{display:block;border:0;margin:12px auto;background:#f7f2e9;box-shadow:0 4px 24px #0002}pre{margin:16px;padding:16px;background:white;white-space:pre-wrap}
+</style></head><body><header><button id="desktop">Desktop 1280</button><button id="mobile">Mobile 390</button><button id="small">Mobile 320</button><button id="run">Run acceptance checks</button><span id="status">Loading</span></header><iframe id="app" width="390" height="844" src="/?intro=0"></iframe><pre id="results"></pre><script>
+const app=document.getElementById('app'),results=document.getElementById('results'),status=document.getElementById('status');
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+let width=390;
+async function ready(){document.getElementById('run').disabled=true;for(let i=0;i<100;i++){if(app.contentDocument.querySelector('.bb-cylinder-artwork'))break;await sleep(100);}await sleep(900);const s=app.contentDocument.querySelector('.bb-cylinder');app.contentWindow.scrollTo({top:s.offsetTop-80,behavior:'instant'});await sleep(500);status.textContent=`Ready — ${width}px viewport`;document.getElementById('run').disabled=false;}
+app.onload=ready;
+for(const [id,w] of [['desktop',1280],['mobile',390],['small',320]])document.getElementById(id).onclick=async()=>{width=w;app.width=w;app.src='/?intro=0&qa='+Date.now();};
+document.getElementById('run').onclick=async()=>{
+ results.textContent='';status.textContent='Running';
+ const w=app.contentWindow,d=app.contentDocument,s=d.querySelector('.bb-cylinder-stage'),r=d.querySelector('.bb-cylinder-rotor'),section=d.querySelector('.bb-cylinder');
+ const angle=()=>Number.parseFloat(r.style.getPropertyValue('--bb-turn'))||0;
+ const delta=(a,b)=>((b-a+540)%360)-180;
+ const assert=(value,label)=>{if(!value)throw Error(label);results.textContent+='PASS '+label+'\n';};
+ const event=(type,x,y,extra={})=>s.dispatchEvent(new w.PointerEvent(type,{bubbles:true,cancelable:true,clientX:x,clientY:y,pointerId:9,pointerType:width<640?'touch':'mouse',isPrimary:true,button:0,...extra}));
+ try{
+  assert(section.querySelectorAll('.bb-cylinder-artwork').length===12,'six artworks with six loop copies');
+  await Promise.all([...section.querySelectorAll('img')].map(i=>i.decode()));
+  assert([...section.querySelectorAll('img')].every(i=>i.naturalWidth>0&&i.getAttribute('src').includes('home-bestsellers')),'six dedicated transparent fronts loaded');
+  assert(!section.querySelector('.canvas-card,.canvas-wishlist,.canvas-sizes,.canvas-add'),'no product-card controls in Bestsellers');
+  assert(d.querySelectorAll('.product-rail:not(.bb-cylinder) .canvas-card').length>0,'other collections retain their product cards');
+  assert(w.getComputedStyle(r).transformStyle==='preserve-3d'&&w.getComputedStyle(s).perspective!=='none','genuine CSS 3D oval');
+  assert(!d.querySelector('.fly-canvas,.bg-canvases'),'hovering canvas layers removed');
+  const a=angle();await sleep(450);assert(delta(a,angle())<-.1,'automatic motion goes right to left');
+  const pause=d.querySelector('.bb-cylinder-motion');pause.click();await sleep(80);const stopped=angle();await sleep(300);assert(Math.abs(delta(stopped,angle()))<.01,'pause stops rotation');pause.click();await sleep(80);
+  // Synthetic pointer lifecycle checks; native pointer capture is checked by manual drag.
+  const capture=s.setPointerCapture;s.setPointerCapture=()=>{};
+  event('pointerdown',250,230);await sleep(20);event('pointermove',220,230);await sleep(20);event('pointermove',170,231);event('pointerup',170,231);
+  s.setPointerCapture=capture;
+  d.querySelector('.bb-cylinder-art').click();await sleep(50);assert(w.location.pathname==='/','drag suppresses accidental artwork navigation');
+  const release=angle();await sleep(220);assert(delta(release,angle())<-1,'release keeps inertial momentum');
+  await sleep(2200);const resumed=angle();await sleep(400);assert(delta(resumed,angle())<-.1,'automatic rotation resumes after drag');
+  const capture2=s.setPointerCapture;s.setPointerCapture=()=>{};event('pointerdown',230,210);event('pointermove',180,210);event('pointercancel',180,210);s.setPointerCapture=capture2;const cancelled=angle();await sleep(300);assert(Math.abs(delta(cancelled,angle()))<.05,'cancelled touch clears momentum');
+  const title=section.querySelectorAll('.bb-cylinder-caption a')[2];title.focus();await sleep(80);assert(Math.abs(delta(300,angle()))<.01,'keyboard focus brings its artwork forward');const focused=angle();await sleep(250);assert(Math.abs(delta(focused,angle()))<.01,'keyboard focus pauses movement');
+  assert(d.documentElement.scrollWidth<=w.innerWidth+1,'no horizontal page overflow at '+width+'px');
+  const titles=[...section.querySelectorAll('.bb-cylinder-caption')];assert(titles.every(t=>t.textContent.includes('From ₹')),'prices travel with the corresponding titles');
+  title.click();await sleep(250);assert(w.location.pathname.includes('/products/shri-siddhivinayak-floral-canvas'),'title opens its dedicated product page');
+  assert(d.querySelector('.product-gallery-main img')?.getAttribute('src').includes('/canvas-3q/'),'product page retains original angular canvas');
+  results.textContent+='\nAll acceptance checks passed at '+width+'px.';status.textContent='PASS — '+width+'px';
+ }catch(e){results.textContent+='FAIL '+e.message;status.textContent='FAIL';}
+};
+</script></body></html>

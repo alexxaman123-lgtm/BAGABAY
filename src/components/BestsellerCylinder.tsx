@@ -1,7 +1,10 @@
-import { useRef, useState, type CSSProperties } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
-import type { PrintSizeKey, Product } from '../types/commerce';
-import { CanvasProductCard } from './CanvasProductCard';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
+import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react';
+import type { Product } from '../types/commerce';
+import { formatInr } from '../utils/commerceRules';
+import { productPath } from '../utils/seo';
+import { bestsellerArtwork } from './bestsellerArtwork';
+import { advanceCylinder, dragDegrees, normalizeAngle, ovalPose } from './bestsellerMotion';
 import './BestsellerCylinder.css';
 
 interface BestsellerCylinderProps {
@@ -9,106 +12,207 @@ interface BestsellerCylinderProps {
   title: string;
   allLabel: string;
   products: Product[];
-  wishlistIds: string[];
-  onToggleWishlist: (id: string) => void;
   onOpenProduct: (product: Product) => void;
-  onAddToCart: (id: string, size: PrintSizeKey, quantity: number) => void;
   onViewAll: () => void;
 }
 
-const LIMIT = 6;
-function relativePosition(index: number, current: number, count: number) {
-  const forward = (index - current + count) % count;
-  return forward > count / 2 ? forward - count : forward;
-}
+type Gesture = { id: number; x: number; y: number; lastX: number; lastTime: number; dragged: boolean; target: HTMLElement };
 
-export function BestsellerCylinder({ id, title, allLabel, products, wishlistIds, onToggleWishlist, onOpenProduct, onAddToCart, onViewAll }: BestsellerCylinderProps) {
-  const featured = products.slice(0, LIMIT);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const gesture = useRef<{ id: number; x: number; y: number } | null>(null);
+/** A screen-wide inner oval. Loop copies keep the exposed arc filled at both edges. */
+export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduct, onViewAll }: BestsellerCylinderProps) {
+  const featured = products.slice(0, 6);
+  const stage = useRef<HTMLDivElement>(null);
+  const rotor = useRef<HTMLDivElement>(null);
+  const viewportWidth = useRef(1280);
+  const gesture = useRef<Gesture | null>(null);
   const suppressClickUntil = useRef(0);
+  const motion = useRef({ angle: 0, velocity: 0, resumeAt: 0, focused: false });
+  const wake = useRef<() => void>(() => {});
+  const [paused, setPaused] = useState(false);
   const count = featured.length;
+  const loop = count > 1 ? [...featured, ...featured] : featured;
+  const slots = loop.length;
+
+  const paint = () => {
+    rotor.current?.style.setProperty('--bb-turn', `${motion.current.angle}deg`);
+    Array.from(rotor.current?.children ?? []).forEach((element, index) => {
+      const item = element as HTMLElement;
+      const pose = ovalPose(motion.current.angle + index * 360 / slots, viewportWidth.current);
+      item.style.transform = count === 1 ? 'none' : `translate3d(${pose.x.toFixed(2)}px,${pose.y.toFixed(2)}px,${pose.z.toFixed(2)}px) rotateY(${pose.yaw.toFixed(2)}deg)`;
+      item.style.pointerEvents = pose.front ? 'auto' : 'none';
+    });
+  };
+
+  useLayoutEffect(() => {
+    const viewport = stage.current;
+    if (!viewport) return;
+    const measure = () => { viewportWidth.current = viewport.clientWidth; paint(); };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [slots]);
+
+  useEffect(() => {
+    const viewport = stage.current;
+    if (!viewport || count < 2) return;
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let frame = 0;
+    let previous = 0;
+    let visible = false;
+    const canAnimate = () => visible && !document.hidden && !preference.matches && !paused && !motion.current.focused && !gesture.current;
+    const tick = (now: number) => {
+      frame = 0;
+      if (!canAnimate()) { previous = 0; return; }
+      const elapsed = previous ? Math.min((now - previous) / 1000, 0.05) : 0;
+      previous = now;
+      const next = advanceCylinder(motion.current.angle, motion.current.velocity, elapsed, now >= motion.current.resumeAt);
+      motion.current.angle = next.angle;
+      motion.current.velocity = next.velocity;
+      paint();
+      frame = requestAnimationFrame(tick);
+    };
+    const start = () => {
+      previous = 0;
+      if (canAnimate() && !frame) frame = requestAnimationFrame(tick);
+      else if (!canAnimate() && frame) { cancelAnimationFrame(frame); frame = 0; }
+    };
+    wake.current = start;
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      // Decode all six shared textures once the gallery approaches the viewport,
+      // including loop copies whose initial positions are outside a phone screen.
+      if (visible) viewport.querySelectorAll('img').forEach(image => { image.loading = 'eager'; });
+      start();
+    }, { rootMargin: '80px' });
+    observer.observe(viewport);
+    document.addEventListener('visibilitychange', start);
+    preference.addEventListener('change', start);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', start);
+      preference.removeEventListener('change', start);
+      wake.current = () => {};
+    };
+  }, [count, paused]);
+
   if (!count) return null;
 
-  const active = Math.max(0, featured.findIndex(p => p.id === activeId));
-  const move = (direction: number) => setActiveId(current => {
-    const index = Math.max(0, featured.findIndex(p => p.id === current));
-    return featured[(index + direction + count) % count].id;
-  });
+  const turn = (direction: number) => {
+    motion.current.angle = normalizeAngle(motion.current.angle + direction * 360 / slots);
+    motion.current.velocity = 0;
+    motion.current.resumeAt = performance.now() + 1800;
+    paint();
+    wake.current();
+  };
+  const finishGesture = (event: PointerEvent<HTMLDivElement>, cancelled = false) => {
+    const current = gesture.current;
+    if (!current || current.id !== event.pointerId) return;
+    gesture.current = null;
+    stage.current?.removeAttribute('data-dragging');
+    if (current.dragged) suppressClickUntil.current = performance.now() + 450;
+    if (cancelled || performance.now() - current.lastTime > 90) motion.current.velocity = 0;
+    motion.current.resumeAt = performance.now() + 1400;
+    if (current.target.hasPointerCapture(event.pointerId)) current.target.releasePointerCapture(event.pointerId);
+    wake.current();
+  };
+  const open = (event: MouseEvent<HTMLAnchorElement>, product: Product) => {
+    if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      onOpenProduct(product);
+    }
+  };
 
-  return (
-    <section className="product-rail bb-cylinder" aria-labelledby={id + '-heading'} aria-roledescription="carousel">
-      <div className="product-rail-inner bb-cylinder-inner">
-        <div className="product-rail-head bb-cylinder-head">
-          <div>
-            <p className="bb-cylinder-kicker">The curated edit</p>
-            <h2 id={id + '-heading'}>{title}</h2>
-          </div>
-          {count > 1 && <div className="bb-cylinder-controls">
-            <button type="button" onClick={() => move(-1)} aria-label="Previous bestseller"><ChevronLeft size={20}/></button>
-            <button type="button" onClick={() => move(1)} aria-label="Next bestseller"><ChevronRight size={20}/></button>
-          </div>}
-        </div>
-        <div className="bb-cylinder-stage" tabIndex={count > 1 ? 0 : undefined} role="group" aria-label="Bestselling artworks. Swipe or use the left and right arrow keys."
-          onKeyDown={e => {
-            if (e.target !== e.currentTarget || count < 2) return;
-            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-              e.preventDefault();
-              move(e.key === 'ArrowLeft' ? -1 : 1);
-            }
-          }}
-          onPointerDown={e => {
-            if (count > 1 && e.isPrimary && (e.pointerType === 'touch' || e.pointerType === 'pen')) gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
-          }}
-          onPointerCancel={() => { gesture.current = null; }}
-          onPointerUp={e => {
-            const start = gesture.current;
-            gesture.current = null;
-            if (!start || start.id !== e.pointerId) return;
-            const dx = e.clientX - start.x, dy = e.clientY - start.y;
-            if (Math.abs(dx) > 35 && Math.abs(dx) > Math.abs(dy) * 1.25) {
-              suppressClickUntil.current = Date.now() + 400;
-              move(dx < 0 ? 1 : -1);
-            }
-          }}
-          onClickCapture={e => {
-            if (Date.now() < suppressClickUntil.current) { e.preventDefault(); e.stopPropagation(); }
-          }}
-        >
-          {featured.map((product, index) => {
-            const offset = relativePosition(index, active, count);
-            const distance = Math.abs(offset);
-            const front = offset === 0;
-            // Position cards on a circular arc, rather than scaling a flat slider.
-            // Use a bounded visible arc so artwork faces always point toward viewers.
-            const angle = Math.max(-2, Math.min(2, offset)) * 42;
-            const radians = angle * Math.PI / 180;
-            const style = {
-              '--bb-x': Math.sin(radians).toFixed(4),
-              '--bb-z': (Math.cos(radians) - 1).toFixed(4),
-              '--bb-yaw': angle + 'deg',
-              zIndex: 10 - distance,
-            } as CSSProperties;
-            return <div key={product.id} className="bb-cylinder-slide" data-distance={distance} data-front={front} style={style}
-              role="group" aria-roledescription="slide" aria-label={index + 1 + ' of ' + count + ': ' + product.title} aria-hidden={!front}>
-              <div className="bb-cylinder-card" inert={!front}>
-                <CanvasProductCard product={product} isWishlisted={wishlistIds.includes(product.id)} onToggleWishlist={onToggleWishlist}
-                  onOpenProduct={onOpenProduct} onAddToCart={onAddToCart}/>
-              </div>
-              {!front && distance <= 2 && <button type="button" tabIndex={-1} aria-hidden="true" className="bb-cylinder-select" onClick={() => setActiveId(product.id)} aria-label={'Bring ' + product.title + ' to the front'}/>}
-            </div>;
-          })}
-        </div>
-        <div className="bb-cylinder-footer">
-          {count > 1 && <div className="bb-cylinder-pagination" role="group" aria-label="Select bestseller">
-            {featured.map((product, index) => <button key={product.id} type="button" aria-label={'Show ' + product.title} aria-current={index === active ? 'true' : undefined} onClick={() => setActiveId(product.id)}><span/></button>)}
-          </div>}
-          <p className="bb-cylinder-counter" aria-live="polite" aria-atomic="true"><span className="sr-only">{featured[active].title}, </span>{String(active + 1).padStart(2, '0')} <span>/</span> {String(count).padStart(2, '0')}</p>
-          <a href="/shop?c=bestsellers" className="product-rail-all" onClick={e => {
-            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) { e.preventDefault(); onViewAll(); }
-          }}>{allLabel} <ArrowRight size={14}/></a>
-        </div>
+  return <section className="product-rail bb-cylinder" aria-labelledby={`${id}-heading`} aria-roledescription="carousel">
+    <div className="product-rail-inner bb-cylinder-heading">
+      <div className="product-rail-head bb-cylinder-head">
+        <div><p className="bb-cylinder-kicker">The collector’s edit</p><h2 id={`${id}-heading`}>{title}</h2></div>
+        {count > 1 && <button className="bb-cylinder-motion" type="button" aria-label={paused ? 'Play artwork rotation' : 'Pause artwork rotation'} aria-pressed={paused} onClick={() => setPaused(!paused)}>{paused ? <Play size={13}/> : <Pause size={13}/>}<span>{paused ? 'Play' : 'Pause'}</span></button>}
       </div>
-    </section>
-  );
+    </div>
+    <div className="bb-cylinder-stage" ref={stage} role="group" aria-label="Bestselling artworks" tabIndex={count > 1 ? 0 : undefined}
+      aria-describedby={`${id}-hint`} data-single={count === 1 || undefined}
+      onDragStart={event => event.preventDefault()}
+      onKeyDown={event => {
+        if (event.target === event.currentTarget && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+          event.preventDefault(); turn(event.key === 'ArrowRight' ? -1 : 1);
+        }
+      }}
+      onFocusCapture={event => {
+        // Pointer focus must not snap the ring. Keyboard focus brings its artwork forward.
+        if (gesture.current) return;
+        motion.current.focused = true;
+        const item = (event.target as HTMLElement).closest<HTMLElement>('[data-cylinder-index]');
+        if (item) { motion.current.angle = -Number(item.dataset.cylinderIndex) * 360 / slots; motion.current.velocity = 0; paint(); }
+        wake.current();
+      }}
+      onBlurCapture={event => {
+        if (event.currentTarget.contains(event.relatedTarget as Node)) return;
+        motion.current.focused = false;
+        motion.current.resumeAt = performance.now() + 1400;
+        wake.current();
+      }}
+      onPointerDown={event => {
+        if (count < 2 || !event.isPrimary || event.button !== 0) return;
+        // Visual loop copies stay out of keyboard/screen-reader focus, including mouse focus.
+        if ((event.target as HTMLElement).closest('[data-loop-copy]')) event.preventDefault();
+        gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastTime: performance.now(), dragged: false, target: event.target as HTMLElement };
+        motion.current.velocity = 0;
+        motion.current.focused = false;
+        wake.current();
+      }}
+      onPointerMove={event => {
+        const current = gesture.current;
+        if (!current || current.id !== event.pointerId) return;
+        const dx = event.clientX - current.x, dy = event.clientY - current.y;
+        if (!current.dragged) {
+          if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { finishGesture(event, true); return; }
+          if (Math.abs(dx) < 7) return;
+          current.dragged = true;
+          current.target.setPointerCapture(event.pointerId);
+          stage.current?.setAttribute('data-dragging', 'true');
+        }
+        const now = performance.now();
+        const delta = dragDegrees(event.clientX - current.lastX, event.currentTarget.clientWidth);
+        const seconds = Math.max((now - current.lastTime) / 1000, 0.008);
+        motion.current.angle = normalizeAngle(motion.current.angle + delta);
+        motion.current.velocity = Math.max(-130, Math.min(130, motion.current.velocity * 0.35 + delta / seconds * 0.65));
+        current.lastX = event.clientX; current.lastTime = now;
+        paint();
+      }}
+      onPointerUp={event => finishGesture(event)}
+      onPointerCancel={event => finishGesture(event, true)}
+      onLostPointerCapture={event => finishGesture(event, true)}
+      onPointerLeave={event => { if (gesture.current && !gesture.current.dragged) finishGesture(event, true); }}
+      onClickCapture={event => {
+        if (performance.now() < suppressClickUntil.current) { event.preventDefault(); event.stopPropagation(); }
+      }}>
+      <div className="bb-cylinder-world"><div className="bb-cylinder-rotor" ref={rotor}>
+        {loop.map((product, index) => {
+          const asset = bestsellerArtwork(product);
+          const variants = Object.values(product.variants);
+          const available = variants.filter(variant => variant.inStock);
+          const price = Math.min(...(available.length ? available : variants).map(variant => variant.priceInr));
+          const copy = index >= count;
+          return <article className="bb-cylinder-artwork" key={`${product.id}-${index}`} data-cylinder-index={index} data-loop-copy={copy || undefined}
+            style={{ '--bb-placement': `${index * 360 / slots}deg` } as CSSProperties}
+            aria-hidden={copy || undefined} aria-label={`${index % count + 1} of ${count}: ${product.title}`}>
+            <a className="bb-cylinder-art" href={productPath(product)} onClick={event => open(event, product)} aria-label={`View ${product.title}`} tabIndex={-1}>
+              <img src={asset.src} width={asset.width} height={asset.height} alt={product.title} decoding="async" loading="lazy" draggable={false}/>
+            </a>
+            <div className="bb-cylinder-caption"><h3><a href={productPath(product)} tabIndex={copy ? -1 : undefined} onClick={event => open(event, product)}>{product.title}</a></h3>
+              <p>{available.length ? <>From <span>{formatInr(price)}</span></> : 'Currently unavailable'}</p>
+            </div>
+          </article>;
+        })}
+      </div></div>
+    </div>
+    <div className="product-rail-inner bb-cylinder-footer">
+      <p id={`${id}-hint`} className="bb-cylinder-hint">Drag to explore <span aria-hidden="true">↔</span><span className="sr-only"> or focus the gallery and use the arrow keys.</span></p>
+      {count > 1 && <div className="bb-cylinder-controls" role="group" aria-label="Rotate artworks"><button type="button" aria-label="Previous bestseller" onClick={() => turn(1)}><ArrowLeft size={17}/></button><button type="button" aria-label="Next bestseller" onClick={() => turn(-1)}><ArrowRight size={17}/></button></div>}
+      <a href="/shop?c=bestsellers" className="product-rail-all" onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onViewAll(); } }}>{allLabel} <ArrowRight size={14}/></a>
+    </div>
+  </section>;
 }
+

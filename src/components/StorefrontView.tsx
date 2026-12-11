@@ -618,8 +618,9 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
 
         <div id="featured-artworks">
           {RAILS.slice(0, 2).map((rail) => {
-            const Rail = rail.key === 'bestsellers' ? BestsellerCylinder : ProductRail;
-            return <Rail key={rail.key} id={`rail-${rail.key}`} title={rail.title} allLabel={rail.all} products={activeProducts.filter(rail.match)} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onOpenProduct={openProduct} onAddToCart={handleAddToCart} onViewAll={() => onNavigateShop(rail.key)} />;
+            return rail.key === 'bestsellers'
+              ? <BestsellerCylinder key={rail.key} id={`rail-${rail.key}`} title={rail.title} allLabel={rail.all} products={activeProducts.filter(rail.match)} onOpenProduct={openProduct} onViewAll={() => onNavigateShop(rail.key)} />
+              : <ProductRail key={rail.key} id={`rail-${rail.key}`} title={rail.title} allLabel={rail.all} products={activeProducts.filter(rail.match)} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onOpenProduct={openProduct} onAddToCart={handleAddToCart} onViewAll={() => onNavigateShop(rail.key)} />;
           })}
         </div>
 
@@ -928,3 +929,4 @@ export function StorefrontView(props: StorefrontViewProps) {
     </SmoothScrollProvider>
   );
 }
+
