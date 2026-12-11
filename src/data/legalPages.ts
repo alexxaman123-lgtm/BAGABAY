@@ -76,7 +76,7 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
           'Contact & Delivery Details: Full name, email address, 10-digit Indian mobile number, complete shipping address, city, state, and 6-digit PIN code.',
           'Order Information: Selected stretched canvas artworks, sizes (8×12", 16×20", or 20×30"), quantities, order number, and online payment method and payment status.',
           'Support Messages: The contact and order details you provide when you email us, along with any information or photos you share about your request.',
-          'Browser Storage: Wishlist selections are saved on your device so you can access them between visits.',
+          'Browser Storage: Wishlist selections and your optional analytics preference are saved on your device. If you opt in, analytics and advertising tags may collect device, browsing and purchase-event information.',
         ],
       },
       {
@@ -89,6 +89,7 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
           'Communicating with you about your order, delivery, or payment method when needed.',
           'Verifying your order when you check its status or request help with a damaged delivery, defect, or refund.',
           'Preventing fraudulent orders, unauthorized account access, and payment abuse.',
+          'With your optional consent, measuring website usage and advertising performance. You can decline or change your choice using the Privacy choices control.'
         ],
       },
       {
@@ -106,6 +107,7 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
           'Studio & Print Fulfillment Partners: To produce, quality-check, and pack your gallery-wrapped stretched canvases.',
           'Courier & Logistics Carriers: To deliver parcels and provide tracking where available.',
           'Website & Payment Service Providers: To deliver site resources or process payments where applicable.',
+          'Email delivery providers: To send transactional order confirmations. Optional analytics providers (Google and Meta): To measure usage and advertising conversions only when you opt in.'
           'Legal & Regulatory Authorities: Only when required by applicable Indian law, court order, or valid governmental request.',
         ],
       },
@@ -262,7 +264,7 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
     summaryPoints: [
       'For delivered orders, we offer a free replacement or a refund for damage or defects. Your legal rights also apply.',
       'Free cancellation within 6 hours of ordering before custom studio printing begins.',
-      'Approved refunds settle in 5–7 business days to your original payment method or UPI/bank.',
+      'Approved refunds settle in 5–7 business days to your original online payment method, subject to the payment provider’s processing time.',
     ],
     sections: [
       {
@@ -302,7 +304,6 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
         ],
         bullets: [
           'Prepaid Orders (UPI, Cards, NetBanking): Credited back to the original payment source within 5–7 business days (subject to your bank’s clearing cycle).',
-          'Cash on Delivery (COD) Orders: Transferred directly via UPI or NEFT bank transfer within 5–7 business days after you confirm your UPI ID or bank details via email.',
         ],
       },
     ],

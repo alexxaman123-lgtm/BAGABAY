@@ -34,6 +34,11 @@ type AdminTab = 'overview' | 'orders' | 'products' | 'customers' | 'qikink';
 interface DashboardPayload {
   metrics: {
     totalRevenueInr: number;
+    deliveredRevenueInr: number;
+    knownCostsInr: number;
+    recordedContributionInr: number;
+    costedOrders: number;
+    paidOrders: number;
     totalOrders: number;
     pendingFulfillmentCount: number;
     syncedCount: number;
@@ -388,12 +393,12 @@ export function AdminCrmView({
                   {/* 4 Tabular KPI Metrics */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <div className="bg-white rounded-xl border border-neutral-200 p-5">
-                      <p className="text-xs font-medium text-neutral-500">Gross Revenue</p>
+                      <p className="text-xs font-medium text-neutral-500">Captured revenue</p>
                       <p className="font-mono text-2xl font-bold text-neutral-950 mt-2 tabular-nums">
                         {formatInr(data.metrics.totalRevenueInr)}
                       </p>
                       <p className="text-xs text-neutral-500 mt-1">
-                        Across {data.metrics.totalOrders} total orders
+                        {data.metrics.paidOrders} paid orders · Delivered {formatInr(data.metrics.deliveredRevenueInr)}
                       </p>
                     </div>
 
@@ -428,6 +433,10 @@ export function AdminCrmView({
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="bg-white rounded-xl border p-5"><p className="text-xs text-neutral-600">Recorded costs (including refunds)</p><p className="font-bold text-2xl">{formatInr(data.metrics.knownCostsInr)}</p></div>
+                    <div className="bg-white rounded-xl border p-5"><p className="text-xs text-neutral-600">Contribution on costed orders (not net profit)</p><p className="font-bold text-2xl">{formatInr(data.metrics.recordedContributionInr)}</p><p className="text-xs">{data.metrics.costedOrders} of {data.metrics.paidOrders} paid orders costed</p></div>
+                  </div>
                   {/* Two-Column Split: Recent Orders + Live Notification Feed */}
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                     <div className="lg:col-span-7 bg-white rounded-xl border border-neutral-200 overflow-hidden">
@@ -756,6 +765,33 @@ export function AdminCrmView({
                             </p>
                           </div>
 
+                          <form key={selectedOrder.id} className="pt-4 border-t space-y-2" onSubmit={async e => {
+                            e.preventDefault();
+                            const form = new FormData(e.currentTarget);
+                            const amount = (name: string) => String(form.get(name) ?? '').trim() === '' ? null : Number(form.get(name));
+                            try {
+                              const response = await fetch('/api/admin/orders/' + encodeURIComponent(selectedOrder.id) + '/operations', {
+                                method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+                                body: JSON.stringify({ carrier: form.get('carrier'), trackingNumber: form.get('trackingNumber'),
+                                  fulfillmentCostInr: amount('fulfillmentCostInr'), paymentFeeInr: amount('paymentFeeInr'), refundInr: amount('refundInr'), otherCostInr: amount('otherCostInr') })
+                              });
+                              const result = await response.json() as { error?: string };
+                              setSyncNotice({ ok: response.ok, text: response.ok ? 'Shipment and cost records saved.' : result.error || 'Could not save records.' });
+                              if (response.ok) fetchDashboard();
+                            } catch { setSyncNotice({ ok: false, text: 'Could not save records.' }); }
+                          }}>
+                            <p className="font-bold text-sm">Shipment and actual order costs</p>
+                            <p className="text-xs text-neutral-500">Enter all four actual INR amounts (zero where applicable), or leave all blank for uncosted orders.</p>
+                            {([
+                              ['carrier', 'Carrier', selectedOrder.shipment?.carrier],
+                              ['trackingNumber', 'Tracking / AWB', selectedOrder.shipment?.trackingNumber],
+                              ['fulfillmentCostInr', 'Fulfilment cost incl. shipping (₹)', selectedOrder.finance?.fulfillmentCostInr],
+                              ['paymentFeeInr', 'Payment fee (₹)', selectedOrder.finance?.paymentFeeInr],
+                              ['refundInr', 'Actual refund (₹)', selectedOrder.finance?.refundInr],
+                              ['otherCostInr', 'Other variable costs (₹)', selectedOrder.finance?.otherCostInr],
+                            ] as const).map(([name, label, value]) => <label key={name} className="block text-xs">{label}<input name={name} type={name.endsWith('Inr') ? 'number' : 'text'} min={0} step="0.01" defaultValue={value ?? ''} className="block border rounded-md p-2 w-full"/></label>)}
+                            <button type="submit" className="rounded-md border p-2 text-xs font-bold">Save shipment and costs</button>
+                          </form>
                           {/* Print Fulfillment Controls */}
                           <div className="pt-4 border-t border-neutral-200 space-y-3">
                             <div className="flex items-center justify-between text-xs">

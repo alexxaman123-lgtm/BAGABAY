@@ -30,6 +30,7 @@ import {
   sanitizePinCode,
   sanitizeText,
 } from '../utils/sanitize';
+import { analyticsPurchase } from '../utils/analytics';
 import { payWithRazorpay, type RazorpayCheckout } from '../utils/razorpay';
 import { ArtworkImage } from './ArtworkImage';
 
@@ -220,6 +221,7 @@ export function CartCheckoutDrawer({
 
       const order = data.order ?? await payWithRazorpay(data.checkout!, sanitizedAddress, requestKey);
       requestRef.current = null;
+      void analyticsPurchase(order);
       setConfirmedOrder(order);
       setStep('confirmed');
       setAddress(EMPTY_ADDRESS);

@@ -25,7 +25,9 @@ interface ArtworkBucket {
   head(key: string): Promise<StoredArtwork | null>;
 }
 
-interface Env extends PaymentEnv {
+import { activationDate, commerceMetrics, publicAnalytics, sendOrderEmail, verifiedCatalogMapping, type OperationsEnv } from './operations';
+
+interface Env extends PaymentEnv, OperationsEnv {
   DB: Database;
   ARTWORK_MEDIA?: ArtworkBucket;
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -106,13 +108,14 @@ async function lookupOrder(db: Database, request: Request): Promise<Response> {
   return json({
     orderNumber: order.orderNumber, status: order.status, createdAt: order.createdAt,
     totalInr: order.totalInr, gateway: order.gateway, paymentStatus: order.paymentStatus,
+    shipment: order.shipment,
     items: order.items.map(({ title, size, quantity }) => ({ title, size, quantity })),
   });
 }
 
 function qikinkSummary(env: Env) {
   return {
-    ...getQikinkStatusSummary(false, 'live', env),
+    ...getQikinkStatusSummary(Boolean(activationDate(env.QIKINK_AUTO_DISPATCH_AFTER)), 'live', env),
   };
 }
 
@@ -127,7 +130,7 @@ async function dashboard(env: Env): Promise<Response> {
   const unread = await db.prepare('SELECT COUNT(*) AS count FROM notifications WHERE is_read = 0').first<{ count: number }>();
   return json({
     metrics: {
-      totalRevenueInr: customerOrders.filter((o) => o.status === 'delivered').reduce((sum, o) => sum + o.totalInr, 0),
+      ...commerceMetrics(customerOrders),
       totalOrders: customerOrders.length,
       pendingFulfillmentCount: customerOrders.filter((o) => o.status === 'pending').length,
       syncedCount: orders.filter((o) => o.qikinkSyncState === 'synced_live').length,
@@ -303,7 +306,7 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
     return json({ product }, method === 'POST' ? 201 : 200);
   }
 
-  const orderPath = path.match(/^\/api\/admin\/orders\/([a-z0-9-]+)\/(status|qikink-sync|qikink-payload)$/i);
+  const orderPath = path.match(/^\/api\/admin\/orders\/([a-z0-9-]+)\/(status|qikink-sync|qikink-payload|operations)$/i);
   if (orderPath) {
     const [, id, action] = orderPath;
     const row = await db.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first<StoredOrder>();
@@ -311,6 +314,22 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
     const order = readOrder(row);
     if (method === 'GET' && action === 'qikink-payload') return json({ env: 'live', payload: buildQikinkOrderPayload(order, 'live') });
     if (method === 'POST' && action === 'qikink-sync') return syncLiveOrder(row, order, env);
+    if (method === 'PATCH' && action === 'operations') {
+      const body = await readBody<{ carrier?: unknown; trackingNumber?: unknown; fulfillmentCostInr?: unknown; paymentFeeInr?: unknown; refundInr?: unknown; otherCostInr?: unknown }>(request);
+      const carrier = sanitizeText(body.carrier, 80);
+      const trackingNumber = sanitizeText(body.trackingNumber, 100);
+      if (Boolean(carrier) !== Boolean(trackingNumber)) throw new ApiError(400, 'Enter both carrier and tracking number, or clear both.');
+      const amounts = [body.fulfillmentCostInr, body.paymentFeeInr, body.refundInr, body.otherCostInr];
+      const allBlank = amounts.every(v => v === null);
+      if (!allBlank && amounts.some(v => typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 10000000 || Math.round(v * 100) / 100 !== v)) throw new ApiError(400, 'Enter all four valid costs, or leave all blank.');
+      if (!allBlank && Number(body.refundInr) > order.totalInr) throw new ApiError(400, 'Refund cannot exceed paid order value.');
+      const finance = allBlank ? null : { fulfillmentCostInr: body.fulfillmentCostInr, paymentFeeInr: body.paymentFeeInr, refundInr: body.refundInr, otherCostInr: body.otherCostInr };
+      const shipment = carrier ? { carrier, trackingNumber } : null;
+      const changed = await db.prepare("UPDATE orders SET payload = json_set(payload, '$.finance', json(?), '$.shipment', json(?)) WHERE id = ? AND dispatch_state != 'sending'")
+        .bind(JSON.stringify(finance), JSON.stringify(shipment), id).run();
+      if (changed.meta.changes !== 1) throw new ApiError(409, 'Order dispatch is in progress.');
+      return json({ ok: true });
+    }
     if (method === 'PATCH' && action === 'status') {
       const { status } = await readBody<{ status: OrderStatus }>(request);
       if (!ORDER_STATUSES.includes(status)) throw new ApiError(400, 'Invalid order status.');
@@ -323,7 +342,29 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
   throw new ApiError(404, 'API route not found.');
 }
 
+async function runOperations(env: Env): Promise<void> {
+  await initializeDatabase(env.DB);
+  const since = activationDate(env.QIKINK_AUTO_DISPATCH_AFTER);
+  if (since && env.RAZORPAY_MODE === 'live' && qikinkSummary(env).configured) {
+    // Preserve the six-hour cancellation window. Existing orders before activation are excluded.
+    const cutoff = new Date(Date.now() - 6 * 3600000).toISOString();
+    const products = await readCatalog(env.DB);
+    const { results } = await env.DB.prepare("SELECT * FROM orders WHERE is_test = 0 AND dispatch_state = 'ready' AND json_extract(payload, '$.status') = 'pending' AND json_extract(payload, '$.paymentStatus') = 'paid' AND json_extract(payload, '$.qikinkSyncState') = 'not_synced' AND json_extract(payload, '$.paidAt') >= ? AND json_extract(payload, '$.paidAt') <= ? ORDER BY created_at LIMIT 5").bind(since, cutoff).all<StoredOrder>();
+    for (const row of results) {
+      const order = readOrder(row);
+      if (!verifiedCatalogMapping(order, products)) continue;
+      try { await syncLiveOrder(row, order, env); } catch { console.error('Automatic dispatch requires review'); }
+    }
+  }
+  const emailSince = activationDate(env.ORDER_EMAIL_START_AT);
+  if (emailSince && env.RESEND_API_KEY && env.ORDER_EMAIL_FROM) {
+    const { results } = await env.DB.prepare("SELECT o.* FROM orders o LEFT JOIN order_email_delivery e ON e.order_id = o.id WHERE o.is_test = 0 AND e.order_id IS NULL AND json_extract(o.payload, '$.paymentProvider') = 'razorpay' AND json_extract(o.payload, '$.paymentStatus') = 'paid' AND json_extract(o.payload, '$.paidAt') >= ? ORDER BY o.created_at LIMIT 10").bind(emailSince).all<StoredOrder>();
+    for (const row of results) await sendOrderEmail(env, readOrder(row));
+  }
+}
+
 export default {
+  async scheduled(_event: unknown, env: Env): Promise<void> { await runOperations(env); },
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -362,6 +403,7 @@ export default {
       }
       const origin = request.headers.get('Origin');
       if (origin && origin !== url.origin) throw new ApiError(403, 'Cross-origin requests are blocked.');
+      if (request.method === 'GET' && path === '/api/analytics/config') return json(publicAnalytics(env));
       if (request.method === 'GET' && path === '/api/checkout/status') {
         return json(checkoutStatus(env));
       }

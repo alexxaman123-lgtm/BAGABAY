@@ -57,6 +57,7 @@ test('all 7 BagaBay policy and info pages ship complete, consistent compliance c
   assert.match(refundText, /7 calendar days/i);
   assert.match(refundText, /5–7 business days/i);
   assert.match(refundText, /6 hours/i);
+  assert.doesNotMatch(refundText, /Cash on Delivery \(COD\) Orders/i);
 
   assert.ok(FAQ_ITEMS.length >= 6);
 });

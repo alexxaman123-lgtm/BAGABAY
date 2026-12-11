@@ -168,6 +168,7 @@ export function SearchOverlay({
 
 interface TrackedOrderSummary {
   orderNumber: string;
+  shipment?: { carrier: string; trackingNumber: string };
   status: string;
   createdAt: string;
   totalInr: number;
@@ -449,6 +450,7 @@ export function AccountDrawer({
                   </p>
                   <p className="font-semibold text-[#F7F2E9]/65 tabular-nums pt-1 border-t border-[#F7F2E9]/12">
                     Total {formatInr(trackResult.totalInr)} · {trackResult.gateway}
+                     {trackResult.shipment && <span className="block mt-2">{trackResult.shipment.carrier} · Tracking / AWB: {trackResult.shipment.trackingNumber}</span>}
                   </p>
                 </div>
               )}
