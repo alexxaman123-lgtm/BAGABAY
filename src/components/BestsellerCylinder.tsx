@@ -155,6 +155,8 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
       }}
       onPointerDown={event => {
         if (count < 2 || !event.isPrimary || event.button !== 0) return;
+        // Visual loop copies stay out of keyboard/screen-reader focus, including mouse focus.
+        if ((event.target as HTMLElement).closest('[data-loop-copy]')) event.preventDefault();
         gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastTime: performance.now(), dragged: false, target: event.target as HTMLElement };
         motion.current.velocity = 0;
         motion.current.focused = false;
