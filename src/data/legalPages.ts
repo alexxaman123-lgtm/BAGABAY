@@ -107,7 +107,7 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
           'Studio & Print Fulfillment Partners: To produce, quality-check, and pack your gallery-wrapped stretched canvases.',
           'Courier & Logistics Carriers: To deliver parcels and provide tracking where available.',
           'Website & Payment Service Providers: To deliver site resources or process payments where applicable.',
-          'Email delivery providers: To send transactional order confirmations. Optional analytics providers (Google and Meta): To measure usage and advertising conversions only when you opt in.'
+          'Email delivery providers: To send transactional order confirmations. Optional analytics providers (Google and Meta): To measure usage and advertising conversions only when you opt in.',
           'Legal & Regulatory Authorities: Only when required by applicable Indian law, court order, or valid governmental request.',
         ],
       },
