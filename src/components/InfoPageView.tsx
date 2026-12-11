@@ -18,6 +18,7 @@ import {
   STORE_LEGAL_ENTITY,
   type InfoPageSlug,
 } from '../data/legalPages';
+import { AnalyticsConsent } from './AnalyticsConsent';
 import { FourPointStar } from './CelestialDoodles';
 
 interface InfoPageViewProps {
@@ -504,6 +505,8 @@ export function InfoPageView({
               </section>
             )}
 
+            {slug === 'privacy-policy' && <AnalyticsConsent />}
+
             {/* Structured Policy & Editorial Prose Sections */}
             {page.sections.length > 0 && (
               <div className="py-8 space-y-9">
@@ -610,3 +613,4 @@ export function InfoPageView({
     </div>
   );
 }
+
