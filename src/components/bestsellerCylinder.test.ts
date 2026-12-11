@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { INITIAL_PRODUCTS } from '../catalog/products';
-import { advanceCylinder, dragDegrees, normalizeAngle } from './bestsellerMotion';
+import { advanceCylinder, dragDegrees, normalizeAngle, ovalPose } from './bestsellerMotion';
 import { bestsellerArtwork } from './bestsellerArtwork';
 
 test('automatic rotation moves right to left and crosses the seam without reversing', () => {
@@ -52,4 +52,22 @@ test('changed and newly curated images use live media instead of a stale dedicat
   const product = INITIAL_PRODUCTS[0];
   assert.equal(bestsellerArtwork({ ...product, imageUrl: '/new-art.webp' }).src, '/new-art.webp');
   assert.equal(bestsellerArtwork({ ...product, slug: 'new-product' }).src, product.imageUrl);
+});
+
+test('the oval extends beyond both page edges and bends inward through the middle', () => {
+  for (const width of [320, 390, 1280, 1920]) {
+    const middle = ovalPose(0, width), right = ovalPose(90, width), left = ovalPose(270, width);
+    assert.equal(middle.x, 0);
+    assert.ok(right.x > width / 2 && left.x < -width / 2);
+    assert.ok(middle.z < right.z && middle.y > right.y);
+    assert.ok(ovalPose(35, width).yaw < 0 && ovalPose(325, width).yaw > 0);
+    assert.equal(ovalPose(180, width).front, false);
+  }
+});
+
+test('the oval completes a seamless closed loop at every viewport width', () => {
+  for (const width of [390, 1280]) {
+    assert.deepEqual(ovalPose(0, width), ovalPose(360, width));
+    assert.deepEqual(ovalPose(-30, width), ovalPose(330, width));
+  }
 });

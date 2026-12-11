@@ -1,25 +1,23 @@
-/* Homepage Bestsellers only. Tangent planes around a complete 360-degree cylinder. */
+/* Homepage Bestsellers only. A wide, shallow inner oval enters and exits offscreen. */
 .bb-cylinder { padding-top: 64px; }
 .bb-cylinder .bb-cylinder-head { align-items: center; margin-bottom: 0; }
 .bb-cylinder-kicker { margin-bottom: 10px; color: var(--wine); font: 500 10px/1.4 var(--font-sans); letter-spacing: .22em; text-transform: uppercase; }
 .bb-cylinder-motion { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px; color: var(--muted); font: 400 11px var(--font-sans); }
 .bb-cylinder-stage {
-  --bb-radius: clamp(320px, 34vw, 500px);
-  --bb-art-width: clamp(260px, 27vw, 360px);
-  --bb-art-height: 310px;
-  position: relative; height: 490px; width: 100%;
-  perspective: 1250px; perspective-origin: 50% 45%;
+  --bb-art-width: clamp(300px, 25vw, 380px);
+  --bb-art-height: 340px;
+  position: relative; height: 500px; width: 100%;
+  perspective: 1500px; perspective-origin: 50% 50%;
   overflow: clip; touch-action: pan-y pinch-zoom; cursor: grab;
   user-select: none; -webkit-user-select: none;
 }
 .bb-cylinder-stage[data-dragging] { cursor: grabbing; }
 .bb-cylinder-world, .bb-cylinder-rotor { position: absolute; width: 0; height: 0; transform-style: preserve-3d; }
-.bb-cylinder-world { left: 50%; top: 53%; transform: translateZ(calc(-1 * var(--bb-radius))) rotateX(-6deg); }
-.bb-cylinder-rotor { transform: rotateY(var(--bb-turn, 0deg)); will-change: transform; }
+.bb-cylinder-world { left: 50%; top: 43%; }
 .bb-cylinder-artwork {
   position: absolute; top: calc(var(--bb-art-height) * -.5 - 25px); left: calc(var(--bb-art-width) * -.5);
   width: var(--bb-art-width); margin: 0; backface-visibility: hidden;
-  transform: rotateY(var(--bb-placement)) translateZ(var(--bb-radius));
+  will-change: transform;
 }
 .bb-cylinder-art { display: flex; align-items: center; justify-content: center; width: 100%; height: var(--bb-art-height); -webkit-user-drag: none; }
 .bb-cylinder-art img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
@@ -38,16 +36,15 @@
 .bb-cylinder-footer .product-rail-all { margin: 0 0 0 auto; }
 .bb-cylinder a:focus-visible, .bb-cylinder button:focus-visible, .bb-cylinder-stage:focus-visible { outline: 2px solid var(--wine); outline-offset: 5px; }
 .bb-cylinder-stage:focus-visible { outline-offset: -8px; }
-.bb-cylinder-stage[data-single] { --bb-radius: 0px; }
 @media (max-width: 900px) {
-  .bb-cylinder-stage { --bb-radius: 310px; --bb-art-width: 270px; --bb-art-height: 280px; height: 450px; }
+  .bb-cylinder-stage { --bb-art-width: 280px; --bb-art-height: 310px; height: 460px; }
 }
 @media (max-width: 639px) {
   .bb-cylinder { padding-top: 40px; }
   .bb-cylinder .bb-cylinder-heading, .bb-cylinder .bb-cylinder-footer { padding-inline: 20px; }
   .bb-cylinder .bb-cylinder-head { padding: 0; }
-  .bb-cylinder-stage { --bb-radius: 238px; --bb-art-width: 218px; --bb-art-height: 246px; height: 374px; perspective: 850px; }
-  .bb-cylinder-world { top: 51%; }
+  .bb-cylinder-stage { --bb-art-width: 232px; --bb-art-height: 270px; height: 390px; perspective: 1000px; }
+  .bb-cylinder-world { top: 43%; }
   .bb-cylinder-caption { margin-top: 10px; max-width: 205px; }
   .bb-cylinder-caption h3 { font-size: 12px; }
   .bb-cylinder-caption p { font-size: 10px; }
@@ -64,7 +61,8 @@
   .bb-cylinder-stage { height: auto; perspective: none; padding: 32px 20px; overflow: visible; cursor: auto; }
   .bb-cylinder-world, .bb-cylinder-rotor { position: static; width: auto; height: auto; transform: none; will-change: auto; }
   .bb-cylinder-rotor { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 24px; max-width: 1200px; margin: auto; }
-  .bb-cylinder-artwork { position: static; width: auto; transform: none; }
+  .bb-cylinder-artwork { position: static; width: auto; transform: none !important; pointer-events: auto !important; will-change: auto; }
+  .bb-cylinder-artwork[data-loop-copy] { display: none; }
   .bb-cylinder-art { height: 250px; }
   .bb-cylinder-motion, .bb-cylinder-hint, .bb-cylinder-controls { display: none; }
 }
