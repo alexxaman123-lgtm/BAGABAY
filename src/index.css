@@ -1333,3 +1333,14 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
   background: radial-gradient(closest-side, rgba(17,17,19,.20), rgba(17,17,19,0) 78%);
   filter: none;
 }
+
+/* Shadow becomes a soft ellipse under the canvas, never a rectangle behind it.
+   Edges show the artwork wrapping, lightly shaded, not solid black. */
+.bb-cylinder-depth .d-shadow {
+  inset: auto; left: 10%; right: 10%; bottom: -30px; height: 30px;
+  background: radial-gradient(closest-side, rgba(17,17,19,.20), rgba(17,17,19,0) 76%);
+  transform: none; border-radius: 50%;
+}
+.bb-cylinder-depth .d-edge { background-image: linear-gradient(rgba(17,17,19,.20), rgba(17,17,19,.20)), var(--bb-texture); }
+.bb-cylinder-depth .d-l, .bb-cylinder-depth .d-r { background-size: auto, 700% 100%; }
+.bb-cylinder-depth .d-t, .bb-cylinder-depth .d-b { background-size: auto, 100% 700%; }
