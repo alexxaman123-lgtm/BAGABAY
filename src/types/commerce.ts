@@ -1,4 +1,4 @@
-export type CanvasSize = '18x18' | '24x24' | '36x36' | '20x30' | '24x36';
+export type CanvasSize = '8x12' | '16x20' | '18x18' | '24x24' | '36x36' | '20x30' | '24x36';
 export type CanvasFrame = 'stretched' | 'box' | 'floater';
 export type FrameColour = 'black' | 'gold';
 export type CanvasFamily = 'square' | 'portrait' | 'landscape';
