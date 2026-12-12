@@ -82,7 +82,9 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM bagabay_schema WHERE version = 2').get().n, 1);
     await initializeDatabase(DB);
     const product = (await readCatalog(DB))[0];
-    const cart = [{ productId: product.id, size: '20x30', quantity: 1 }];
+    const square = (await readCatalog(DB)).find(p => p.canvasFamily === 'square');
+    const supplierItem = { productId: square.id, size: '36x36-floater-gold', quantity: 1 };
+    const cart = [{ productId: product.id, size: '20x30', quantity: 1 }, supplierItem];
     const checkoutBody = { items: cart, shippingAddress: address, gateway: 'Prepaid', totalInr: 1 };
     const nonce = crypto.randomUUID();
     const headers = { 'Idempotency-Key': nonce };
@@ -95,7 +97,7 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     const result = await request(env, '/api/orders', checkoutBody, headers);
     assert.equal(result.status, 200);
     const { checkout } = await result.json();
-    assert.equal(checkout.amount, 348100);
+    assert.equal(checkout.amount, 1448100);
     assert.equal(checkout.mode, 'live');
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM orders').get().n, 0);
     assert.equal(JSON.stringify(checkout).includes(secret), false);
@@ -134,6 +136,8 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     assert.equal(order.razorpayPaymentId, paymentId);
     assert.equal(order.isTest, false);
     assert.equal(order.gateway, 'Prepaid');
+    assert.equal(order.items[1].fulfillmentProvider, 'supplier');
+    assert.equal(order.items[1].variantLabel, '36 × 36 in · Floater frame · Gold');
     assert.equal(order.items[0].sku, 'v-ExactCaseSavedDesignABC123456789');
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM orders').get().n, 1);
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM notifications').get().n, 1);
@@ -145,7 +149,8 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     assert.equal((await request(env, '/api/payments/razorpay/webhook', event, { 'X-Razorpay-Signature': '0'.repeat(64) })).status, 400);
 
     const secondKey = { 'Idempotency-Key': crypto.randomUUID() };
-    const second = (await (await request(env, '/api/orders', checkoutBody, secondKey)).json()).checkout;
+    const supplierBody = { ...checkoutBody, items: [supplierItem] };
+    const second = (await (await request(env, '/api/orders', supplierBody, secondKey)).json()).checkout;
     const secondPayment = { ...payment, id: 'pay_fixture2', order_id: second.razorpayOrderId, amount: second.amount };
     payments.set(secondPayment.id, secondPayment);
     const event2 = { event: 'payment.captured', payload: { payment: { entity: secondPayment } } };
@@ -154,7 +159,7 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     });
     assert.equal(secondHook.status, 200);
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM orders').get().n, 2);
-    assert.equal((await (await request(env, '/api/orders', checkoutBody, secondKey)).json()).paid, true);
+    assert.equal((await (await request(env, '/api/orders', supplierBody, secondKey)).json()).paid, true);
 
     env.RAZORPAY_MODE = 'test';
     assert.equal((await (await request(env, '/api/checkout/status')).json()).enabled, false);

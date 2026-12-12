@@ -797,7 +797,7 @@ export function AdminCrmView({
                             <div className="flex items-center justify-between text-xs">
                               <span className="font-bold text-neutral-900">Print Fulfillment</span>
                               <span className="font-mono text-neutral-600">
-                                {selectedOrder.qikinkOrderId || 'Pending Dispatch'}
+                                {selectedOrder.qikinkOrderId || (selectedOrder.items.every(i => i.fulfillmentProvider === 'supplier') ? 'Canvas supplier' : 'Pending Qikink dispatch')}
                               </span>
                             </div>
                             {selectedOrder.qikinkLastResponse && (
@@ -808,7 +808,7 @@ export function AdminCrmView({
 
                             <button
                               type="button"
-                              disabled={syncingOrderId === selectedOrder.id || !data.paymentsLive || !data.qikink.configured
+                              disabled={selectedOrder.items.every(i => i.fulfillmentProvider === 'supplier') || selectedOrder.qikinkSyncState === 'synced_live' || syncingOrderId === selectedOrder.id || !data.paymentsLive || !data.qikink.configured
                                 || !!selectedOrder.isTest || selectedOrder.paymentProvider !== 'razorpay'
                                 || selectedOrder.paymentStatus !== 'paid' || selectedOrder.status !== 'pending'
                                 || !selectedOrder.razorpayOrderId || !selectedOrder.razorpayPaymentId}
@@ -816,7 +816,7 @@ export function AdminCrmView({
                               className="w-full h-10 px-3 rounded-xl bg-[#BC1E22] hover:bg-[#9C161A] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
                             >
                               <Send className="w-3.5 h-3.5" />
-                              {syncingOrderId === selectedOrder.id ? 'Sending...' : 'Send Paid Order to Qikink Live'}
+                              {syncingOrderId === selectedOrder.id ? 'Sending...' : 'Send Qikink items'}
                             </button>
                             {!data.paymentsLive && <p className="text-xs text-amber-800">Live dispatch requires Razorpay live payments. Test payments cannot be sent.</p>}
                           </div>
