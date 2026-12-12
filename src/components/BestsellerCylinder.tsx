@@ -91,6 +91,18 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
               };
               depth.style.setProperty('--bb-edge-l', avg(5));
               depth.style.setProperty('--bb-edge-r', avg(53));
+              const grad = (x: number) => {
+                const stops: string[] = [];
+                for (let seg = 0; seg < 8; seg++) {
+                  const d = ctx.getImageData(x, 4 + seg * 7, 2, 6).data;
+                  let r = 0, g = 0, b = 0, n = 0;
+                  for (let i = 0; i < d.length; i += 4) { if (d[i + 3] > 200) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } }
+                  stops.push(n ? `rgb(${Math.round(r / n)},${Math.round(g / n)},${Math.round(b / n)}) ${seg * 12.5}% ${(seg + 1) * 12.5}%` : '#8a8378');
+                }
+                return `linear-gradient(180deg, ${stops.join(',')})`;
+              };
+              depth.style.setProperty('--bb-edge-l-grad', grad(5));
+              depth.style.setProperty('--bb-edge-r-grad', grad(53));
               depth.dataset.sampled = '1';
             } catch { /* keep fallback colour */ }
           };
