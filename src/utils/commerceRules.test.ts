@@ -322,9 +322,10 @@ test('mixed orders send only Qikink lines and their share of the paid total to Q
   const product = { ...rect, variants: { ...rect.variants, '20x30': { ...rect.variants['20x30'], qikinkSku: 'v-rect', inStock: true } } };
   const totals = calculateOrderTotals([{ productId: rect.id, size: '20x30', quantity: 1 },
     { productId: square.id, size: '36x36-floater-gold', quantity: 1 }], [product, square]);
-  const order = { ...totals, orderNumber: 'BB123', gateway: 'Prepaid', shippingAddress: {
+  const order: Order = { ...totals, id: 'mixed-fixture', createdAt: '2026-12-12T12:00:00Z', status: 'pending',
+    qikinkSyncState: 'not_synced', orderNumber: 'BB123', gateway: 'Prepaid', shippingAddress: {
     firstName:'Test', lastName:'Buyer', address1:'Sample street', address2:'', city:'Pune', zip:'411001', phone:'9999999999', email:'sample@example.com', province:'Maharashtra', countryCode:'IN'
-  } } as Order;
+  } };
   const payload = buildQikinkOrderPayload(order, 'live');
   assert.deepEqual(payload.line_items.map(i => i.sku), ['v-rect']);
   assert.equal(+payload.total_order_value, Math.round(totals.totalInr * totals.items[0].lineTotalInr / totals.subtotalInr));
