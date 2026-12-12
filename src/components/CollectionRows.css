@@ -6,10 +6,10 @@
 }
 .bb-card { min-width: 0; display: flex; flex-direction: column; color: #f5efe6; }
 .bb-card-media {
-  position: relative; aspect-ratio: 3 / 4; border-radius: 16px; overflow: hidden;
+  position: relative; aspect-ratio: 4 / 5; border-radius: 16px; overflow: hidden;
   background: linear-gradient(160deg, #37322c, #292622);
 }
-.bb-card-preview { display: grid; place-items: center; width: 100%; height: 100%; padding: 7%; box-sizing: border-box; }
+.bb-card-preview { display: grid; place-items: center; width: 100%; height: 100%; padding: 2%; box-sizing: border-box; }
 .bb-card-preview > img, .bb-card-preview > div { width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; transition: transform .45s ease; }
 .bb-card:hover .bb-card-preview > img { transform: scale(1.03); }
 .bb-card-badge {
@@ -61,6 +61,26 @@
 @media (max-width: 1023px) {
   .collection-list, .catalog-page .catalog-grid, .related-products .catalog-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px 14px;
+  }
+}
+
+/* Home rails only: Bluorng peek slider on tablet/desktop (catalog,
+   related and shop-modal grids keep their grid; phone keeps 2 columns). */
+@media (min-width: 640px) {
+  .product-rail .collection-list {
+    display: flex; gap: 16px; overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    padding: 4px 2px 10px; margin: -4px -2px 0;
+  }
+  .product-rail .collection-list::-webkit-scrollbar { display: none; }
+  .product-rail .collection-list > .bb-card {
+    flex: 0 0 calc((100% - 48px) / 4.35); scroll-snap-align: start;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .product-rail .collection-list > .bb-card {
+    flex-basis: calc((100% - 32px) / 3.35);
   }
 }
 @media (max-width: 639px) {

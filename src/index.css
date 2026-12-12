@@ -752,7 +752,7 @@ body { background: var(--bb-shell); color: var(--bb-cream); }
 .bb-header-pill {
   pointer-events: auto; display: flex; align-items: center; gap: 4px;
   padding: 5px; border-radius: 999px;
-  background: rgba(24, 22, 20, .78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  background: rgba(24, 22, 20, .92); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(245, 239, 230, .14);
   box-shadow: 0 12px 32px rgba(0,0,0,.35);
 }
@@ -1131,3 +1131,21 @@ body { background: var(--bb-shell); color: var(--bb-cream); }
 .storefront-shell.intro-home > header .bb-menu-button { color: #fff; }
 .storefront-shell.intro-home > header .bb-icon-button:hover,
 .storefront-shell.intro-home > header .bb-wordmark:hover { color: var(--bb-gold-2); }
+
+/* --- Polish pass: hero ink, category fill --- */
+.storefront-shell .intro-hero .intro-copy h1 { color: #251a16; text-shadow: none; }
+.storefront-shell .intro-hero .intro-copy h1 em { color: #71342f; }
+.storefront-shell .intro-hero .intro-copy .hero-offer { color: #49362c; text-shadow: none; }
+.category-showcase .category-art { padding: 2.5%; }
+.category-showcase .category-card:first-child .category-art { padding: 2.5%; }
+.category-showcase .category-art img { width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; }
+.category-showcase .category-overlay { background: linear-gradient(transparent 35%, rgba(10,9,8,.88)); }
+.storefront-shell.intro-home > header.bb-header .bb-header-pill .bb-icon-button,
+.storefront-shell.intro-home > header.bb-header .bb-header-pill .bb-wordmark { color: var(--bb-cream); }
+.storefront-shell.intro-home > header.bb-header .bb-header-pill .bb-menu-button { color: #fff; }
+.storefront-shell.intro-home > header.bb-header .bb-header-pill .bb-icon-button:hover,
+.storefront-shell.intro-home > header.bb-header .bb-header-pill .bb-wordmark:hover { color: var(--bb-gold-2); }
+.storefront-shell.intro-home.hero-solid > header.bb-header,
+.storefront-shell.intro-home:not(.hero-solid) > header.bb-header {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+}
