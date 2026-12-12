@@ -1282,3 +1282,17 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
   100%{transform:perspective(720px) translate3d(0,0px,0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)} }
 .intro-boxbox { z-index: auto; }
 .ib-back { z-index: 1; } .intro-art { z-index: 2; } .ib-front { z-index: 3; } .ib-shut { z-index: 4; }
+
+/* Checkout / cart / search / account overlays aligned to grey-black-white */
+:root { --paper:#ffffff; --paper-deep:#f4f4f5; --ink:#111113; --muted:#6b6b70; --wine:#111113; --gold:#6b6b70; --line:#dedee1; }
+.lt [class*="bg-[#18181E]"], .lt [class*="bg-[#141418]"], .lt [class*="bg-[#302925]"],
+.lt [class*="bg-[#0"]:not([class*="fixed"]), .lt [class*="bg-[#1"]:not([class*="fixed"]) { background-color:#f4f4f5!important; }
+.lt [class*="bg-[#71342F]"] { background-color:#111113!important; }
+.lt [class*="bg-[#35483E]"] { background-color:#111113!important; }
+.lt [class*="text-[#D8BE91]"] { color:#111113; }
+.lt [class*="bg-[#71342F]"] [class*="text-[#D8BE91]"] { color:#d4d4d8; }
+.lt [class*="border-[#D8BE91]"] { border-color:#dedee1!important; }
+.lt input, .lt textarea, .lt select { background:#ffffff!important; border-color:#dedee1!important; }
+.lt input:focus, .lt textarea:focus, .lt select:focus { border-color:#111113!important; outline:2px solid rgba(17,17,19,.14); outline-offset:1px; }
+.lt-root header { background:rgba(255,255,255,.96)!important; }
+.lt-root footer { background:#f4f4f5!important; }
