@@ -41,6 +41,7 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
     </section><section className="product-purchase" aria-labelledby="product-title">
       <p className="eyebrow">{product.category} · BagaBay Studio</p><h1 id="product-title">{product.title}</h1><p className="product-subtitle">{product.subtitle}</p>
       <p className="product-price" aria-live="polite">{formatInr(variant.priceInr)}<span>per canvas · delivery included</span></p>
+      <div className="product-spec-chips"><span>{variant.dimensionsCm}</span><span>Delivery included</span><span>Ready to hang</span></div>
       {offer && <p className="purchase-note">{formatInr(variant.priceInr - Math.round(variant.priceInr * offer.rate))} for one canvas after the automatic {Math.round(offer.rate * 100)}% offer.</p>}
       <p className="product-description">{product.description}</p>
       <div className="product-size-heading"><h2>Choose your size</h2><span>{variant.dimensionsCm}</span></div>
@@ -70,6 +71,10 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
       <details><summary>Shipping & care</summary><p>We aim to dispatch within 2 business days of order confirmation. Dust gently with a dry, soft cloth. Avoid moisture and prolonged direct sunlight.</p><a href="/shipping-policy">Read our shipping policy <ArrowRight size={14}/></a></details>
       <details><summary>Damage & replacement</summary><p>If your canvas arrives damaged or defective, contact us within 7 days of delivery. Eligible damage or defects qualify for a replacement or refund.</p><a href="/refund-policy">Read our refund policy <ArrowRight size={14}/></a></details>
     </section></div>
+    <div className="product-sticky-bar">
+      <div className="product-sticky-price"><span>{formatInr(variant.priceInr * quantity)}</span><small>Delivery included</small></div>
+      <button type="button" disabled={!variant.inStock} onClick={() => onBuyNow(product.id, size, quantity)}>{variant.inStock ? 'Buy now' : 'Unavailable'}</button>
+    </div>
     <section className="related-products" aria-labelledby="related-heading"><h2 id="related-heading">More art to <em>come home to.</em></h2><div className="catalog-grid">{related.map(p => <CanvasProductCard key={p.id} product={p} isWishlisted={wishlistIds.includes(p.id)} onToggleWishlist={onToggleWishlist} onOpenProduct={onSelectProduct} onAddToCart={onAddToCart}/>)}</div><a href="/shop" className="text-link" onClick={e => { e.preventDefault(); onShop(); }}>All canvases <ArrowRight size={16}/></a></section>
   </div>;
 }

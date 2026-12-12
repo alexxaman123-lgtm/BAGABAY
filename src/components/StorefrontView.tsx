@@ -365,247 +365,110 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
   return (
     <div id="top" className={`storefront-shell premium-theme min-h-screen bg-[#231F1C] text-[#F7F2E9] ${page !== 'home' ? 'inner-page' : ''} ${introHome ? 'intro-home' : ''} ${heroSolid ? 'hero-solid' : ''}`}>
       {/* SECTION A — Continuous Repeating Top Promo Bar (matches Must Be Nuts layout) */}
-      <div className="promo-bar h-9 flex items-center justify-center">
-        <span className="text-[10px] sm:text-xs font-semibold tracking-[0.14em] uppercase whitespace-nowrap">Free shipping across India</span>
+      <div className="promo-bar" aria-label="Store offers">
+        <div className="promo-track">
+          {[0, 1].map((copy) => (
+            <span key={copy} className="promo-copy" aria-hidden={copy === 1 || undefined}>
+              {TOP_PROMO_REPEATS.map((message, i) => (
+                <span key={i} className="promo-item">{message}<i aria-hidden="true">·</i></span>
+              ))}
+            </span>
+          ))}
+        </div>
       </div>
 
       {/* SECTION B — Integrated Header (Left Links · Center Stacked Brand · Right Icons) */}
-      <header
-        className={`fixed inset-x-0 z-30 h-16 transition-all duration-200 ${
-          headerScrolled
-            ? 'top-0 bg-[#231F1C]/95 backdrop-blur-sm border-b border-[#D8BE91]/25 shadow-lg'
-            : 'top-9 bg-transparent'
-        }`}
-      >
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-8 lg:px-10 h-full grid grid-cols-3 items-center gap-4">
-          {/* Left Zone: Desktop Nav Links / Mobile Hamburger */}
-          <div className="flex items-center">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              aria-expanded={mobileMenuOpen}
-              className="lg:hidden w-11 h-11 -ml-2 flex items-center justify-center text-[#F7F2E9] hover:text-[#D8BE91] transition-colors shrink-0"
-            >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
-
-            <nav
-              aria-label="Primary navigation"
-              className="hidden lg:flex items-center gap-6 text-sm font-bold text-[#F7F2E9]"
-            >
-              <button
-                type="button"
-                onClick={openShopAll}
-                className="nav-link-underline py-1 hover:text-[#D8BE91] transition-colors whitespace-nowrap shrink-0"
-              >
-                Products
-              </button>
-              <a
-                href="#featured-artworks"
-                onClick={(e) => {
-                  e.preventDefault();
-                  goToSection('#featured-artworks');
-                }}
-                className="nav-link-underline py-1 hover:text-[#D8BE91] transition-colors whitespace-nowrap shrink-0"
-              >
-                Featured
-              </a>
-              <a
-                href="#room-gallery"
-                onClick={(e) => {
-                  e.preventDefault();
-                  goToSection('#room-gallery');
-                }}
-                className="nav-link-underline py-1 hover:text-[#D8BE91] transition-colors whitespace-nowrap shrink-0"
-              >
-                Rooms
-              </a>
-              <a
-                href="#mid-showcase"
-                onClick={(e) => {
-                  e.preventDefault();
-                  goToSection('#mid-showcase');
-                }}
-                className="nav-link-underline py-1 hover:text-[#D8BE91] transition-colors whitespace-nowrap shrink-0"
-              >
-                Showcase
-              </a>
-              <a
-                href="#about"
-                onClick={(e) => {
-                  e.preventDefault();
-                  goToSection('#about');
-                }}
-                className="nav-link-underline py-1 hover:text-[#D8BE91] transition-colors whitespace-nowrap shrink-0"
-              >
-                Our Story
-              </a>
-            </nav>
-          </div>
-
-          {/* Center Zone: Straight Single-Line BagaBay Wordmark */}
-          <div className="flex justify-center">
-            <a
-              href="/"
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigateHome();
-              }}
-              className="inline-flex items-center gap-2.5 font-display text-xl sm:text-2xl font-extrabold uppercase tracking-[0.02em] leading-none text-[#F7F2E9] hover:text-[#D8BE91] transition-colors whitespace-nowrap shrink-0"
-            >
-              <span className="pr-0.5">BagaBay</span>
-              <FourPointStar className="w-3 h-3 shrink-0" fill="#D8BE91" />
-            </a>
-          </div>
-
-          {/* Right Zone: Minimal Utility Icons (Search, Account, Bag with Counter Badge) */}
-          <div className="flex items-center justify-end gap-1 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label="Search artworks"
-              className="hidden sm:flex w-10 h-10 rounded-full items-center justify-center text-[#F7F2E9] hover:bg-[#231F1C]/30 hover:text-[#D8BE91] transition-colors"
-            >
-              <Search className="w-[18px] h-[18px]" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setAccountOpen(true)}
-              aria-label={`Open account and wishlist (${wishlistIds.length} saved)`}
-              className="relative w-10 h-10 rounded-full flex items-center justify-center text-[#F7F2E9] hover:bg-[#231F1C]/30 hover:text-[#D8BE91] transition-colors"
-            >
-              <User className="w-[19px] h-[19px]" />
-              {wishlistIds.length > 0 && (
-                <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#D8BE91] text-[#231F1C] text-[10px] font-extrabold flex items-center justify-center leading-none">
-                  {wishlistIds.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => { setBuyNowItem(null); setCartOpen(true); }}
-              aria-label={`Open shopping bag with ${cartCount} items`}
-              className="relative w-10 h-10 rounded-full flex items-center justify-center text-[#F7F2E9] hover:bg-[#231F1C]/30 hover:text-[#D8BE91] transition-colors shrink-0"
-            >
-              <ShoppingBag className="w-[19px] h-[19px]" />
-              <span
-                ref={cartBadgeRef}
-                className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#231F1C] text-[#D8BE91] border border-[#D8BE91]/60 text-[10px] font-extrabold tabular-nums flex items-center justify-center leading-none will-change-transform"
-              >
-                {cartCount}
-              </span>
-            </button>
-          </div>
+      <header className={`bb-header ${headerScrolled ? 'is-scrolled' : ''}`}>
+        <div className="bb-header-pill bb-header-left">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileMenuOpen}
+            className="bb-menu-button"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+          <a
+            href="/"
+            onClick={(e) => { e.preventDefault(); setMobileMenuOpen(false); onNavigateHome(); }}
+            className="bb-wordmark"
+          >
+            <span>BagaBay</span>
+            <FourPointStar className="w-3 h-3 shrink-0" fill="#D8BE91" />
+          </a>
         </div>
-        {/* Smooth compositor-only scroll progress bar along sticky header bottom */}
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] bg-[#F7F2E9]/10 transition-opacity duration-200 ${
-            headerScrolled ? 'opacity-100' : 'opacity-0'
-          }`}
-        >
-          <div
-            ref={progressBarRef}
-            className="h-full w-full origin-left bg-gradient-to-r from-[#D8BE91] via-[#71342F] to-[#35483E] will-change-transform"
-            style={{ transform: 'scaleX(0)' }}
-          />
+
+        <div className="bb-header-pill bb-header-right">
+          <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search artworks" className="bb-icon-button">
+            <Search className="w-[18px] h-[18px]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setAccountOpen(true)}
+            aria-label={`Open account and wishlist (${wishlistIds.length} saved)`}
+            className="bb-icon-button"
+          >
+            <User className="w-[19px] h-[19px]" />
+            {wishlistIds.length > 0 && <span className="bb-count-badge">{wishlistIds.length}</span>}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setBuyNowItem(null); setCartOpen(true); }}
+            aria-label={`Open shopping bag with ${cartCount} items`}
+            className="bb-icon-button"
+          >
+            <ShoppingBag className="w-[19px] h-[19px]" />
+            <span ref={cartBadgeRef} className="bb-count-badge tabular-nums">{cartCount}</span>
+          </button>
+        </div>
+        <div aria-hidden="true" className={`bb-scroll-progress ${headerScrolled ? 'is-visible' : ''}`}>
+          <div ref={progressBarRef} className="bb-scroll-progress-bar" style={{ transform: 'scaleX(0)' }} />
         </div>
       </header>
 
-      {/* Playful GSAP Animated Mobile Menu */}
+      {/* Bluorng-style menu panel: bold links + outlined category chips, every width */}
       {mobileMenuOpen && (
         <div
           ref={mobileMenuRef}
           role="dialog"
           aria-modal="true"
-          aria-label="Mobile navigation menu"
-          className="lg:hidden fixed inset-x-0 top-[100px] bottom-0 z-40 bg-[#231F1C] text-[#F7F2E9] border-t-2 border-[#D8BE91] p-6 flex flex-col justify-between overflow-y-auto"
+          aria-label="Navigation menu"
+          className="bb-menu-panel"
         >
-          <nav className="space-y-3">
-            <button
-              type="button"
-              data-mobile-nav-item="true"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                openShopAll();
-              }}
-              className="w-full py-3.5 px-4 rounded-[14px] bg-[#D8BE91] text-[#231F1C] border-2 border-[#231F1C] shadow-sm flex items-center justify-between font-display font-bold text-2xl text-left"
-            >
-              <span>Shop All Artworks</span>
-              <ArrowRight className="w-5 h-5 text-[#231F1C]" />
+          <nav className="bb-menu-links" aria-label="Primary navigation">
+            <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); openShopAll(); }}>
+              <span>Shop All Artworks</span><ArrowRight className="w-5 h-5" />
             </button>
-
-            <button
-              type="button"
-              data-mobile-nav-item="true"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                goToSection('#featured-artworks');
-              }}
-              className="w-full py-3.5 px-4 rounded-[14px] bg-[#302925] text-[#F7F2E9] border-2 border-[#35483E] shadow-sm flex items-center justify-between font-display font-bold text-2xl text-left"
-            >
-              <span>Featured Canvases</span>
-              <ArrowRight className="w-5 h-5 text-[#D8BE91]" />
+            <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); goToSection('#featured-artworks'); }}>
+              <span>Featured Canvases</span><ArrowRight className="w-5 h-5" />
             </button>
-
-            <button
-              type="button"
-              data-mobile-nav-item="true"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                goToSection('#mid-showcase');
-              }}
-              className="w-full py-3.5 px-4 rounded-[14px] bg-[#302925] text-[#F7F2E9] border-2 border-[#71342F] shadow-sm flex items-center justify-between font-display font-bold text-2xl text-left"
-            >
-              <span>Showcase</span>
-              <ArrowRight className="w-5 h-5 text-[#71342F]" />
+            <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); goToSection('#room-gallery'); }}>
+              <span>Rooms</span><ArrowRight className="w-5 h-5" />
             </button>
-
-            <button
-              type="button"
-              data-mobile-nav-item="true"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                goToSection('#about');
-              }}
-              className="w-full py-3.5 px-4 rounded-[14px] bg-[#302925] text-[#F7F2E9] border-2 border-[#D8BE91]/45 flex items-center justify-between font-display font-bold text-2xl text-left"
-            >
-              <span>About BagaBay</span>
-              <ArrowRight className="w-5 h-5 text-[#D8BE91]" />
+            <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); goToSection('#mid-showcase'); }}>
+              <span>Showcase</span><ArrowRight className="w-5 h-5" />
             </button>
-
-            <div data-mobile-nav-item="true" className="grid grid-cols-2 gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setSearchOpen(true);
-                }}
-                className="min-h-[48px] px-4 rounded-[12px] bg-[#35483E] text-[#F7F2E9] font-semibold text-sm flex items-center justify-center gap-2"
-              >
-                <Search className="w-4 h-4 text-[#D8BE91]" />
-                <span>Search</span>
+            <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); goToSection('#about'); }}>
+              <span>About BagaBay</span><ArrowRight className="w-5 h-5" />
+            </button>
+          </nav>
+          <div className="bb-menu-chips" data-mobile-nav-item="true">
+            <p>Shop by collection</p>
+            <div>
+              {RAILS.map((rail) => (
+                <button key={rail.key} type="button" onClick={() => { setMobileMenuOpen(false); onNavigateShop(rail.key); }}>
+                  {rail.title}
+                </button>
+              ))}
+              <button type="button" onClick={() => { setMobileMenuOpen(false); setSearchOpen(true); }}>
+                <Search className="w-4 h-4" /> Search
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setAccountOpen(true);
-                }}
-                className="min-h-[48px] px-4 rounded-[12px] bg-[#71342F] text-[#F7F2E9] font-semibold text-sm flex items-center justify-center gap-2"
-              >
-                <User className="w-4 h-4 text-[#D8BE91]" />
-                <span>Account</span>
+              <button type="button" onClick={() => { setMobileMenuOpen(false); setAccountOpen(true); }}>
+                <User className="w-4 h-4" /> Account
               </button>
             </div>
-          </nav>
-
-          <p className="text-xs font-semibold text-[#D8BE91]/80 pt-6">
-            
-          </p>
+          </div>
         </div>
       )}
 
@@ -822,6 +685,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
             })}
           </div>
 
+          <div className="footer-giant" aria-hidden="true">BagaBay</div>
           <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#F7F2E9]/55">
             <p>© {new Date().getFullYear()} BagaBay. All original artworks reserved.</p>
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
