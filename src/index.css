@@ -1411,3 +1411,4 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
   background-size: contain;
   background-position: center;
 }
+.bb-cylinder-depth { --d: clamp(30px, 3.2vw, 52px); }
