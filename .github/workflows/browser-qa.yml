@@ -14,15 +14,15 @@ jobs:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
       - run: bun run build
-      - run: npm install --no-save --package-lock=false playwright
-      - run: npx playwright install --with-deps chromium
+      - run: npm install --prefix /tmp/bb-browser-qa --no-save playwright
+      - run: /tmp/bb-browser-qa/node_modules/.bin/playwright install --with-deps chromium
       - name: Test built storefront in Chromium
         run: |
           cp checks/bestseller-browser.html dist/
           bun run preview --host 127.0.0.1 > /tmp/bagabay-preview.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           node --input-type=module <<'JS'
-          import { chromium } from 'playwright';
+          import { chromium } from '/tmp/bb-browser-qa/node_modules/playwright/index.mjs';
           import assert from 'node:assert/strict';
           const browser = await chromium.launch({headless:true});
           try {
