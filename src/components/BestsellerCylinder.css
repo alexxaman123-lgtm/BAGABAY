@@ -20,7 +20,9 @@
   will-change: transform;
 }
 .bb-cylinder-art { display: flex; align-items: center; justify-content: center; width: 100%; height: var(--bb-art-height); -webkit-user-drag: none; }
-.bb-cylinder-artwork[data-returning] { visibility: hidden; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .bb-cylinder-artwork[data-returning] { visibility: hidden; pointer-events: none; }
+}
 .bb-cylinder-art img { filter: drop-shadow(0 2px 1px #44331e50) drop-shadow(0 10px 9px #30251c32); display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .bb-cylinder-caption { margin: 14px auto 0; max-width: 270px; text-align: center; }
 .bb-cylinder-caption h3 { margin: 0; color: var(--ink); font: 400 13px/1.5 var(--font-sans); text-wrap: balance; }
