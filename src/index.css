@@ -1357,3 +1357,19 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 .bb-cylinder-strip:nth-child(7) > span::after { background: linear-gradient(180deg, rgba(17,17,19,.12), transparent 12%, transparent 88%, rgba(17,17,19,.18)), linear-gradient(90deg, rgba(17,17,19,.34), rgba(17,17,19,.34)); }
 .bb-cylinder-strip:nth-child(2) > span::after,
 .bb-cylinder-strip:nth-child(6) > span::after { background: linear-gradient(180deg, rgba(17,17,19,.10), transparent 12%, transparent 88%, rgba(17,17,19,.16)), linear-gradient(90deg, rgba(17,17,19,.16), rgba(17,17,19,.16)); }
+
+/* Edge shading as a background layer sized to the contained artwork itself,
+   so transparent margins stay transparent. No overlay rectangles. */
+.bb-cylinder-strip > span::after { display: none; }
+.bb-cylinder-strip > span {
+  background-image:
+    linear-gradient(90deg, rgba(17,17,19,.30), rgba(17,17,19,.08) 10%, transparent 22%, transparent 78%, rgba(17,17,19,.08) 90%, rgba(17,17,19,.30)),
+    linear-gradient(180deg, rgba(17,17,19,.10), transparent 14%, transparent 86%, rgba(17,17,19,.16)),
+    var(--bb-texture);
+  background-size:
+    min(100%, calc(var(--bb-art-height) * var(--bb-ratio))) 100%,
+    min(100%, calc(var(--bb-art-height) * var(--bb-ratio))) 100%,
+    contain;
+  background-position: center, center, center;
+  background-repeat: no-repeat;
+}
