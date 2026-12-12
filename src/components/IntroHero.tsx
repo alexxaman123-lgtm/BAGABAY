@@ -126,7 +126,10 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
       <div className="gallery-hero-copy intro-copy">
         <h1><span className="ln"><span>Sacred art.</span></span><span className="ln"><span><em>Beautiful spaces.</em></span></span></h1>
         <p className="hero-offer">Canvases <i>·</i> Paintings <i>·</i> Wall Art</p>
-        <a href="/shop" className="premium-button" onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); onShopNow(); } }}>Shop now <ArrowRight size={17} /></a>
+        <div className="hero-ctas">
+          <a href="/shop" className="premium-button" onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); onShopNow(); } }}>Shop now <ArrowRight size={17} /></a>
+          <a href="#featured-artworks" className="premium-button hero-cta-secondary">Shop bestsellers</a>
+        </div>
       </div>
     </section>
   );

@@ -21,6 +21,9 @@ export function ProductRail({ id, title, allLabel, products, wishlistIds, onTogg
       <div className="product-rail-inner">
         <div className="product-rail-head">
           <h2 id={`${id}-heading`}>{title}</h2>
+          <a href="/shop" className="product-rail-all" aria-label={allLabel} onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); onViewAll(); } }}>
+            Discover more <ArrowRight size={14} />
+          </a>
         </div>
         <div className="collection-list">
           {products.map((product) => (
@@ -33,9 +36,6 @@ export function ProductRail({ id, title, allLabel, products, wishlistIds, onTogg
               />
           ))}
         </div>
-        <a href="/shop" className="product-rail-all" onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); onViewAll(); } }}>
-          {allLabel} <ArrowRight size={14} />
-        </a>
       </div>
     </section>
   );

@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react';
 import type { Product } from '../types/commerce';
 import { formatInr } from '../utils/commerceRules';
 import { productPath } from '../utils/seo';
 import { bestsellerArtwork } from './bestsellerArtwork';
-import { advanceCylinder, dragDegrees, normalizeAngle, ovalPose } from './bestsellerMotion';
+import { advanceCylinder, dragDegrees, normalizeAngle, drumGeometry, stripPose } from './bestsellerMotion';
 import './BestsellerCylinder.css';
 
 interface BestsellerCylinderProps {
@@ -18,15 +18,14 @@ interface BestsellerCylinderProps {
 
 type Gesture = { id: number; x: number; y: number; lastX: number; lastTime: number; dragged: boolean; target: HTMLElement };
 
-/** A screen-wide inner oval. Loop copies keep the exposed arc filled at both edges. */
+const STRIPS = 7;
 export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduct, onViewAll }: BestsellerCylinderProps) {
   const featured = products.slice(0, 6);
   const stage = useRef<HTMLDivElement>(null);
   const rotor = useRef<HTMLDivElement>(null);
-  const viewportWidth = useRef(1280);
   const gesture = useRef<Gesture | null>(null);
   const suppressClickUntil = useRef(0);
-  const motion = useRef({ angle: 0, velocity: 0, resumeAt: 0, focused: false });
+  const motion = useRef({ angle: 12, velocity: 0, resumeAt: 0, focused: false });
   const wake = useRef<() => void>(() => {});
   const [paused, setPaused] = useState(false);
   const count = featured.length;
@@ -34,19 +33,27 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
   const slots = loop.length;
 
   const paint = () => {
-    rotor.current?.style.setProperty('--bb-turn', `${motion.current.angle}deg`);
-    Array.from(rotor.current?.children ?? []).forEach((element, index) => {
-      const item = element as HTMLElement;
-      const pose = ovalPose(motion.current.angle + index * 360 / slots, viewportWidth.current);
-      item.style.transform = count === 1 ? 'none' : `translate3d(${pose.x.toFixed(2)}px,${pose.y.toFixed(2)}px,${pose.z.toFixed(2)}px)`;
-      item.toggleAttribute('data-returning', count > 1 && !pose.front);
-    });
+    if (rotor.current) rotor.current.style.transform = `rotateY(${motion.current.angle}deg)`;
   };
 
   useLayoutEffect(() => {
     const viewport = stage.current;
     if (!viewport) return;
-    const measure = () => { viewportWidth.current = viewport.clientWidth; paint(); };
+    const measure = () => {
+      const { radius, rise, perspective, tilt } = drumGeometry(viewport.clientWidth);
+      viewport.style.setProperty('--bb-radius', `${radius}px`);
+      viewport.style.setProperty('--bb-rise', `${rise}px`);
+      viewport.style.setProperty('--bb-camera', `${perspective}px`);
+      viewport.style.setProperty('--bb-tilt', `${-tilt}deg`);
+      const width = viewport.querySelector<HTMLElement>('.bb-cylinder-art')?.offsetWidth ?? 0;
+      viewport.querySelectorAll<HTMLElement>('.bb-cylinder-strip').forEach(strip => {
+        const index = Number(strip.dataset.strip);
+        const offset = ((index + 0.5) / STRIPS - 0.5) * width;
+        const { x, z, yaw } = stripPose(offset, radius);
+        strip.style.transform = `translate3d(${x}px,0,${z}px) rotateY(${yaw}deg)`;
+      });
+      paint();
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(viewport);
@@ -196,12 +203,18 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
           const price = Math.min(...(available.length ? available : variants).map(variant => variant.priceInr));
           const copy = index >= count;
           return <article className="bb-cylinder-artwork" key={`${product.id}-${index}`} data-cylinder-index={index} data-loop-copy={copy || undefined}
+            style={{ '--bb-placement': `${index * 360 / slots}deg` } as CSSProperties}
             aria-hidden={copy || undefined} aria-label={`${index % count + 1} of ${count}: ${product.title}`}>
             <a className="bb-cylinder-art" href={productPath(product)} onClick={event => open(event, product)} aria-label={`View ${product.title}`} tabIndex={-1}>
+              <span className="bb-cylinder-wrap" aria-hidden="true" style={{ '--bb-strip-count': STRIPS, '--bb-texture': `url("${asset.src.replace(/["\\\n\r]/g, encodeURIComponent)}")` } as CSSProperties}>
+                {Array.from({ length: STRIPS }, (_, strip) =>
+                  <span key={strip} className="bb-cylinder-strip" data-strip={strip} style={{ '--bb-strip': strip } as CSSProperties}><span /></span>
+                )}
+              </span>
               <img src={asset.src} width={asset.width} height={asset.height} alt={product.title} decoding="async" loading="lazy" draggable={false}/>
             </a>
             <div className="bb-cylinder-caption"><h3><a href={productPath(product)} tabIndex={copy ? -1 : undefined} onClick={event => open(event, product)}>{product.title}</a></h3>
-              <p>From <span>{formatInr(price)}</span></p>
+              <p>{available.length ? <>From <span>{formatInr(price)}</span></> : 'Currently unavailable'}</p>
             </div>
           </article>;
         })}
