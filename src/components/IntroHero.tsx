@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import type { Product } from '../types/commerce';
 import { productPath } from '../utils/seo';
 
-/** Private preview (?intro=1): a BagaBay box opens, a stretched canvas comes out, tilts, and hangs on a wall scene as the hero image. */
+/** Private preview (?intro=1): a BAGABAY box opens, a stretched canvas comes out, tilts, and hangs on a wall scene as the hero image. */
 export function introEnabled(): boolean {
   try { return new URLSearchParams(window.location.search).get('intro') !== '0'; } catch { return true; }
 }
@@ -94,7 +94,7 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
     return () => { timers.forEach(window.clearTimeout); unlock(); s.classList.remove('pre'); };
   }, []);
   return (
-    <section ref={sec} className="intro-hero" aria-label="BagaBay canvas art collection">
+    <section ref={sec} className="intro-hero" aria-label="BAGABAY canvas art collection">
       <div className="intro-scene">
         <div className="intro-scene-in">
           <picture>
@@ -118,7 +118,7 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
           {p && (
             <div className="intro-desktop-pack" aria-hidden="true">
               <i className="idp-lid" />
-              <i className="idp-front">BagaBay</i>
+              <i className="idp-front">BAGABAY</i>
             </div>
           )}
         </div>

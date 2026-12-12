@@ -351,7 +351,7 @@ export function CartCheckoutDrawer({
                 onClick={handleClose}
                 className="w-full h-12 px-4 rounded-[12px] bg-[#71342F] hover:bg-[#D8BE91] text-[#F7F2E9] hover:text-[#231F1C] text-sm font-bold transition-colors"
               >
-                Continue Browsing BagaBay
+                Continue Browsing BAGABAY
               </button>
             </div>
           )}

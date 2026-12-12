@@ -54,8 +54,6 @@ export function useHomeMotion(active: boolean) {
       // 3. Category cards: image opens with a clip-path wipe, then settles with a slow zoom.
       q<HTMLElement>('.category-art').forEach((art) => {
         gsap.fromTo(art, { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.1, ease: 'power3.inOut', scrollTrigger: { trigger: art, start: 'top 88%', once: true } });
-        const img = art.querySelector('img');
-        if (img) gsap.fromTo(img, { scale: 1.18 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: art, start: 'top bottom', end: 'bottom top', scrub: true } });
       });
 
       // 4. Section titles rise with a clip reveal.

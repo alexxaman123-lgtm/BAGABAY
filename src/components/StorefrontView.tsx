@@ -16,7 +16,6 @@ import type { CartItem, PrintSizeKey, Product } from '../types/commerce';
 import { SmoothScrollProvider, useSmoothScroll } from './motion/SmoothScrollProvider';
 import { MixedHeadline } from './motion/MixedHeadline';
 import { MagneticButton } from './motion/MagneticButton';
-import { FourPointStar } from './CelestialDoodles';
 import { CanvasProductCard } from './CanvasProductCard';
 import { ProductPageView } from './ProductPageView';
 import { CatalogPage } from './CatalogPage';
@@ -394,8 +393,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
             onClick={(e) => { e.preventDefault(); setMobileMenuOpen(false); onNavigateHome(); }}
             className="bb-wordmark"
           >
-            <span>BagaBay</span>
-            <FourPointStar className="w-3 h-3 shrink-0" fill="#D8BE91" />
+            <span>BAGABAY</span>
           </a>
         </div>
 
@@ -450,7 +448,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
               <span>Showcase</span><ArrowRight className="w-5 h-5" />
             </button>
             <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); goToSection('#about'); }}>
-              <span>About BagaBay</span><ArrowRight className="w-5 h-5" />
+              <span>About BAGABAY</span><ArrowRight className="w-5 h-5" />
             </button>
           </nav>
           <div className="bb-menu-chips" data-mobile-nav-item="true">
@@ -473,7 +471,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
       )}
 
       <main>
-        {page === 'product' && selectedProduct ? <ProductPageView key={selectedProduct.id} product={selectedProduct} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onShop={onNavigateShop} onAddToCart={handleAddToCart} onBuyNow={handleBuyNow}/> : page === 'shop' ? <CatalogPage key={shopKey} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onAddToCart={handleAddToCart}/> : page === 'notFound' || page === 'product' ? <section className="not-found premium-content"><p className="eyebrow">BagaBay</p><h1>Something moved.<br/><em>Beautiful art is still here.</em></h1><p>This page or artwork is no longer available.</p><a className="premium-button" href="/shop" onClick={e => { e.preventDefault(); onNavigateShop(); }}>Explore all canvases <ArrowRight size={16}/></a></section> : <>
+        {page === 'product' && selectedProduct ? <ProductPageView key={selectedProduct.id} product={selectedProduct} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onShop={onNavigateShop} onAddToCart={handleAddToCart} onBuyNow={handleBuyNow}/> : page === 'shop' ? <CatalogPage key={shopKey} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onAddToCart={handleAddToCart}/> : page === 'notFound' || page === 'product' ? <section className="not-found premium-content"><p className="eyebrow">BAGABAY</p><h1>Something moved.<br/><em>Beautiful art is still here.</em></h1><p>This page or artwork is no longer available.</p><a className="premium-button" href="/shop" onClick={e => { e.preventDefault(); onNavigateShop(); }}>Explore all canvases <ArrowRight size={16}/></a></section> : <>
         {/* SECTION B — Full-Bleed Must-Be-Nuts-Layout Hero with B&W Woodcut Baga Lion & Floating Stretched Canvases */}
         {introEnabled()
           ? <IntroHero products={activeProducts} onShopNow={onNavigateShop} onSelectProduct={openProduct} />
@@ -510,8 +508,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
             {/* Brand Column */}
             <div className="md:col-span-4 space-y-2.5">
               <div className="inline-flex items-center gap-2 font-display text-2xl font-extrabold text-[#F7F2E9]">
-                <span>BagaBay</span>
-                <FourPointStar className="w-4 h-4 text-[#D8BE91]" fill="#D8BE91" />
+                <span>BAGABAY</span>
               </div>
             </div>
 
@@ -685,9 +682,9 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
             })}
           </div>
 
-          <div className="footer-giant" aria-hidden="true">BagaBay</div>
+          <div className="footer-giant" aria-hidden="true">BAGABAY</div>
           <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#F7F2E9]/55">
-            <p>© {new Date().getFullYear()} BagaBay. All original artworks reserved.</p>
+            <p>© {new Date().getFullYear()} BAGABAY. All original artworks reserved.</p>
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
               <a
                 href={INFO_PAGES['privacy-policy'].path}

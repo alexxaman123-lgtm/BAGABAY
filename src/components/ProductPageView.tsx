@@ -15,6 +15,11 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
   const selected = sizes.includes(dimension as CanvasSize) ? dimension : sizes[0];
   const keyFor = (value: PrintSizeKey) => product.canvasFamily ? optionKey(value as CanvasSize, frame, colour) : value;
   const size = keyFor(selected);
+  const smallOnly = (v: PrintSizeKey) => v === '8x12' || v === '16x20';
+  // 8x12 / 16x20 are stretched-only: choosing a frame moves to 20x30, choosing a
+  // small size returns to stretched. Never resolve a variant that does not exist.
+  const chooseFrame = (value: CanvasFrame) => { setFrame(value); if (value !== 'stretched' && smallOnly(selected)) setDimension('20x30'); };
+  const chooseSize = (value: PrintSizeKey) => { setDimension(value); if (smallOnly(value)) setFrame('stretched'); };
   const [quantity, setQuantity] = useState(1);
   const [view, setView] = useState(0);
   const [failedImages, setFailedImages] = useState<string[]>([]);
@@ -29,7 +34,7 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
     { src: product.roomMockup2Url, label: 'Lounge' },
   ].filter((image): image is { src: string; label: string } => Boolean(image.src) && !failedImages.includes(image.src!) && !/^(slot|svg):/.test(image.src!));
   const image = gallery[view] ?? gallery[0];
-  const variant = product.variants[size];
+  const variant = product.variants[size] ?? product.variants[selected] ?? Object.values(product.variants)[0];
   const offer = getActiveDiscountTier(variant.priceInr);
   const related = products.filter(p => p.id !== product.id && p.status === 'active').sort((a, b) => Number(b.category === product.category) - Number(a.category === product.category)).slice(0, 4);
   return <div className="product-page premium-content">
@@ -39,21 +44,21 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
       <div className="gallery-thumbnails" role="group" aria-label="Choose artwork view">{gallery.map((item, i) => <button type="button" key={item.src} onClick={() => setView(i)} aria-label={'View ' + item.label.toLowerCase()} aria-pressed={image?.src === item.src}><img src={item.src} alt="" loading="lazy" onError={() => { setFailedImages(prev => [...prev, item.src]); setView(0); }}/><span>{item.label}</span></button>)}</div>
       <p className="gallery-note">Room previews are illustrative. Please check the selected canvas dimensions for your space.</p>
     </section><section className="product-purchase" aria-labelledby="product-title">
-      <p className="eyebrow">{product.category} · BagaBay Studio</p><h1 id="product-title">{product.title}</h1><p className="product-subtitle">{product.subtitle}</p>
+      <p className="eyebrow">{product.category} · BAGABAY Studio</p><h1 id="product-title">{product.title}</h1><p className="product-subtitle">{product.subtitle}</p>
       <p className="product-price" aria-live="polite">{formatInr(variant.priceInr)}<span>per canvas · delivery included</span></p>
       <div className="product-spec-chips"><span>{variant.dimensionsCm}</span><span>Delivery included</span><span>Ready to hang</span></div>
       {offer && <p className="purchase-note">{formatInr(variant.priceInr - Math.round(variant.priceInr * offer.rate))} for one canvas after the automatic {Math.round(offer.rate * 100)}% offer.</p>}
       <p className="product-description">{product.description}</p>
       <div className="product-size-heading"><h2>Choose your size</h2><span>{variant.dimensionsCm}</span></div>
       <div className="product-sizes" role="group" aria-label="Canvas size">
-        {sizes.map(key => <button key={key} type="button" aria-pressed={key === selected} onClick={() => setDimension(key)}>
-          <strong>{dimensions(key, product.canvasFamily).inches}</strong><span>{formatInr(product.variants[keyFor(key)].priceInr)}</span>
+        {sizes.map(key => <button key={key} type="button" aria-pressed={key === selected} onClick={() => chooseSize(key)}>
+          <strong>{dimensions(key, product.canvasFamily).inches}</strong><span>{formatInr((product.variants[keyFor(key)] ?? product.variants[key]).priceInr)}</span>
         </button>)}
       </div>
       {product.canvasFamily && <>
         <h2 className="finish-heading">Canvas finish</h2>
         <div className="finish-options" role="group" aria-label="Canvas finish">
-          {(Object.keys(frameNames) as CanvasFrame[]).map(value => <button key={value} type="button" aria-pressed={frame === value} onClick={() => setFrame(value)}>{frameNames[value]}</button>)}
+          {(Object.keys(frameNames) as CanvasFrame[]).map(value => <button key={value} type="button" aria-pressed={frame === value} onClick={() => chooseFrame(value)}>{frameNames[value]}</button>)}
         </div>
         {frame !== 'stretched' && <>
           <h2 className="finish-heading">Frame colour</h2>
