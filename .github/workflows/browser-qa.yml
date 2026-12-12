@@ -50,7 +50,8 @@ jobs:
               await page.mouse.up();assert.ok(Math.abs(delta(before,await rotation()))>1);
               assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
               const title=stage.locator('.bb-cylinder-caption a').first();
-              await title.focus();await title.click();await page.waitForURL('**/products/**');
+              await page.waitForTimeout(500); // Respect the intentional post-drag click suppression window.
+              await title.focus();await title.press('Enter');await page.waitForURL('**/products/**');
               await page.locator('.product-sizes button').first().waitFor();
               const prices=await page.locator('.product-sizes button').allTextContents();
               assert.ok(prices.length>0&&prices.every(p=>p.includes('₹')));
