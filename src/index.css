@@ -1161,3 +1161,17 @@ body { background: var(--bb-shell); color: var(--bb-cream); }
   .bb-card:hover .bb-card-preview > img,
   .category-showcase .category-card:hover .category-art img { transform: scale(1.3); }
 }
+
+/* Mockups as they were: no added background plate, no scaling/cropping.
+   The canvas-3q mockup renders at its natural size on the section itself. */
+.bb-card-media { background: transparent; }
+.bb-card-preview { padding: 0; }
+.bb-card-preview > img,
+.bb-card:hover .bb-card-preview > img { transform: none; }
+.category-showcase .category-card { background: transparent; }
+.category-showcase .category-art { background: transparent; padding: 0; }
+.category-showcase .category-art img,
+.category-showcase .category-card:hover .category-art img { transform: none; }
+.product-gallery-main { background: transparent; }
+.product-gallery-main > img { padding: 0; }
+.gallery-thumbnails button { background: transparent; }
