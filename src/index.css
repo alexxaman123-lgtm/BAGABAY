@@ -1392,3 +1392,22 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
     contain;
   background-position: center, center;
 }
+
+/* Real stretched-canvas edges, no drop shadow. Edge box is sized in JS to
+   the artwork rect and seated at the curved surface depth. */
+.bb-cylinder-depth .d-shadow { display: none; }
+.bb-cylinder-depth {
+  width: var(--bb-edge-w, 60%); height: var(--bb-edge-h, 90%);
+  aspect-ratio: auto;
+  transform: translate(-50%, -50%) translateZ(var(--bb-edge-z, 0px));
+  --d: clamp(12px, 1.4vw, 20px);
+}
+.bb-cylinder-depth .d-edge {
+  display: block;
+  background-image: linear-gradient(rgba(17,17,19,.18), rgba(17,17,19,.18)), var(--bb-texture);
+}
+.bb-cylinder-strip > span {
+  background-image: var(--bb-texture);
+  background-size: contain;
+  background-position: center;
+}

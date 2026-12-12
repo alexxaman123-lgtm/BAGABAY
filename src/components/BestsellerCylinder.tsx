@@ -61,6 +61,21 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
         const { x, z, yaw } = stripPose(offset, radius);
         strip.style.transform = `translate3d(${x}px,0,${z}px) rotateY(${yaw}deg)`;
       });
+      // Size the canvas edge box to the actual artwork rect inside the
+      // contained texture, and seat it at the curved surface depth of the
+      // artwork's side edge so the side planes attach flush.
+      viewport.querySelectorAll<HTMLElement>('.bb-cylinder-artwork').forEach(artwork => {
+        const art = artwork.querySelector<HTMLElement>('.bb-cylinder-art');
+        const depth = artwork.querySelector<HTMLElement>('.bb-cylinder-depth');
+        if (!art || !depth) return;
+        const ratio = Number(getComputedStyle(art).getPropertyValue('--bb-ratio')) || 1;
+        const boxW = art.offsetWidth, boxH = art.offsetHeight;
+        const texW = Math.min(boxW, boxH * ratio), texH = Math.min(boxH, boxW / ratio);
+        const innerW = texW * 0.89, innerH = texH * 0.92;
+        depth.style.setProperty('--bb-edge-w', `${innerW}px`);
+        depth.style.setProperty('--bb-edge-h', `${innerH}px`);
+        depth.style.setProperty('--bb-edge-z', `${stripPose(innerW / 2, radius).z}px`);
+      });
       paint();
     };
     measure();
