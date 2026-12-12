@@ -1175,3 +1175,5 @@ body { background: var(--bb-shell); color: var(--bb-cream); }
 .product-gallery-main { background: transparent; }
 .product-gallery-main > img { padding: 0; }
 .gallery-thumbnails button { background: transparent; }
+/* Category tiles hug their mockup so the label sits on the image, not below empty space */
+.category-showcase .category-grid { align-items: start; }
