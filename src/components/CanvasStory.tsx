@@ -27,13 +27,15 @@ export function CanvasStory({ products, onShop }: { products: Product[]; onShop:
         defaults: { ease: 'power2.inOut', duration: 1 },
         scrollTrigger: { trigger: el, start: 'top top', end: 'bottom bottom', scrub: 0.5 },
       });
-      tl.to(lines[0], { autoAlpha: 0, y: -24 }, 1)
+      // Headings hand over sequentially: one fully leaves before the next enters,
+      // so two lines never sit readable on top of each other mid-scroll.
+      tl.to(lines[0], { autoAlpha: 0, y: -24, duration: 0.35 }, 1)
         .fromTo(stages[1], { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)' }, 1)
-        .to(lines[1], { autoAlpha: 1, y: 0 }, 1.25)
-        .to(lines[1], { autoAlpha: 0, y: -24 }, 2.4)
+        .to(lines[1], { autoAlpha: 1, y: 0, duration: 0.35 }, 1.4)
+        .to(lines[1], { autoAlpha: 0, y: -24, duration: 0.35 }, 2.4)
         .fromTo(stages[2], { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)' }, 2.4)
         .fromTo(stages[2].querySelector('img'), { scale: 1.12 }, { scale: 1, ease: 'none' }, 2.4)
-        .to(lines[2], { autoAlpha: 1, y: 0 }, 2.65)
+        .to(lines[2], { autoAlpha: 1, y: 0, duration: 0.35 }, 2.8)
         .to({}, { duration: 0.6 });
     });
     return () => mm.revert();
