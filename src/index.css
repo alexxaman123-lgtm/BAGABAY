@@ -1324,3 +1324,8 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 .bb-card-plus:hover { transform: scale(1.1); }
 .bb-card-plus:active { transform: scale(.94); }
 .bb-card-plus:disabled { opacity: .4; cursor: default; }
+
+/* Drum depth only on the front of the cylinder: back canvases stay invisible,
+   exactly as before. Shadow kept very light. */
+.bb-cylinder-depth, .bb-cylinder-depth .d-edge, .bb-cylinder-depth .d-shadow { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.bb-cylinder-depth .d-shadow { background: rgba(17,17,19,.16); filter: blur(36px); }
