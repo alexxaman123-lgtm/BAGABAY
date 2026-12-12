@@ -18,7 +18,7 @@ document.getElementById('run').onclick=async()=>{
  try{
   assert(section.querySelectorAll('.bb-cylinder-artwork').length===12,'six artworks with six loop copies');
   await Promise.all([...section.querySelectorAll('img')].map(i=>i.decode()));
-  assert([...section.querySelectorAll('img')].every(i=>i.naturalWidth>0&&i.getAttribute('src').includes('home-bestsellers')),'six dedicated transparent fronts loaded');
+  assert([...section.querySelectorAll('img')].every(i=>i.naturalWidth>0&&i.getAttribute('src').includes('/assets/designs/')),'six original artwork fronts loaded');
   assert(!section.querySelector('.canvas-card,.canvas-wishlist,.canvas-sizes,.canvas-add'),'no product-card controls in Bestsellers');
   assert(d.querySelectorAll('.product-rail:not(.bb-cylinder) .canvas-card').length>0,'other collections retain their product cards');
   assert(w.getComputedStyle(r).transformStyle==='preserve-3d'&&w.getComputedStyle(s).perspective!=='none','genuine CSS 3D oval');
@@ -26,8 +26,11 @@ document.getElementById('run').onclick=async()=>{
   assert(!d.querySelector('[aria-label="Privacy choices"]'),'privacy prompt absent from storefront');
   const drum=w.getComputedStyle(r.parentElement).transform;
   assert(drum.startsWith('matrix3d(')&&w.getComputedStyle(r).transform!=='none','tilted camera and rotating drum active');
-  const pieces=section.querySelectorAll('.bb-cylinder-artwork .bb-cylinder-strip');
-  assert(pieces.length===84&&pieces[0].style.transform!==pieces[6].style.transform,'each canvas curves across the cylindrical surface');
+  const pieces=section.querySelectorAll('.bb-cylinder-artwork .bb-canvas-edge');
+  assert(pieces.length===48&&w.getComputedStyle(pieces[0]).transform!==w.getComputedStyle(pieces[1]).transform,'four physical canvas edges per artwork');
+  const face=section.querySelector('.bb-canvas-object'),shadow=section.querySelector('.bb-canvas-shadow');
+  assert(w.getComputedStyle(face).transformStyle==='preserve-3d'&&w.getComputedStyle(shadow).boxShadow!=='none','rigid canvas with depth and shadow');
+  assert([...section.querySelectorAll('.bb-canvas-object')].every(el=>{const i=el.querySelector('img');return Math.abs(el.offsetWidth/el.offsetHeight-i.naturalWidth/i.naturalHeight)<.03;}),'canvas fronts retain the original aspect ratios');
   const a=angle();await sleep(450);assert(delta(a,angle())<-.1,'automatic motion goes right to left');
   const pause=d.querySelector('.bb-cylinder-motion');pause.click();await sleep(80);const stopped=angle();await sleep(300);assert(Math.abs(delta(stopped,angle()))<.01,'pause stops rotation');pause.click();await sleep(80);
   // Synthetic pointer lifecycle checks; native pointer capture is checked by manual drag.
