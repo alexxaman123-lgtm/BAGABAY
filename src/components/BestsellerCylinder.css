@@ -25,22 +25,53 @@
   transform: rotateY(var(--bb-placement)) translateZ(var(--bb-radius));
 }
 .bb-cylinder-art { position: relative; transform-style: preserve-3d; backface-visibility: hidden; display: flex; align-items: center; justify-content: center; width: 100%; height: var(--bb-art-height); -webkit-user-drag: none; }
-.bb-cylinder-wrap { position: absolute; inset: 0; transform-style: preserve-3d; pointer-events: none; }
-.bb-cylinder-strip {
-  position: absolute; top: 0; left: calc(50% - var(--bb-art-width) / var(--bb-strip-count) / 2);
-  width: calc(var(--bb-art-width) / var(--bb-strip-count) + .55px); height: 100%;
-  overflow: hidden; backface-visibility: hidden;
+/* Rigid canvas: the carousel path curves, but the physical artwork stays flat. */
+.bb-canvas-object {
+  --bb-face-ratio: 1;
+  --bb-depth: clamp(7px, 0.95vw, 16px);
+  position: relative; display: block;
+  width: min(100%, calc(var(--bb-art-height) * var(--bb-face-ratio)));
+  aspect-ratio: var(--bb-face-ratio);
+  transform-style: preserve-3d; pointer-events: none;
 }
-.bb-cylinder-strip > span {
-  position: absolute; top: 0; left: calc(-1 * var(--bb-strip) * var(--bb-art-width) / var(--bb-strip-count));
-  width: var(--bb-art-width); height: 100%; background: var(--bb-texture) center / contain no-repeat;
+.bb-canvas-object > img {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%;
+  object-fit: contain; backface-visibility: hidden;
+  transform: translateZ(.3px); pointer-events: none;
 }
-.bb-cylinder-stage:not([data-single]) .bb-cylinder-art img { opacity: 0; }
-.bb-cylinder-stage[data-single] .bb-cylinder-wrap { display: none; }
+.bb-canvas-shadow {
+  position: absolute; inset: 1px; transform: translateZ(calc(-1 * var(--bb-depth) - 1px));
+  background: #211810; box-shadow: 0 14px 24px 2px #0008, 0 4px 9px #0008;
+}
+.bb-canvas-edge {
+  position: absolute; display: block; background-image: linear-gradient(110deg, #0002, #0006), var(--bb-texture);
+  background-repeat: no-repeat; backface-visibility: hidden;
+}
+.bb-canvas-edge--left, .bb-canvas-edge--right {
+  top: 0; height: 100%; width: var(--bb-depth); background-size: 100% 100%, 1600% 100%;
+}
+.bb-canvas-edge--left {
+  left: calc(-1 * var(--bb-depth)); transform-origin: right center;
+  transform: rotateY(-90deg); background-position: center, left center;
+}
+.bb-canvas-edge--right {
+  right: calc(-1 * var(--bb-depth)); transform-origin: left center;
+  transform: rotateY(90deg); background-position: center, right center;
+}
+.bb-canvas-edge--top, .bb-canvas-edge--bottom {
+  left: 0; width: 100%; height: var(--bb-depth); background-size: 100% 100%, 100% 1600%;
+}
+.bb-canvas-edge--top {
+  top: calc(-1 * var(--bb-depth)); transform-origin: center bottom;
+  transform: rotateX(90deg); background-position: center, center top;
+}
+.bb-canvas-edge--bottom {
+  bottom: calc(-1 * var(--bb-depth)); transform-origin: center top;
+  transform: rotateX(-90deg); background-position: center, center bottom;
+}
 .bb-cylinder-stage[data-single] .bb-cylinder-world { top: 50%; transform: none; }
 .bb-cylinder-stage[data-single] .bb-cylinder-rotor { transform: none !important; }
 .bb-cylinder-stage[data-single] .bb-cylinder-artwork { transform: none; }
-.bb-cylinder-art img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .bb-cylinder-caption { backface-visibility: hidden; margin: 14px auto 0; max-width: 270px; text-align: center; }
 .bb-cylinder-caption h3 { margin: 0; color: var(--ink); font: 400 13px/1.5 var(--font-sans); text-wrap: balance; }
 .bb-cylinder-caption h3 a { text-decoration: none; }
@@ -65,6 +96,8 @@
   .bb-cylinder .bb-cylinder-head { padding: 0; }
   .bb-cylinder-stage { --bb-art-width: 31vw; --bb-art-height: 36vw; height: clamp(265px, 67vw, 365px); }
 
+  .bb-canvas-object { --bb-depth: 6px; }
+  .bb-canvas-shadow { box-shadow: 0 7px 12px #0008; }
   .bb-cylinder-caption { margin-top: 3px; max-width: 100%; }
   .bb-cylinder-caption h3 { font-size: 12px; line-height: 1.2; }
   .bb-cylinder-caption p { margin-top: 3px; font-size: 11px; }
@@ -82,14 +115,14 @@
   .bb-cylinder-world, .bb-cylinder-rotor { position: static; width: auto; height: auto; transform: none; will-change: auto; }
   .bb-cylinder-rotor { transform: none !important; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 24px; max-width: 1200px; margin: auto; }
   .bb-cylinder-artwork { position: static; width: auto; transform: none !important; pointer-events: auto !important; will-change: auto; }
-  .bb-cylinder-stage:not([data-single]) .bb-cylinder-art img { opacity: 1; }
-  .bb-cylinder-wrap { display: none; }
+  .bb-canvas-object { transform: rotateY(-7deg) rotateX(3deg); }
+  .bb-canvas-object > img { opacity: 1; }
   .bb-cylinder-artwork[data-loop-copy] { display: none; }
-  .bb-cylinder-art { height: 250px; }
+  .bb-cylinder-art { --bb-art-height: 250px; height: var(--bb-art-height); }
   .bb-cylinder-motion, .bb-cylinder-hint, .bb-cylinder-controls { display: none; }
 }
 @media (prefers-reduced-motion: reduce) and (max-width: 639px) {
   .bb-cylinder-rotor { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; }
-  .bb-cylinder-art { height: 190px; }
+  .bb-cylinder-art { --bb-art-height: 190px; height: var(--bb-art-height); }
 }
 
