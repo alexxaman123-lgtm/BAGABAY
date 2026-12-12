@@ -2,7 +2,7 @@ import { canvas3q } from '../utils/mockups';
 import { useEffect, useState } from 'react';
 import { ArrowRight, Check, Heart, Minus, Plus, ShoppingBag, Truck, PackageCheck } from 'lucide-react';
 import type { CanvasFrame, CanvasSize, FrameColour, PrintSizeKey, Product } from '../types/commerce';
-import { formatInr } from '../utils/commerceRules';
+import { formatInr, getActiveDiscountTier } from '../utils/commerceRules';
 import { canvasSizes, colourNames, dimensions, frameNames, optionKey } from '../catalog/canvasOptions';
 import { CanvasProductCard } from './CanvasProductCard';
 
@@ -30,6 +30,7 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
   ].filter((image): image is { src: string; label: string } => Boolean(image.src) && !failedImages.includes(image.src!) && !/^(slot|svg):/.test(image.src!));
   const image = gallery[view] ?? gallery[0];
   const variant = product.variants[size];
+  const offer = getActiveDiscountTier(variant.priceInr);
   const related = products.filter(p => p.id !== product.id && p.status === 'active').sort((a, b) => Number(b.category === product.category) - Number(a.category === product.category)).slice(0, 4);
   return <div className="product-page premium-content">
     <nav aria-label="Breadcrumb" className="page-breadcrumb"><a href="/">Home</a><span>/</span><a href="/shop" onClick={e => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); onShop(); } }}>All canvases</a><span>/</span><span aria-current="page">{product.title}</span></nav>
@@ -39,7 +40,9 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
       <p className="gallery-note">Room previews are illustrative. Please check the selected canvas dimensions for your space.</p>
     </section><section className="product-purchase" aria-labelledby="product-title">
       <p className="eyebrow">{product.category} · BagaBay Studio</p><h1 id="product-title">{product.title}</h1><p className="product-subtitle">{product.subtitle}</p>
-      <p className="product-price" aria-live="polite">{formatInr(variant.priceInr)}<span>per canvas</span></p><p className="product-description">{product.description}</p>
+      <p className="product-price" aria-live="polite">{formatInr(variant.priceInr)}<span>per canvas · delivery included</span></p>
+      {offer && <p className="purchase-note">{formatInr(variant.priceInr - Math.round(variant.priceInr * offer.rate))} for one canvas after the automatic {Math.round(offer.rate * 100)}% offer.</p>}
+      <p className="product-description">{product.description}</p>
       <div className="product-size-heading"><h2>Choose your size</h2><span>{variant.dimensionsCm}</span></div>
       <div className="product-sizes" role="group" aria-label="Canvas size">
         {sizes.map(key => <button key={key} type="button" aria-pressed={key === selected} onClick={() => setDimension(key)}>

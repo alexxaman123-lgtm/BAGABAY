@@ -1,11 +1,13 @@
 import type { CanvasFamily, CanvasFrame, CanvasSize, FrameColour, PrintSizeKey, Product, SizeVariant } from '../types/commerce';
 
-const sizes: Record<CanvasSize, { stretched: number; box: number; floater: number; delivery: number }> = {
-  '18x18': { stretched: 350, box: 495, floater: 790, delivery: 500 },
-  '24x24': { stretched: 640, box: 880, floater: 1400, delivery: 600 },
-  '36x36': { stretched: 1440, box: 1980, floater: 3150, delivery: 700 },
-  '20x30': { stretched: 668, box: 950, floater: 1460, delivery: 550 },
-  '24x36': { stretched: 960, box: 1320, floater: 2100, delivery: 600 },
+// Delivery-inclusive list prices. The pricing tests verify the supplier costs,
+// delivery allowances and margin after the automatic checkout offer.
+const prices: Record<CanvasSize, Record<CanvasFrame, number>> = {
+  '18x18': { stretched: 2858, box: 3345, floater: 4337 },
+  '24x24': { stretched: 4169, box: 4975, floater: 6723 },
+  '36x36': { stretched: 7194, box: 9009, floater: 12942 },
+  '20x30': { stretched: 4095, box: 5043, floater: 6757 },
+  '24x36': { stretched: 5244, box: 6454, floater: 9076 },
 };
 
 export const frameNames = { stretched: 'Stretched canvas', box: 'Box frame', floater: 'Floater frame' };
@@ -28,9 +30,7 @@ export function makeCanvasVariants(family: CanvasFamily, previous: Product['vari
   for (const size of canvasSizes(family)) {
     const dim = dimensions(size, family);
     for (const frame of Object.keys(frameNames) as CanvasFrame[]) {
-      const cost = sizes[size][frame] + sizes[size].delivery;
-      // All list prices qualify for the existing 15% offer. Target 65% after that offer.
-      const priceInr = Math.ceil(cost / (0.35 * 0.85));
+      const priceInr = prices[size][frame];
       for (const colour of (frame === 'stretched' ? ['black'] : ['black', 'gold']) as FrameColour[]) {
         const key = optionKey(size, frame, colour);
         const supplier = frame !== 'stretched' || size !== '20x30';
