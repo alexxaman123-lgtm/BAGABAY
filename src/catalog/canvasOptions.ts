@@ -3,6 +3,9 @@ import type { CanvasFamily, CanvasFrame, CanvasSize, FrameColour, PrintSizeKey, 
 // Delivery-inclusive list prices. The pricing tests verify the supplier costs,
 // delivery allowances and margin after the automatic checkout offer.
 const prices: Record<CanvasSize, Record<CanvasFrame, number>> = {
+  // Vertical (portrait) designs only, per Aman 2026-12-13. Stretched canvas only.
+  '8x12': { stretched: 999, box: 999, floater: 999 },
+  '16x20': { stretched: 1999, box: 1999, floater: 1999 },
   '18x18': { stretched: 2858, box: 3345, floater: 4337 },
   '24x24': { stretched: 4169, box: 4975, floater: 6723 },
   '36x36': { stretched: 7194, box: 9009, floater: 12942 },
@@ -13,7 +16,9 @@ const prices: Record<CanvasSize, Record<CanvasFrame, number>> = {
 export const frameNames = { stretched: 'Stretched canvas', box: 'Box frame', floater: 'Floater frame' };
 export const colourNames = { black: 'Black', gold: 'Gold' };
 export const canvasSizes = (family: CanvasFamily): CanvasSize[] =>
-  family === 'square' ? ['18x18', '24x24', '36x36'] : ['20x30', '24x36'];
+  family === 'square' ? ['18x18', '24x24', '36x36']
+  : family === 'portrait' ? ['8x12', '16x20', '20x30', '24x36']
+  : ['20x30', '24x36'];
 
 export function optionKey(size: CanvasSize, frame: CanvasFrame, colour: FrameColour): PrintSizeKey {
   return frame === 'stretched' ? size : `${size}-${frame}-${colour}`;
@@ -29,7 +34,7 @@ export function makeCanvasVariants(family: CanvasFamily, previous: Product['vari
   const variants: Product['variants'] = {};
   for (const size of canvasSizes(family)) {
     const dim = dimensions(size, family);
-    for (const frame of Object.keys(frameNames) as CanvasFrame[]) {
+    for (const frame of (size === '8x12' || size === '16x20' ? ['stretched'] : Object.keys(frameNames)) as CanvasFrame[]) {
       const priceInr = prices[size][frame];
       for (const colour of (frame === 'stretched' ? ['black'] : ['black', 'gold']) as FrameColour[]) {
         const key = optionKey(size, frame, colour);
@@ -54,6 +59,13 @@ export function startingVariant(product: Product): SizeVariant {
 }
 
 export function upgradeCanvas(product: Product, seed?: Product): Product {
+  if (product.canvasFamily === 'portrait') {
+    // Stored overrides predate the 8x12 / 16x20 vertical sizes: add any that are
+    // missing at the seed price, keep every stored price/stock/SKU untouched.
+    const fresh = makeCanvasVariants('portrait');
+    const variants = { '8x12': fresh['8x12'], '16x20': fresh['16x20'], ...product.variants };
+    return { ...product, variants };
+  }
   if (product.canvasFamily || !seed?.canvasFamily) return product;
   return { ...product, canvasFamily: seed.canvasFamily, description: product.description.replace(/ready to hang in three sizes/gi, 'ready to hang'), variants: makeCanvasVariants(seed.canvasFamily, product.variants) };
 }
