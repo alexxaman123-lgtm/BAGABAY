@@ -1,5 +1,5 @@
-import { type MouseEvent } from 'react';
-import { Heart, Plus } from 'lucide-react';
+import { type MouseEvent, useState } from 'react';
+import { Check, Heart, Plus } from 'lucide-react';
 import type { PrintSizeKey, Product } from '../types/commerce';
 import { formatInr } from '../utils/commerceRules';
 import { startingVariant } from '../catalog/canvasOptions';
@@ -16,7 +16,8 @@ interface CanvasProductCardProps {
   onAddToCart: (id: string, size: PrintSizeKey, quantity: number) => void;
 }
 
-export function CanvasProductCard({ product, isWishlisted = false, onToggleWishlist, onOpenProduct }: CanvasProductCardProps) {
+export function CanvasProductCard({ product, isWishlisted = false, onToggleWishlist, onOpenProduct, onAddToCart }: CanvasProductCardProps) {
+  const [added, setAdded] = useState(false);
   const variant = startingVariant(product);
   const badge = product.isBestSeller ? 'Bestseller' : product.isFeatured ? 'Featured' : null;
   const open = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -32,7 +33,7 @@ export function CanvasProductCard({ product, isWishlisted = false, onToggleWishl
       </a>
       {badge && <span className="bb-card-badge">{badge}</span>}
       {onToggleWishlist && <button className="bb-card-save" type="button" aria-label={`${isWishlisted ? 'Remove' : 'Save'} ${product.title} ${isWishlisted ? 'from' : 'to'} wishlist`} aria-pressed={isWishlisted} onClick={() => onToggleWishlist(product.id)}><Heart size={16} fill={isWishlisted ? 'currentColor' : 'none'}/></button>}
-      <a className="bb-card-plus" href={productPath(product)} onClick={open} aria-label={'Choose options for ' + product.title}><Plus size={18}/></a>
+      <button className="bb-card-plus" type="button" disabled={!variant.inStock} aria-label={'Add ' + product.title + ' to bag'} onClick={() => { onAddToCart(product.id, variant.size, 1); setAdded(true); window.setTimeout(() => setAdded(false), 1400); }}>{added ? <Check size={18}/> : <Plus size={18}/>}</button>
     </div>
     <div className="bb-card-body">
       <h3><a href={productPath(product)} onClick={open}>{product.title}</a></h3>

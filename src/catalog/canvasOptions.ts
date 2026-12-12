@@ -6,9 +6,9 @@ const prices: Record<CanvasSize, Record<CanvasFrame, number>> = {
   // Vertical (portrait) designs only, per Aman 2026-12-13. Stretched canvas only.
   '8x12': { stretched: 999, box: 999, floater: 999 },
   '16x20': { stretched: 1999, box: 1999, floater: 1999 },
-  '18x18': { stretched: 2858, box: 3345, floater: 4337 },
-  '24x24': { stretched: 4169, box: 4975, floater: 6723 },
-  '36x36': { stretched: 7194, box: 9009, floater: 12942 },
+  '18x18': { stretched: 1999, box: 3345, floater: 4337 },
+  '24x24': { stretched: 2499, box: 4975, floater: 6723 },
+  '36x36': { stretched: 4499, box: 9009, floater: 12942 },
   '20x30': { stretched: 4095, box: 5043, floater: 6757 },
   '24x36': { stretched: 5244, box: 6454, floater: 9076 },
 };
@@ -64,6 +64,15 @@ export function upgradeCanvas(product: Product, seed?: Product): Product {
     // missing at the seed price, keep every stored price/stock/SKU untouched.
     const fresh = makeCanvasVariants('portrait');
     const variants = { '8x12': fresh['8x12'], '16x20': fresh['16x20'], ...product.variants };
+    return { ...product, variants };
+  }
+  if (product.canvasFamily === 'square') {
+    // Square stretched prices set by Aman 2026-12-13; stored overrides predate them.
+    const fresh = makeCanvasVariants('square');
+    const variants = { ...product.variants };
+    for (const key of ['18x18', '24x24', '36x36'] as const) {
+      if (variants[key]) variants[key] = { ...variants[key], priceInr: fresh[key].priceInr };
+    }
     return { ...product, variants };
   }
   if (product.canvasFamily || !seed?.canvasFamily) return product;

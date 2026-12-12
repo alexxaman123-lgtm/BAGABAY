@@ -205,7 +205,8 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
           return <article className="bb-cylinder-artwork" key={`${product.id}-${index}`} data-cylinder-index={index} data-loop-copy={copy || undefined}
             style={{ '--bb-placement': `${index * 360 / slots}deg` } as CSSProperties}
             aria-hidden={copy || undefined} aria-label={`${index % count + 1} of ${count}: ${product.title}`}>
-            <a className="bb-cylinder-art" href={productPath(product)} onClick={event => open(event, product)} aria-label={`View ${product.title}`} tabIndex={-1}>
+            <a className="bb-cylinder-art" href={productPath(product)} onClick={event => open(event, product)} aria-label={`View ${product.title}`} tabIndex={-1} style={{ '--bb-texture': `url("${asset.src.replace(/["\\\n\r]/g, encodeURIComponent)}")`, '--bb-ratio': (asset.width ?? 1) / (asset.height ?? 1) } as CSSProperties}>
+              <span className="bb-cylinder-depth" aria-hidden="true"><i className="d-shadow" /><i className="d-edge d-l" /><i className="d-edge d-r" /><i className="d-edge d-t" /><i className="d-edge d-b" /></span>
               <span className="bb-cylinder-wrap" aria-hidden="true" style={{ '--bb-strip-count': STRIPS, '--bb-texture': `url("${asset.src.replace(/["\\\n\r]/g, encodeURIComponent)}")` } as CSSProperties}>
                 {Array.from({ length: STRIPS }, (_, strip) =>
                   <span key={strip} className="bb-cylinder-strip" data-strip={strip} style={{ '--bb-strip': strip } as CSSProperties}><span /></span>
