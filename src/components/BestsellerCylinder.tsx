@@ -3,8 +3,7 @@ import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react';
 import type { Product } from '../types/commerce';
 import { formatInr } from '../utils/commerceRules';
 import { productPath } from '../utils/seo';
-import { bestsellerArtwork } from './bestsellerArtwork';
-import { advanceCylinder, dragDegrees, normalizeAngle, drumGeometry, stripPose } from './bestsellerMotion';
+import { advanceCylinder, dragDegrees, normalizeAngle, drumGeometry } from './bestsellerMotion';
 import './BestsellerCylinder.css';
 
 interface BestsellerCylinderProps {
@@ -18,7 +17,6 @@ interface BestsellerCylinderProps {
 
 type Gesture = { id: number; x: number; y: number; lastX: number; lastTime: number; dragged: boolean; target: HTMLElement };
 
-const STRIPS = 7;
 export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduct, onViewAll }: BestsellerCylinderProps) {
   const featured = products.slice(0, 6);
   const stage = useRef<HTMLDivElement>(null);
@@ -45,13 +43,6 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
       viewport.style.setProperty('--bb-rise', `${rise}px`);
       viewport.style.setProperty('--bb-camera', `${perspective}px`);
       viewport.style.setProperty('--bb-tilt', `${-tilt}deg`);
-      const width = viewport.querySelector<HTMLElement>('.bb-cylinder-art')?.offsetWidth ?? 0;
-      viewport.querySelectorAll<HTMLElement>('.bb-cylinder-strip').forEach(strip => {
-        const index = Number(strip.dataset.strip);
-        const offset = ((index + 0.5) / STRIPS - 0.5) * width;
-        const { x, z, yaw } = stripPose(offset, radius);
-        strip.style.transform = `translate3d(${x}px,0,${z}px) rotateY(${yaw}deg)`;
-      });
       paint();
     };
     measure();
@@ -197,7 +188,7 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
       }}>
       <div className="bb-cylinder-world"><div className="bb-cylinder-rotor" ref={rotor}>
         {loop.map((product, index) => {
-          const asset = bestsellerArtwork(product);
+          const src = product.imageUrl;
           const variants = Object.values(product.variants);
           const available = variants.filter(variant => variant.inStock);
           const price = Math.min(...(available.length ? available : variants).map(variant => variant.priceInr));
@@ -206,12 +197,15 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
             style={{ '--bb-placement': `${index * 360 / slots}deg` } as CSSProperties}
             aria-hidden={copy || undefined} aria-label={`${index % count + 1} of ${count}: ${product.title}`}>
             <a className="bb-cylinder-art" href={productPath(product)} onClick={event => open(event, product)} aria-label={`View ${product.title}`} tabIndex={-1}>
-              <span className="bb-cylinder-wrap" aria-hidden="true" style={{ '--bb-strip-count': STRIPS, '--bb-texture': `url("${asset.src.replace(/["\\\n\r]/g, encodeURIComponent)}")` } as CSSProperties}>
-                {Array.from({ length: STRIPS }, (_, strip) =>
-                  <span key={strip} className="bb-cylinder-strip" data-strip={strip} style={{ '--bb-strip': strip } as CSSProperties}><span /></span>
-                )}
+              <span className="bb-canvas-object" style={{ '--bb-texture': `url("${src.replace(/["\\\n\r]/g, encodeURIComponent)}")` } as CSSProperties}>
+                <span className="bb-canvas-shadow" aria-hidden="true" />
+                {(['left', 'right', 'top', 'bottom'] as const).map(side => <span key={side} className={`bb-canvas-edge bb-canvas-edge--${side}`} aria-hidden="true" />)}
+                <img src={src} alt={product.title} decoding="async" loading="lazy" draggable={false}
+                  onLoad={event => {
+                    const img = event.currentTarget;
+                    if (img.naturalHeight) img.parentElement?.style.setProperty('--bb-face-ratio', String(img.naturalWidth / img.naturalHeight));
+                  }}/>
               </span>
-              <img src={asset.src} width={asset.width} height={asset.height} alt={product.title} decoding="async" loading="lazy" draggable={false}/>
             </a>
             <div className="bb-cylinder-caption"><h3><a href={productPath(product)} tabIndex={copy ? -1 : undefined} onClick={event => open(event, product)}>{product.title}</a></h3>
               <p>{available.length ? <>From <span>{formatInr(price)}</span></> : 'Currently unavailable'}</p>
