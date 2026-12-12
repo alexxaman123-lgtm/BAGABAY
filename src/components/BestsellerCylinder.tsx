@@ -75,6 +75,27 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
         depth.style.setProperty('--bb-edge-w', `${innerW}px`);
         depth.style.setProperty('--bb-edge-h', `${innerH}px`);
         depth.style.setProperty('--bb-edge-z', `${stripPose(innerW / 2, radius).z}px`);
+        // Sample the artwork's own edge colours once for the wrapped sides.
+        const img = artwork.querySelector<HTMLImageElement>('img');
+        if (img && !depth.dataset.sampled) {
+          const sample = () => {
+            try {
+              const c = document.createElement('canvas'); c.width = 60; c.height = 60;
+              const ctx = c.getContext('2d'); if (!ctx) return;
+              ctx.drawImage(img, 0, 0, 60, 60);
+              const avg = (x: number) => {
+                const d = ctx.getImageData(x, 6, 2, 48).data;
+                let r = 0, g = 0, b = 0, n = 0;
+                for (let i = 0; i < d.length; i += 4) { if (d[i + 3] > 200) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } }
+                return n ? `rgb(${Math.round(r / n)},${Math.round(g / n)},${Math.round(b / n)})` : '#8a8378';
+              };
+              depth.style.setProperty('--bb-edge-l', avg(5));
+              depth.style.setProperty('--bb-edge-r', avg(53));
+              depth.dataset.sampled = '1';
+            } catch { /* keep fallback colour */ }
+          };
+          if (img.complete && img.naturalWidth) sample(); else img.addEventListener('load', sample, { once: true });
+        }
       });
       paint();
     };
