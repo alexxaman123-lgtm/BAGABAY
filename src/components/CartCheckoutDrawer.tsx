@@ -322,7 +322,7 @@ export function CartCheckoutDrawer({
                       <div className="min-w-0">
                         <p className="font-semibold text-[#F7F2E9] truncate">{item.title}</p>
                         <p className="text-xs text-[#F7F2E9]/60">
-                          {PRINT_SIZE_SPECS[item.size].label} × {item.quantity}
+                          {item.variantLabel ?? PRINT_SIZE_SPECS[item.size]?.label ?? item.size} × {item.quantity}
                         </p>
                       </div>
                       <span className="font-bold text-sm text-[#D8BE91] tabular-nums shrink-0">
@@ -476,7 +476,7 @@ export function CartCheckoutDrawer({
                               {item.title}
                             </h3>
                             <p className="text-xs text-[#F7F2E9]/55 mt-0.5">
-                              {PRINT_SIZE_SPECS[item.size].label}
+                              {item.variantLabel ?? PRINT_SIZE_SPECS[item.size]?.label ?? item.size}
                             </p>
                           </div>
 
@@ -497,7 +497,7 @@ export function CartCheckoutDrawer({
                           <button
                             type="button"
                             onClick={() => onRemoveItem(item.productId, item.size)}
-                            aria-label={`Remove ${item.title} (${PRINT_SIZE_SPECS[item.size].label})`}
+                            aria-label={`Remove ${item.title} (${item.variantLabel ?? PRINT_SIZE_SPECS[item.size]?.label ?? item.size})`}
                             className="w-8 h-8 rounded-[8px] border border-[#F7F2E9]/15 bg-[#111115] text-[#F7F2E9]/65 hover:text-[#71342F] hover:border-[#71342F]/50 flex items-center justify-center transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" />

@@ -19,7 +19,8 @@ export function activationDate(value?: string): string | null {
 
 export function verifiedCatalogMapping(order: Order, products: Product[]): boolean {
   const all = products.filter(p => p.status === 'active').flatMap(p => Object.values(p.variants).map(v => ({ id: p.id, ...v })));
-  return order.items.length > 0 && order.items.every(item => {
+  const items = order.items.filter(item => item.fulfillmentProvider !== 'supplier');
+  return items.length > 0 && items.every(item => {
     const matches = all.filter(v => v.qikinkSku === item.sku);
     return /^v-[A-Za-z0-9_-]{1,126}$/.test(item.sku) && matches.length === 1 &&
       matches[0].id === item.productId && matches[0].size === item.size && matches[0].inStock;

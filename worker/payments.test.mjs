@@ -82,7 +82,9 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM bagabay_schema WHERE version = 2').get().n, 1);
     await initializeDatabase(DB);
     const product = (await readCatalog(DB))[0];
-    const cart = [{ productId: product.id, size: '8x12', quantity: 1 }];
+    const square = (await readCatalog(DB)).find(p => p.canvasFamily === 'square');
+    const supplierItem = { productId: square.id, size: '36x36-floater-gold', quantity: 1 };
+    const cart = [{ productId: product.id, size: '20x30', quantity: 1 }, supplierItem];
     const checkoutBody = { items: cart, shippingAddress: address, gateway: 'Prepaid', totalInr: 1 };
     const nonce = crypto.randomUUID();
     const headers = { 'Idempotency-Key': nonce };
@@ -90,12 +92,12 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     assert.equal((await request(env, '/api/orders', checkoutBody, headers)).status, 400);
     await writeCatalogOverride(DB, product.id, {
       ...product,
-      variants: { ...product.variants, '8x12': { ...product.variants['8x12'], qikinkSku: 'v-ExactCaseSavedDesignABC123456789' } },
+      variants: { ...product.variants, '20x30': { ...product.variants['20x30'], inStock: true, qikinkSku: 'v-ExactCaseSavedDesignABC123456789' } },
     });
     const result = await request(env, '/api/orders', checkoutBody, headers);
     assert.equal(result.status, 200);
     const { checkout } = await result.json();
-    assert.equal(checkout.amount, 104400);
+    assert.equal(checkout.amount, 1448100);
     assert.equal(checkout.mode, 'live');
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM orders').get().n, 0);
     assert.equal(JSON.stringify(checkout).includes(secret), false);
@@ -134,6 +136,8 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     assert.equal(order.razorpayPaymentId, paymentId);
     assert.equal(order.isTest, false);
     assert.equal(order.gateway, 'Prepaid');
+    assert.equal(order.items[1].fulfillmentProvider, 'supplier');
+    assert.equal(order.items[1].variantLabel, '36 × 36 in · Floater frame · Gold');
     assert.equal(order.items[0].sku, 'v-ExactCaseSavedDesignABC123456789');
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM orders').get().n, 1);
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM notifications').get().n, 1);
@@ -145,7 +149,8 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     assert.equal((await request(env, '/api/payments/razorpay/webhook', event, { 'X-Razorpay-Signature': '0'.repeat(64) })).status, 400);
 
     const secondKey = { 'Idempotency-Key': crypto.randomUUID() };
-    const second = (await (await request(env, '/api/orders', checkoutBody, secondKey)).json()).checkout;
+    const supplierBody = { ...checkoutBody, items: [supplierItem] };
+    const second = (await (await request(env, '/api/orders', supplierBody, secondKey)).json()).checkout;
     const secondPayment = { ...payment, id: 'pay_fixture2', order_id: second.razorpayOrderId, amount: second.amount };
     payments.set(secondPayment.id, secondPayment);
     const event2 = { event: 'payment.captured', payload: { payment: { entity: secondPayment } } };
@@ -154,7 +159,7 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     });
     assert.equal(secondHook.status, 200);
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM orders').get().n, 2);
-    assert.equal((await (await request(env, '/api/orders', checkoutBody, secondKey)).json()).paid, true);
+    assert.equal((await (await request(env, '/api/orders', supplierBody, secondKey)).json()).paid, true);
 
     env.RAZORPAY_MODE = 'test';
     assert.equal((await (await request(env, '/api/checkout/status')).json()).enabled, false);
@@ -181,9 +186,9 @@ test('ambiguous order creation cannot create a second provider order on retry', 
     await initializeDatabase(DB);
     const p = (await readCatalog(DB))[0];
     await writeCatalogOverride(DB, p.id, { ...p, variants: {
-      ...p.variants, '8x12': { ...p.variants['8x12'], qikinkSku: 'v-PreparedProductABC123456789' },
+      ...p.variants, '20x30': { ...p.variants['20x30'], inStock: true, qikinkSku: 'v-PreparedProductABC123456789' },
     } });
-    const body = { items: [{ productId: p.id, size: '8x12', quantity: 1 }], shippingAddress: address, gateway: 'Prepaid' };
+    const body = { items: [{ productId: p.id, size: '20x30', quantity: 1 }], shippingAddress: address, gateway: 'Prepaid' };
     const headers = { 'Idempotency-Key': crypto.randomUUID() };
     assert.equal((await request(env, '/api/orders', body, headers)).status, 503);
     assert.equal((await request(env, '/api/orders', body, headers)).status, 409);
@@ -206,7 +211,7 @@ test('checkout fails closed with missing, test, or mismatched live credentials',
   try {
     await initializeDatabase(DB);
     const product = (await readCatalog(DB))[0];
-    const body = { items: [{ productId: product.id, size: '8x12', quantity: 1 }], shippingAddress: address, gateway: 'Prepaid' };
+    const body = { items: [{ productId: product.id, size: '20x30', quantity: 1 }], shippingAddress: address, gateway: 'Prepaid' };
     for (const changes of [
       {},
       { RAZORPAY_MODE: 'live' },

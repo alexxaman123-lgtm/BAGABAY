@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react';
 import type { Product } from '../types/commerce';
 import { formatInr } from '../utils/commerceRules';
 import { productPath } from '../utils/seo';
-import { advanceCylinder, dragDegrees, normalizeAngle, drumGeometry } from './bestsellerMotion';
+import { bestsellerArtwork } from './bestsellerArtwork';
+import { advanceCylinder, dragDegrees, normalizeAngle, ovalPose } from './bestsellerMotion';
 import './BestsellerCylinder.css';
 
 interface BestsellerCylinderProps {
@@ -17,13 +18,15 @@ interface BestsellerCylinderProps {
 
 type Gesture = { id: number; x: number; y: number; lastX: number; lastTime: number; dragged: boolean; target: HTMLElement };
 
+/** A screen-wide inner oval. Loop copies keep the exposed arc filled at both edges. */
 export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduct, onViewAll }: BestsellerCylinderProps) {
   const featured = products.slice(0, 6);
   const stage = useRef<HTMLDivElement>(null);
   const rotor = useRef<HTMLDivElement>(null);
+  const viewportWidth = useRef(1280);
   const gesture = useRef<Gesture | null>(null);
   const suppressClickUntil = useRef(0);
-  const motion = useRef({ angle: 12, velocity: 0, resumeAt: 0, focused: false });
+  const motion = useRef({ angle: 0, velocity: 0, resumeAt: 0, focused: false });
   const wake = useRef<() => void>(() => {});
   const [paused, setPaused] = useState(false);
   const count = featured.length;
@@ -31,20 +34,19 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
   const slots = loop.length;
 
   const paint = () => {
-    if (rotor.current) rotor.current.style.transform = `rotateY(${motion.current.angle}deg)`;
+    rotor.current?.style.setProperty('--bb-turn', `${motion.current.angle}deg`);
+    Array.from(rotor.current?.children ?? []).forEach((element, index) => {
+      const item = element as HTMLElement;
+      const pose = ovalPose(motion.current.angle + index * 360 / slots, viewportWidth.current);
+      item.style.transform = count === 1 ? 'none' : `translate3d(${pose.x.toFixed(2)}px,${pose.y.toFixed(2)}px,${pose.z.toFixed(2)}px)`;
+      item.toggleAttribute('data-returning', count > 1 && !pose.front);
+    });
   };
 
   useLayoutEffect(() => {
     const viewport = stage.current;
     if (!viewport) return;
-    const measure = () => {
-      const { radius, rise, perspective, tilt } = drumGeometry(viewport.clientWidth);
-      viewport.style.setProperty('--bb-radius', `${radius}px`);
-      viewport.style.setProperty('--bb-rise', `${rise}px`);
-      viewport.style.setProperty('--bb-camera', `${perspective}px`);
-      viewport.style.setProperty('--bb-tilt', `${-tilt}deg`);
-      paint();
-    };
+    const measure = () => { viewportWidth.current = viewport.clientWidth; paint(); };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(viewport);
@@ -188,27 +190,18 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
       }}>
       <div className="bb-cylinder-world"><div className="bb-cylinder-rotor" ref={rotor}>
         {loop.map((product, index) => {
-          const src = product.imageUrl;
+          const asset = bestsellerArtwork(product);
           const variants = Object.values(product.variants);
           const available = variants.filter(variant => variant.inStock);
           const price = Math.min(...(available.length ? available : variants).map(variant => variant.priceInr));
           const copy = index >= count;
           return <article className="bb-cylinder-artwork" key={`${product.id}-${index}`} data-cylinder-index={index} data-loop-copy={copy || undefined}
-            style={{ '--bb-placement': `${index * 360 / slots}deg` } as CSSProperties}
             aria-hidden={copy || undefined} aria-label={`${index % count + 1} of ${count}: ${product.title}`}>
             <a className="bb-cylinder-art" href={productPath(product)} onClick={event => open(event, product)} aria-label={`View ${product.title}`} tabIndex={-1}>
-              <span className="bb-canvas-object" style={{ '--bb-texture': `url("${src.replace(/["\\\n\r]/g, encodeURIComponent)}")` } as CSSProperties}>
-                <span className="bb-canvas-shadow" aria-hidden="true" />
-                {(['left', 'right', 'top', 'bottom'] as const).map(side => <span key={side} className={`bb-canvas-edge bb-canvas-edge--${side}`} aria-hidden="true" />)}
-                <img src={src} alt={product.title} decoding="async" loading="lazy" draggable={false}
-                  onLoad={event => {
-                    const img = event.currentTarget;
-                    if (img.naturalHeight) img.parentElement?.style.setProperty('--bb-face-ratio', String(img.naturalWidth / img.naturalHeight));
-                  }}/>
-              </span>
+              <img src={asset.src} width={asset.width} height={asset.height} alt={product.title} decoding="async" loading="lazy" draggable={false}/>
             </a>
             <div className="bb-cylinder-caption"><h3><a href={productPath(product)} tabIndex={copy ? -1 : undefined} onClick={event => open(event, product)}>{product.title}</a></h3>
-              <p>{available.length ? <>From <span>{formatInr(price)}</span></> : 'Currently unavailable'}</p>
+              <p>From <span>{formatInr(price)}</span></p>
             </div>
           </article>;
         })}

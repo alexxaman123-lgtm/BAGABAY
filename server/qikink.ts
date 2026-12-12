@@ -165,6 +165,7 @@ export async function dispatchOrderToQikink(
   const { clientId, configured } = getQikinkCredentials(env, secrets);
   const payload = buildQikinkOrderPayload(order, env);
 
+  if (!payload.line_items.length) return { ok: false, syncState: 'failed', message: 'Fulfill this order with the canvas supplier.', payload };
   if (!configured) {
     return {
       ok: false,

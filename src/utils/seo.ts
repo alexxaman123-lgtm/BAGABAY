@@ -5,10 +5,10 @@ export const SITE_URL = 'https://bagabay.com';
 // Home and /shop share one first render apart from this text, so they carry separate descriptions:
 // the same description on both pages is a duplicate signal, and Search Console reports the weaker
 // page as "Crawled - currently not indexed".
-export const HOME_DESCRIPTION = 'Original devotional, Vastu and Indian folk canvas art. Explore gallery-wrapped stretched canvases, beautiful room previews and three sizes, delivered ready to hang across India.';
+export const HOME_DESCRIPTION = 'Original devotional, Vastu and Indian folk canvas art. Explore gallery-wrapped stretched canvases, beautiful room previews and size-specific frame options, delivered ready to hang across India.';
 export const SHOP_DESCRIPTION = 'Shop original devotional, Vastu and Indian folk canvas wall art. Gallery-wrapped on 380 GSM canvas, hand-stretched, ready to hang, delivered across India.';
 // The visible intro paragraph on /shop, also used in the crawlable first render.
-export const SHOP_INTRO = 'Every canvas here is designed in our own studio and printed to order, so the piece you see is the piece that arrives. Devotional portraits of Shiva, Ganesha, Krishna and the goddesses sit alongside Vastu horse paintings, Madhubani and Pichwai folk work, and a few modern pieces for rooms that want something quieter. Each design comes gallery-wrapped on 380 GSM canvas over solid pinewood, hand-stretched and ready to hang, in three sizes from 8×12 to 20×30 inches, with a room preview so you can see it on a wall before you order.';
+export const SHOP_INTRO = 'Every canvas here is designed in our own studio and printed to order, so the piece you see is the piece that arrives. Devotional portraits of Shiva, Ganesha, Krishna and the goddesses sit alongside Vastu horse paintings, Madhubani and Pichwai folk work, and a few modern pieces for rooms that want something quieter. Each design comes gallery-wrapped on 380 GSM canvas over solid pinewood, hand-stretched and ready to hang, with square sizes from 18×18 to 36×36 inches and rectangular sizes up to 24×36 inches, with a room preview so you can see it on a wall before you order.';
 // A product's description is also its search snippet, where only the first sentence or so is
 // shown. Keep the full paragraph on the page and in the structured data, and publish a
 // complete opening sentence as the meta description.

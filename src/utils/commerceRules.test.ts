@@ -298,8 +298,52 @@ test('bundled INITIAL_PRODUCTS catalog ships all 18 active canvases with pure de
       );
     }
 
-    assert.ok(product.variants['8x12'].qikinkSku.length > 0);
-    assert.ok(product.variants['16x20'].qikinkSku.length > 0);
-    assert.ok(product.variants['20x30'].qikinkSku.length > 0);
+    const options = Object.values(product.variants);
+    assert.equal(options.length, product.canvasFamily === 'square' ? 15 : 10);
+    assert.ok(options.every(v => v.qikinkSku === '' && v.inStock === (v.fulfillmentProvider === 'supplier')));
+  }
+});
+
+test('square options keep colour, size, supplier mapping and delivered margin together', () => {
+  const product = INITIAL_PRODUCTS.find(p => p.canvasFamily === 'square')!;
+  const keys = ['36x36-box-gold', '36x36-box-black'] as const;
+  const totals = calculateOrderTotals(keys.map(size => ({ productId: product.id, size, quantity: 1 })), [product]);
+  assert.equal(totals.items.length, 2);
+  assert.ok(totals.items.every(v => v.fulfillmentProvider === 'supplier' && !v.sku));
+  assert.notEqual(totals.items[0].variantLabel, totals.items[1].variantLabel);
+  assert.equal(totals.shippingInr, 0);
+  assert.ok(Math.abs(1 - 2 * (1980 + 700) / totals.totalInr - 0.65) < 0.001);
+  assert.ok(!product.variants['20x30'] && !product.variants['36x36-stretched-gold']);
+});
+
+test('mixed orders send only Qikink lines and their share of the paid total to Qikink', () => {
+  const rect = INITIAL_PRODUCTS.find(p => p.canvasFamily === 'portrait')!;
+  const square = INITIAL_PRODUCTS.find(p => p.canvasFamily === 'square')!;
+  const product = { ...rect, variants: { ...rect.variants, '20x30': { ...rect.variants['20x30'], qikinkSku: 'v-rect', inStock: true } } };
+  const totals = calculateOrderTotals([{ productId: rect.id, size: '20x30', quantity: 1 },
+    { productId: square.id, size: '36x36-floater-gold', quantity: 1 }], [product, square]);
+  const order: Order = { ...totals, id: 'mixed-fixture', createdAt: '2026-12-12T12:00:00Z', status: 'pending',
+    qikinkSyncState: 'not_synced', orderNumber: 'BB123', gateway: 'Prepaid', shippingAddress: {
+    firstName:'Test', lastName:'Buyer', address1:'Sample street', address2:'', city:'Pune', zip:'411001', phone:'9999999999', email:'sample@example.com', province:'Maharashtra', countryCode:'IN'
+  } };
+  const payload = buildQikinkOrderPayload(order, 'live');
+  assert.deepEqual(payload.line_items.map(i => i.sku), ['v-rect']);
+  assert.equal(+payload.total_order_value, Math.round(totals.totalInr * totals.items[0].lineTotalInr / totals.subtotalInr));
+});
+
+test('all five delivered sizes target 65% gross margin after the automatic offer', () => {
+  const costs = [
+    ['18x18', 500, 350, 495, 790], ['24x24', 600, 640, 880, 1400], ['36x36', 700, 1440, 1980, 3150],
+    ['20x30', 550, 668, 950, 1460], ['24x36', 600, 960, 1320, 2100],
+  ] as const;
+  for (const [size, delivery, stretched, box, floater] of costs) {
+    const product = INITIAL_PRODUCTS.find(p => Object.hasOwn(p.variants, size))!;
+    for (const [key, cost] of [[size, stretched], [`${size}-box-black`, box], [`${size}-floater-gold`, floater]] as const) {
+      const v = product.variants[key];
+      const totals = calculateOrderTotals([{ productId: product.id, size: key, quantity: 1 }],
+        [{ ...product, variants: { ...product.variants, [key]: { ...v, inStock: true } } }]);
+      assert.equal(v.priceInr, Math.ceil((cost + delivery) / (0.35 * (1 - totals.discountRate))));
+      assert.ok(Math.abs(1 - (cost + delivery) / totals.totalInr - 0.65) < 0.001);
+    }
   }
 });

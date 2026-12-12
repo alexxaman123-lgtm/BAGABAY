@@ -176,7 +176,7 @@ export function AdminCrmView({
         !q ||
         p.title.toLowerCase().includes(q) ||
         p.zodiacSign.toLowerCase().includes(q) ||
-        p.variants['20x30'].qikinkSku.toLowerCase().includes(q)
+        Object.values(p.variants).some(v => v.qikinkSku.toLowerCase().includes(q))
     );
   }, [data, productSearch]);
 
@@ -726,7 +726,7 @@ export function AdminCrmView({
                                 <div className="min-w-0">
                                   <p className="font-semibold text-neutral-950 truncate">{item.title}</p>
                                   <p className="text-[11px] font-mono text-neutral-500">
-                                    {PRINT_SIZE_SPECS[item.size].label} × {item.quantity} · SKU {item.sku}
+                                    {item.variantLabel ?? PRINT_SIZE_SPECS[item.size]?.label ?? item.size} × {item.quantity} · {item.fulfillmentProvider === 'supplier' ? 'Canvas supplier · arrange production' : 'Qikink · ' + item.sku}
                                   </p>
                                 </div>
                                 <span className="font-mono font-semibold tabular-nums shrink-0">
@@ -797,7 +797,7 @@ export function AdminCrmView({
                             <div className="flex items-center justify-between text-xs">
                               <span className="font-bold text-neutral-900">Print Fulfillment</span>
                               <span className="font-mono text-neutral-600">
-                                {selectedOrder.qikinkOrderId || 'Pending Dispatch'}
+                                {selectedOrder.qikinkOrderId || (selectedOrder.items.every(i => i.fulfillmentProvider === 'supplier') ? 'Canvas supplier' : 'Pending Qikink dispatch')}
                               </span>
                             </div>
                             {selectedOrder.qikinkLastResponse && (
@@ -808,7 +808,7 @@ export function AdminCrmView({
 
                             <button
                               type="button"
-                              disabled={syncingOrderId === selectedOrder.id || !data.paymentsLive || !data.qikink.configured
+                              disabled={selectedOrder.items.every(i => i.fulfillmentProvider === 'supplier') || selectedOrder.qikinkSyncState === 'synced_live' || syncingOrderId === selectedOrder.id || !data.paymentsLive || !data.qikink.configured
                                 || !!selectedOrder.isTest || selectedOrder.paymentProvider !== 'razorpay'
                                 || selectedOrder.paymentStatus !== 'paid' || selectedOrder.status !== 'pending'
                                 || !selectedOrder.razorpayOrderId || !selectedOrder.razorpayPaymentId}
@@ -816,7 +816,7 @@ export function AdminCrmView({
                               className="w-full h-10 px-3 rounded-xl bg-[#BC1E22] hover:bg-[#9C161A] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
                             >
                               <Send className="w-3.5 h-3.5" />
-                              {syncingOrderId === selectedOrder.id ? 'Sending...' : 'Send Paid Order to Qikink Live'}
+                              {syncingOrderId === selectedOrder.id ? 'Sending...' : 'Send Qikink items'}
                             </button>
                             {!data.paymentsLive && <p className="text-xs text-amber-800">Live dispatch requires Razorpay live payments. Test payments cannot be sent.</p>}
                           </div>
@@ -857,9 +857,7 @@ export function AdminCrmView({
                           <tr>
                             <th className="px-4 py-3 font-semibold">Artwork</th>
                             <th className="px-4 py-3 font-semibold">Collection</th>
-                            <th className="px-4 py-3 font-semibold text-right">8×12 in</th>
-                            <th className="px-4 py-3 font-semibold text-right">16×20 in</th>
-                            <th className="px-4 py-3 font-semibold text-right">20×30 in</th>
+                            <th className="px-4 py-3 font-semibold text-right">Canvas options</th>
                             <th className="px-4 py-3 font-semibold">Status</th>
                             <th className="px-4 py-3 font-semibold text-right">Actions</th>
                           </tr>
@@ -888,15 +886,9 @@ export function AdminCrmView({
                                 </div>
                               </td>
                               <td className="px-4 py-3 text-neutral-700">{product.category}</td>
-                              <td className="px-4 py-3 font-mono text-right tabular-nums">
-                                {formatInr(product.variants['8x12'].priceInr)}
-                              </td>
-                              <td className="px-4 py-3 font-mono text-right tabular-nums">
-                                {formatInr(product.variants['16x20'].priceInr)}
-                              </td>
-                              <td className="px-4 py-3 font-mono text-right tabular-nums">
-                                {formatInr(product.variants['20x30'].priceInr)}
-                              </td>
+                              <td className="px-4 py-3 text-xs"><details><summary>{Object.keys(product.variants).length} options</summary>
+                        {Object.values(product.variants).map(v => <p key={v.size}>{v.label} · {formatInr(v.priceInr)} · {v.fulfillmentProvider === 'supplier' ? 'Canvas supplier' : v.qikinkSku || 'SKU pending'}</p>)}
+                      </details></td>
                               <td className="px-4 py-3 font-semibold">
                                 <span
                                   className={

@@ -1,3 +1,4 @@
+import { makeCanvasVariants } from '../src/catalog/canvasOptions';
 import crypto from 'node:crypto';
 import type { PrintSizeKey, Product, ZodiacCategory } from '../src/types/commerce';
 import { PRINT_SIZE_SPECS, validateSafeImageUrl } from '../src/utils/commerceRules';
@@ -52,30 +53,37 @@ export function parseProductBody(
     string,
     { priceInr?: unknown; qikinkSku?: unknown; inStock?: unknown }
   >;
-  const sizes: PrintSizeKey[] = ['8x12', '16x20', '20x30'];
+  const family = existing?.canvasFamily ?? (['square', 'portrait', 'landscape'].includes(String(body.canvasFamily)) ? body.canvasFamily as Product['canvasFamily'] : undefined);
+  const canvasVariants = family ? makeCanvasVariants(family) : undefined;
+  const specs = canvasVariants ?? PRINT_SIZE_SPECS;
+  const sizes = Object.keys(specs) as PrintSizeKey[];
   const variants = {} as Product['variants'];
 
   for (const size of sizes) {
     const incoming = rawVariants[size] || {};
     const priceNum = Number(incoming.priceInr);
     if (!Number.isInteger(priceNum) || priceNum < 1 || priceNum > 99999) {
-      return { error: `Price for ${PRINT_SIZE_SPECS[size].label} must be a whole rupee amount between ₹1 and ₹99,999.` };
+      return { error: `Price for ${specs[size].label} must be a whole rupee amount between ₹1 and ₹99,999.` };
     }
-    const inputSku = incoming.qikinkSku;
+    const supplier = canvasVariants?.[size]?.fulfillmentProvider === 'supplier';
+    const inputSku = supplier ? '' : incoming.qikinkSku;
     const cleanedSku = sanitizeSku(inputSku);
     if (inputSku != null && inputSku !== '' && !cleanedSku) {
-      return { error: `Enter a valid fulfillment SKU for ${PRINT_SIZE_SPECS[size].label}. Copy the exact Store SKU from Qikink.` };
+      return { error: `Enter a valid fulfillment SKU for ${specs[size].label}. Copy the exact Store SKU from Qikink.` };
     }
     const sku =
-      cleanedSku || `BB-${slugify(title).slice(0, 5).toUpperCase() || 'ART'}-${size.toUpperCase()}`;
+      family ? cleanedSku : cleanedSku || `BB-${slugify(title).slice(0, 5).toUpperCase() || 'ART'}-${size.toUpperCase()}`;
 
+    if (family && sku && !/^v-[A-Za-z0-9_-]{1,126}$/.test(sku)) return { error: 'Use the exact Qikink Store SKU beginning with v-.' };
+    if (sku && Object.values(variants).some(v => v.qikinkSku === sku)) return { error: 'Each option needs its own fulfillment SKU.' };
     variants[size] = {
       size,
-      label: PRINT_SIZE_SPECS[size].label,
-      dimensionsCm: PRINT_SIZE_SPECS[size].dimensionsCm,
+      label: specs[size].label,
+      dimensionsCm: specs[size].dimensionsCm,
       priceInr: Math.round(priceNum),
       qikinkSku: sku,
-      inStock: incoming.inStock !== false,
+      fulfillmentProvider: supplier ? 'supplier' : 'qikink',
+      inStock: incoming.inStock !== false && (supplier || !family || Boolean(sku)),
     };
   }
 
@@ -100,6 +108,7 @@ export function parseProductBody(
     isBestSeller,
     isHotSelling,
     status,
+    canvasFamily: family,
     variants,
     createdAt: existing ? existing.createdAt : new Date().toISOString(),
   };

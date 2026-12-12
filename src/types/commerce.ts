@@ -1,11 +1,19 @@
-export type PrintSizeKey = '8x12' | '16x20' | '20x30';
+export type CanvasSize = '18x18' | '24x24' | '36x36' | '20x30' | '24x36';
+export type CanvasFrame = 'stretched' | 'box' | 'floater';
+export type FrameColour = 'black' | 'gold';
+export type CanvasFamily = 'square' | 'portrait' | 'landscape';
+/** The bare dimension identifies stretched canvas, including historical sizes. */
+export type PrintSizeKey = '8x12' | '16x20' | CanvasSize | `${CanvasSize}-${Exclude<CanvasFrame, 'stretched'>}-${FrameColour}`;
 
 export type ZodiacCategory =
   | 'Astrological Artworks'
   | 'Religious Artworks'
   | 'God Artworks';
 
+export type FulfillmentProvider = 'qikink' | 'supplier';
+
 export interface SizeVariant {
+  fulfillmentProvider?: FulfillmentProvider;
   size: PrintSizeKey;
   label: string;
   dimensionsCm: string;
@@ -33,7 +41,8 @@ export interface Product {
   isBestSeller: boolean;
   isHotSelling: boolean;
   status: 'active' | 'draft';
-  variants: Record<PrintSizeKey, SizeVariant>;
+  canvasFamily?: CanvasFamily;
+  variants: Record<string, SizeVariant>;
   createdAt: string;
 }
 
@@ -61,6 +70,8 @@ export interface OrderLineItem {
   title: string;
   size: PrintSizeKey;
   sku: string;
+  fulfillmentProvider?: FulfillmentProvider;
+  variantLabel?: string;
   unitPriceInr: number;
   quantity: number;
   lineTotalInr: number;

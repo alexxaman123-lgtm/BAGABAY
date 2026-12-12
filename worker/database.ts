@@ -1,3 +1,4 @@
+import { upgradeCanvas } from '../src/catalog/canvasOptions';
 import { INITIAL_PRODUCTS } from '../src/catalog/products';
 import type { AdminNotification, Order, Product } from '../src/types/commerce';
 
@@ -152,7 +153,7 @@ export async function readCatalog(db: Database): Promise<Product[]> {
     if (row.payload === null) {
       products.delete(row.id);
     } else {
-      products.set(row.id, JSON.parse(row.payload) as Product);
+      products.set(row.id, upgradeCanvas(JSON.parse(row.payload) as Product, products.get(row.id)));
     }
   }
   return [...products.values()];
