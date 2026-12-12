@@ -1,0 +1,69 @@
+name: Browser acceptance QA
+on:
+  push:
+    branches: [qa-browser-post-merge]
+  pull_request:
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: npm install --prefix /tmp/bb-browser-qa --no-save playwright
+      - run: /tmp/bb-browser-qa/node_modules/.bin/playwright install --with-deps chromium
+      - name: Test built storefront in Chromium
+        run: |
+          cp checks/bestseller-browser.html dist/
+          bun run preview --host 127.0.0.1 > /tmp/bagabay-preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node --input-type=module <<'JS'
+          import { chromium } from '/tmp/bb-browser-qa/node_modules/playwright/index.mjs';
+          import assert from 'node:assert/strict';
+          const browser = await chromium.launch({headless:true});
+          try {
+            for (const [width, height] of [[1280,900],[390,844],[320,740]]) {
+              const page = await browser.newPage({viewport:{width,height}, reducedMotion:'no-preference'});
+              await page.goto('http://127.0.0.1:4173/?intro=0');
+              const stage=page.locator('.bb-cylinder-stage');
+              await stage.scrollIntoViewIfNeeded();
+              const faces=stage.locator('.bb-canvas-object');
+              await faces.first().locator('img').evaluate(img=>img.decode());
+              await page.waitForFunction(()=>[...document.querySelectorAll('.bb-canvas-object img')].every(i=>i.complete&&i.naturalWidth>0));
+              assert.equal(await faces.count(),12);
+              assert.equal(await stage.locator('.bb-canvas-edge').count(),48);
+              assert.ok(await faces.evaluateAll(els=>els.every(el=>{const i=el.querySelector('img');return Math.abs(el.offsetWidth/el.offsetHeight-i.naturalWidth/i.naturalHeight)<.04})));
+              assert.ok(await stage.locator('.bb-canvas-shadow').first().evaluate(el=>getComputedStyle(el).boxShadow!=='none'));
+              const rotation=()=>stage.locator('.bb-cylinder-rotor').evaluate(el=>parseFloat(el.style.transform.slice(8))||0);
+              const delta=(a,b)=>((b-a+540)%360)-180;
+              const a=await rotation();await page.waitForTimeout(500);assert.ok(delta(a,await rotation())<-.1);
+              const pause=page.getByRole('button',{name:'Pause artwork rotation'});
+              await pause.click();const stopped=await rotation();await page.waitForTimeout(350);assert.ok(Math.abs(delta(stopped,await rotation()))<.02);
+              await page.getByRole('button',{name:'Play artwork rotation'}).click();
+              const box=await stage.boundingBox();
+              await page.mouse.move(box.x+box.width*.65,box.y+box.height*.5);await page.mouse.down();
+              const before=await rotation();await page.mouse.move(box.x+box.width*.3,box.y+box.height*.5,{steps:8});
+              await page.mouse.up();assert.ok(Math.abs(delta(before,await rotation()))>1);
+              assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+              const title=stage.locator('.bb-cylinder-caption a').first();
+              await page.waitForTimeout(500); // Respect the intentional post-drag click suppression window.
+              await title.focus();await title.press('Enter');await page.waitForURL('**/products/**');
+              await page.locator('.product-sizes button').first().waitFor();
+              const prices=await page.locator('.product-sizes button').allTextContents();
+              assert.ok(prices.length>0&&prices.every(p=>p.includes('₹')));
+              await page.screenshot({path:'/tmp/bagabay-'+width+'.png'});
+              console.log('PASS '+width+'px: canvas geometry, original proportions, shadows, auto rotation, pause, drag, product navigation, size price display, overflow');
+              await page.close();
+            }
+            const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+            await page.goto('http://127.0.0.1:4173/?intro=0');
+            const stage=page.locator('.bb-cylinder-stage');await stage.waitFor();
+            assert.equal(await stage.locator('.bb-cylinder-rotor').evaluate(el=>getComputedStyle(el).transform),'none');
+            assert.equal(await stage.locator('.bb-cylinder-artwork:visible').count(),6);
+            console.log('PASS reduced motion');
+          } finally {await browser.close();}
+          JS

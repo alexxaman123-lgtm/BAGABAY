@@ -28,23 +28,26 @@
 /* Rigid canvas: the carousel path curves, but the physical artwork stays flat. */
 .bb-canvas-object {
   --bb-face-ratio: 1;
-  --bb-depth: clamp(7px, 0.95vw, 16px);
+  --bb-depth: clamp(14px, 1.7vw, 29px);
   position: relative; display: block;
   width: min(100%, calc(var(--bb-art-height) * var(--bb-face-ratio)));
   aspect-ratio: var(--bb-face-ratio);
   transform-style: preserve-3d; pointer-events: none;
+  transform: rotateY(-14deg) rotateX(5deg);
 }
 .bb-canvas-object > img {
   position: absolute; inset: 0; display: block; width: 100%; height: 100%;
   object-fit: contain; backface-visibility: hidden;
   transform: translateZ(.3px); pointer-events: none;
+  box-shadow: 7px 13px 20px #0009, 2px 4px 6px #0009;
+  outline: 1px solid #fff2; outline-offset: -1px;
 }
 .bb-canvas-shadow {
   position: absolute; inset: 1px; transform: translateZ(calc(-1 * var(--bb-depth) - 1px));
-  background: #211810; box-shadow: 0 14px 24px 2px #0008, 0 4px 9px #0008;
+  background: #211810; box-shadow: 9px 22px 35px 5px #000b, 2px 5px 10px #0009;
 }
 .bb-canvas-edge {
-  position: absolute; display: block; background-image: linear-gradient(110deg, #0002, #0006), var(--bb-texture);
+  position: absolute; display: block; background-image: linear-gradient(110deg, #0001, #0009), var(--bb-texture);
   background-repeat: no-repeat; backface-visibility: hidden;
 }
 .bb-canvas-edge--left, .bb-canvas-edge--right {
@@ -96,8 +99,9 @@
   .bb-cylinder .bb-cylinder-head { padding: 0; }
   .bb-cylinder-stage { --bb-art-width: 31vw; --bb-art-height: 36vw; height: clamp(265px, 67vw, 365px); }
 
-  .bb-canvas-object { --bb-depth: 6px; }
-  .bb-canvas-shadow { box-shadow: 0 7px 12px #0008; }
+  .bb-canvas-object { --bb-depth: 10px; }
+  .bb-canvas-shadow { box-shadow: 4px 10px 15px #000b; }
+  .bb-canvas-object > img { box-shadow: 4px 7px 11px #0009; }
   .bb-cylinder-caption { margin-top: 3px; max-width: 100%; }
   .bb-cylinder-caption h3 { font-size: 12px; line-height: 1.2; }
   .bb-cylinder-caption p { margin-top: 3px; font-size: 11px; }
