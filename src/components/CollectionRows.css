@@ -1,0 +1,31 @@
+.collection-list, .catalog-page .catalog-grid, .related-products .catalog-grid {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; width: 100%;
+}
+.collection-row {
+  position: relative; display: grid; grid-template-columns: clamp(120px, 17vw, 212px) minmax(0, 1fr) auto 42px;
+  align-items: center; gap: clamp(16px, 3.2vw, 52px); padding: clamp(18px, 2.6vw, 36px) 0;
+  border-top: 1px solid var(--line, #d6cbbd); color: var(--ink);
+}
+.collection-preview { display: grid; place-items: center; aspect-ratio: 4 / 3; background: #eee8df; overflow: hidden; }
+.collection-preview .collection-image { width: 100%; height: 100%; max-height: 155px; object-fit: contain; }
+.collection-description > p, .collection-description > span, .collection-buy > a { font: 400 12px/1.5 var(--font-sans); color: var(--muted); }
+.collection-description > p { text-transform: uppercase; letter-spacing: .12em; font-size: 10px; }
+.collection-description h3 { margin: 5px 0; font: 400 clamp(20px, 2.2vw, 34px)/1.14 var(--font-serif, Georgia); }
+.collection-buy { font-variant-numeric: tabular-nums; }
+.collection-buy > a { display: inline-block; margin-top: 6px; text-decoration: underline; text-underline-offset: 4px; color: var(--wine); }
+.collection-save { width: 42px; height: 44px; display: grid; place-items: center; }
+.finish-heading { margin: 18px 0 8px; font: 500 15px/1.4 var(--font-sans); }
+.finish-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.finish-options button { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 8px 14px; border: 1px solid #cabfaf; }
+.finish-options button[aria-pressed="true"] { border-color: var(--wine); box-shadow: inset 0 0 0 1px var(--wine); }
+.frame-swatch { width: 13px; height: 13px; border-radius: 50%; background: #25231f; }
+.frame-swatch.gold { background: linear-gradient(120deg,#987740,#e3ca88,#aa8547); }
+@media (max-width: 640px) {
+  .collection-row { grid-template-columns: clamp(82px, 25vw, 132px) minmax(0, 1fr) 28px; gap: 4px 12px; }
+  .collection-preview { grid-row: 1 / span 2; aspect-ratio: 1; }
+  .collection-description { grid-column: 2; align-self: end; }
+  .collection-description > span { display: none; }
+  .collection-buy { grid-column: 2; font-size: 12px; align-self: start; }
+  .collection-buy > a { margin-top: 2px; display: block; }
+  .collection-save { grid-column: 3; grid-row: 1 / span 2; width: 28px; }
+}

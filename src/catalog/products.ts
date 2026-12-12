@@ -1,33 +1,5 @@
 import type { Product } from '../types/commerce';
-
-function buildVariants(prefix: string, p8: number, p16: number, p20: number): Product['variants'] {
-  return {
-    '8x12': {
-      size: '8x12',
-      label: '8×12 in',
-      dimensionsCm: '20.3 × 30.5 cm',
-      priceInr: p8,
-      qikinkSku: `BB-${prefix}-8X12`,
-      inStock: true,
-    },
-    '16x20': {
-      size: '16x20',
-      label: '16×20 in',
-      dimensionsCm: '40.6 × 50.8 cm',
-      priceInr: p16,
-      qikinkSku: `BB-${prefix}-16X20`,
-      inStock: true,
-    },
-    '20x30': {
-      size: '20x30',
-      label: '20×30 in',
-      dimensionsCm: '50.8 × 76.2 cm',
-      priceInr: p20,
-      qikinkSku: `BB-${prefix}-20X30`,
-      inStock: true,
-    },
-  };
-}
+import { makeCanvasVariants } from './canvasOptions';
 
 function buildArtworkMedia(slug: string) {
   return {
@@ -60,7 +32,7 @@ export function createInitialProducts(): Product[] {
       zodiacSign: 'Lord Shiva',
       category: 'God Artworks',
       description:
-        'Lord Shiva sits in padmasana against a wall of molten gold, eyes closed, trident resting at his side and the serpent coiled at his throat. The brushwork stays visible: rough strokes in the background, cool blue-grey skin, gold catching the hair and the rudraksha beads. A quiet, powerful piece for a pooja room, a study or a living room wall where you want stillness rather than decoration. Gallery-wrapped on 380 GSM canvas over solid pinewood, with the artwork carried around the sides, ready to hang in three sizes.',
+        'Lord Shiva sits in padmasana against a wall of molten gold, eyes closed, trident resting at his side and the serpent coiled at his throat. The brushwork stays visible: rough strokes in the background, cool blue-grey skin, gold catching the hair and the rudraksha beads. A quiet, powerful piece for a pooja room, a study or a living room wall where you want stillness rather than decoration. Gallery-wrapped on 380 GSM canvas over solid pinewood, with the artwork carried around the sides, ready to hang in a choice of sizes.',
       paperSpec: STRETCHED_CANVAS_SPEC,
       ...buildArtworkMedia('mahadev-dhyana-stretched-canvas'),
       isInHouseExclusive: true,
@@ -69,7 +41,8 @@ export function createInitialProducts(): Product[] {
       isHotSelling: true,
       status: 'active',
       createdAt: '2026-12-01T09:00:00.000Z',
-      variants: buildVariants('SHV', 1099, 1999, 2999),
+      canvasFamily: 'portrait',
+      variants: makeCanvasVariants('portrait'),
     },
     {
       id: 'prod-seven-horses-sunset-canvas',
@@ -88,7 +61,8 @@ export function createInitialProducts(): Product[] {
       isHotSelling: true,
       status: 'active',
       createdAt: '2026-12-01T09:10:00.000Z',
-      variants: buildVariants('HVS', 1199, 2199, 3299),
+      canvasFamily: 'landscape',
+      variants: makeCanvasVariants('landscape'),
     },
     {
       id: 'prod-shri-ganesha-floral-canvas',
@@ -98,7 +72,7 @@ export function createInitialProducts(): Product[] {
       zodiacSign: 'Lord Ganesha',
       category: 'God Artworks',
       description:
-        'Shri Ganesha sits against a warm marigold ground, gold crown on his head, a garland of white flowers behind him and pink peonies across the foreground. He holds an axe and a bowl of modak, one hand raised in blessing. The colours are rich but soft, so it holds an entrance, a pooja room or the console where guests see it first. Gallery-wrapped on 380 GSM canvas with the artwork carried around the sides, hand-stretched over solid pinewood, ready to hang in three sizes.',
+        'Shri Ganesha sits against a warm marigold ground, gold crown on his head, a garland of white flowers behind him and pink peonies across the foreground. He holds an axe and a bowl of modak, one hand raised in blessing. The colours are rich but soft, so it holds an entrance, a pooja room or the console where guests see it first. Gallery-wrapped on 380 GSM canvas with the artwork carried around the sides, hand-stretched over solid pinewood, ready to hang in a choice of sizes.',
       paperSpec: STRETCHED_CANVAS_SPEC,
       ...buildArtworkMedia('shri-siddhivinayak-floral-canvas'),
       isInHouseExclusive: true,
@@ -107,7 +81,8 @@ export function createInitialProducts(): Product[] {
       isHotSelling: true,
       status: 'active',
       createdAt: '2026-12-01T09:20:00.000Z',
-      variants: buildVariants('GAN', 1099, 1999, 2999),
+      canvasFamily: 'portrait',
+      variants: makeCanvasVariants('portrait'),
     },
     {
       id: 'prod-shri-krishna-lotus-canvas',
@@ -126,7 +101,8 @@ export function createInitialProducts(): Product[] {
       isHotSelling: true,
       status: 'active',
       createdAt: '2026-12-01T09:30:00.000Z',
-      variants: buildVariants('KRS', 1099, 1999, 2999),
+      canvasFamily: 'portrait',
+      variants: makeCanvasVariants('portrait'),
     },
     {
       id: 'prod-sacred-kashi-ghats-canvas',
@@ -136,7 +112,7 @@ export function createInitialProducts(): Product[] {
       zodiacSign: 'Varanasi',
       category: 'Religious Artworks',
       description:
-        'Painted in thick, visible brushstrokes, this is the Kashi riverfront in morning light: temple spires above the ghats, steps busy with people, wooden boats along the Ganga. Warm ochres and pinks in the buildings, cool blue in the water, the whole scene built from small dabs of paint. It suits a long wall behind a sofa or a dining table, where the width of the ghats can be read properly. Gallery-wrapped on 380 GSM canvas, hand-stretched on pinewood, ready to hang in three sizes.',
+        'Painted in thick, visible brushstrokes, this is the Kashi riverfront in morning light: temple spires above the ghats, steps busy with people, wooden boats along the Ganga. Warm ochres and pinks in the buildings, cool blue in the water, the whole scene built from small dabs of paint. It suits a long wall behind a sofa or a dining table, where the width of the ghats can be read properly. Gallery-wrapped on 380 GSM canvas, hand-stretched on pinewood, ready to hang in a choice of sizes.',
       paperSpec: STRETCHED_CANVAS_SPEC,
       ...buildArtworkMedia('sacred-kashi-ghats-sunrise-canvas'),
       isInHouseExclusive: true,
@@ -145,7 +121,8 @@ export function createInitialProducts(): Product[] {
       isHotSelling: true,
       status: 'active',
       createdAt: '2026-12-01T09:40:00.000Z',
-      variants: buildVariants('KSH', 1199, 2199, 3299),
+      canvasFamily: 'landscape',
+      variants: makeCanvasVariants('landscape'),
     },
     {
       id: 'prod-marble-buddha-mandala-canvas',
@@ -164,7 +141,8 @@ export function createInitialProducts(): Product[] {
       isHotSelling: false,
       status: 'active',
       createdAt: '2026-12-01T09:50:00.000Z',
-      variants: buildVariants('BUD', 1099, 1999, 2999),
+      canvasFamily: 'portrait',
+      variants: makeCanvasVariants('portrait'),
     },
     {
       id: 'prod-surya-dev-madhubani-canvas',
@@ -174,7 +152,7 @@ export function createInitialProducts(): Product[] {
       zodiacSign: 'Surya Sun',
       category: 'Astrological Artworks',
       description:
-        'Mithila folk art in full: Surya Dev rides a gold chariot drawn by seven white horses against a deep green ground of sun medallions, lotus blooms and fish. Every space is filled with line and pattern, which is how Madhubani is meant to be read. A bright, auspicious piece for an east-facing wall, a hallway or a study. Gallery-wrapped on 380 GSM canvas with the artwork wrapped around the sides, ready to hang in three sizes.',
+        'Mithila folk art in full: Surya Dev rides a gold chariot drawn by seven white horses against a deep green ground of sun medallions, lotus blooms and fish. Every space is filled with line and pattern, which is how Madhubani is meant to be read. A bright, auspicious piece for an east-facing wall, a hallway or a study. Gallery-wrapped on 380 GSM canvas with the artwork wrapped around the sides, ready to hang in a choice of sizes.',
       paperSpec: STRETCHED_CANVAS_SPEC,
       ...buildArtworkMedia('surya-dev-madhubani-chariot-canvas'),
       isInHouseExclusive: true,
@@ -183,7 +161,8 @@ export function createInitialProducts(): Product[] {
       isHotSelling: true,
       status: 'active',
       createdAt: '2026-12-01T10:00:00.000Z',
-      variants: buildVariants('SUR', 1099, 1999, 2999),
+      canvasFamily: 'portrait',
+      variants: makeCanvasVariants('portrait'),
     },
     {
       id: 'prod-seven-horses-crimson-canvas',
@@ -193,7 +172,7 @@ export function createInitialProducts(): Product[] {
       zodiacSign: 'Vastu 7 Horses',
       category: 'Astrological Artworks',
       description:
-        'Seven white horses charge out of a deep crimson sky, the sun a yellow disc between them and red cloud rolling under their hooves. It is the boldest of the horse paintings on the site, all heat and motion, and it reads from across a room. A good fit for a home office, a study or a living wall where the rest of the room is quiet. Gallery-wrapped 380 GSM canvas, hand-stretched over pinewood, artwork carried round the edges, ready to hang in three sizes.',
+        'Seven white horses charge out of a deep crimson sky, the sun a yellow disc between them and red cloud rolling under their hooves. It is the boldest of the horse paintings on the site, all heat and motion, and it reads from across a room. A good fit for a home office, a study or a living wall where the rest of the room is quiet. Gallery-wrapped 380 GSM canvas, hand-stretched over pinewood, artwork carried round the edges, ready to hang in a choice of sizes.',
       paperSpec: STRETCHED_CANVAS_SPEC,
       ...buildArtworkMedia('seven-galloping-horses-crimson-sun-canvas'),
       isInHouseExclusive: true,
@@ -202,7 +181,8 @@ export function createInitialProducts(): Product[] {
       isHotSelling: true,
       status: 'active',
       createdAt: '2026-12-01T10:10:00.000Z',
-      variants: buildVariants('HCR', 1199, 2199, 3299),
+      canvasFamily: 'landscape',
+      variants: makeCanvasVariants('landscape'),
     },
     {
       id: 'prod-seven-horses-ocean-canvas',
@@ -221,7 +201,8 @@ export function createInitialProducts(): Product[] {
       isHotSelling: false,
       status: 'active',
       createdAt: '2026-12-01T10:20:00.000Z',
-      variants: buildVariants('HOC', 1199, 2199, 3299),
+      canvasFamily: 'landscape',
+      variants: makeCanvasVariants('landscape'),
     },
     {
       id: 'prod-gaja-lakshmi-canvas',
@@ -231,7 +212,7 @@ export function createInitialProducts(): Product[] {
       zodiacSign: 'Maa Lakshmi',
       category: 'God Artworks',
       description:
-        'Gaja Lakshmi stands on a pink lotus with a lotus in each hand, gold kalash pouring from the trunks of two white elephants beside her. The treatment is watercolour, soft edges and pale washes, which makes it feel gentle rather than grand. It is the traditional image of abundance and household wellbeing, and suits a living room, a pooja room or an entrance. Gallery-wrapped 380 GSM stretched canvas, ready to hang in three sizes.',
+        'Gaja Lakshmi stands on a pink lotus with a lotus in each hand, gold kalash pouring from the trunks of two white elephants beside her. The treatment is watercolour, soft edges and pale washes, which makes it feel gentle rather than grand. It is the traditional image of abundance and household wellbeing, and suits a living room, a pooja room or an entrance. Gallery-wrapped 380 GSM stretched canvas, ready to hang in a choice of sizes.',
       paperSpec: STRETCHED_CANVAS_SPEC,
       ...buildArtworkMedia('gaja-lakshmi-royal-abundance-canvas'),
       isInHouseExclusive: true,
@@ -240,7 +221,8 @@ export function createInitialProducts(): Product[] {
       isHotSelling: true,
       status: 'active',
       createdAt: '2026-12-01T10:30:00.000Z',
-      variants: buildVariants('GJL', 1099, 1999, 2999),
+      canvasFamily: 'square',
+      variants: makeCanvasVariants('square'),
     },
     {
       id: 'prod-maa-saraswati-canvas',
@@ -250,7 +232,7 @@ export function createInitialProducts(): Product[] {
       zodiacSign: 'Maa Saraswati',
       category: 'God Artworks',
       description:
-        'Maa Saraswati sits on the water playing the veena, a white swan beside her and lotus blooms floating around her. White and gold throughout, cream background, gold light on the water. She is the goddess of learning and music, so this one belongs in a study, a music room, a library or a child\'s room where schoolwork happens. Gallery-wrapped 380 GSM canvas, side-stretched over pinewood, ready to hang in three sizes.',
+        'Maa Saraswati sits on the water playing the veena, a white swan beside her and lotus blooms floating around her. White and gold throughout, cream background, gold light on the water. She is the goddess of learning and music, so this one belongs in a study, a music room, a library or a child\'s room where schoolwork happens. Gallery-wrapped 380 GSM canvas, side-stretched over pinewood, ready to hang in a choice of sizes.',
       paperSpec: STRETCHED_CANVAS_SPEC,
       ...buildArtworkMedia('maa-saraswati-veena-swan-canvas'),
       isInHouseExclusive: true,
@@ -259,7 +241,8 @@ export function createInitialProducts(): Product[] {
       isHotSelling: true,
       status: 'active',
       createdAt: '2026-12-01T10:40:00.000Z',
-      variants: buildVariants('SAR', 1099, 1999, 2999),
+      canvasFamily: 'portrait',
+      variants: makeCanvasVariants('portrait'),
     },
     {
       id: 'prod-sacred-lotus-river-canvas',
@@ -269,7 +252,7 @@ export function createInitialProducts(): Product[] {
       zodiacSign: 'Sacred Geometry',
       category: 'Religious Artworks',
       description:
-        'A single white lotus glows at the centre of a slow river, golden light breaking through cloud, an old banyan on the right and a temple spire on the left. Faint sacred geometry is traced in the sky, barely there until you look for it. The painting is built almost entirely from light, so it suits a living room, a meditation space or a bedroom that wants warmth without strong colour. Gallery-wrapped 380 GSM canvas with wrapped edges, ready to hang in three sizes.',
+        'A single white lotus glows at the centre of a slow river, golden light breaking through cloud, an old banyan on the right and a temple spire on the left. Faint sacred geometry is traced in the sky, barely there until you look for it. The painting is built almost entirely from light, so it suits a living room, a meditation space or a bedroom that wants warmth without strong colour. Gallery-wrapped 380 GSM canvas with wrapped edges, ready to hang in a choice of sizes.',
       paperSpec: STRETCHED_CANVAS_SPEC,
       ...buildArtworkMedia('sacred-lotus-river-yantra-rays-canvas'),
       isInHouseExclusive: true,
@@ -278,7 +261,8 @@ export function createInitialProducts(): Product[] {
       isHotSelling: false,
       status: 'active',
       createdAt: '2026-12-01T10:50:00.000Z',
-      variants: buildVariants('LOT', 999, 1899, 2899),
+      canvasFamily: 'landscape',
+      variants: makeCanvasVariants('landscape'),
     },
     {
       id: 'prod-neem-karoli-baba-canvas',
@@ -297,7 +281,8 @@ export function createInitialProducts(): Product[] {
       isHotSelling: true,
       status: 'active',
       createdAt: '2026-12-01T11:00:00.000Z',
-      variants: buildVariants('NKB', 1099, 1999, 2999),
+      canvasFamily: 'square',
+      variants: makeCanvasVariants('square'),
     },
     {
       id: 'prod-pichwai-kamdhenu-canvas',
@@ -307,7 +292,7 @@ export function createInitialProducts(): Product[] {
       zodiacSign: 'Pichwai Vastu',
       category: 'Religious Artworks',
       description:
-        'A white Kamdhenu cow stands with a small calf beneath her, on a rose-pink ground filled edge to edge with lotus vines and buds. Nathdwara Pichwai style: fine line, soft green and pink, gold jewellery on the cow, and the calf as the detail most people notice first. A painting about nourishment and calm, so it suits a dining room, a kitchen wall or a living room. Gallery-wrapped 380 GSM canvas, ready to hang in three sizes.',
+        'A white Kamdhenu cow stands with a small calf beneath her, on a rose-pink ground filled edge to edge with lotus vines and buds. Nathdwara Pichwai style: fine line, soft green and pink, gold jewellery on the cow, and the calf as the detail most people notice first. A painting about nourishment and calm, so it suits a dining room, a kitchen wall or a living room. Gallery-wrapped 380 GSM canvas, ready to hang in a choice of sizes.',
       paperSpec: STRETCHED_CANVAS_SPEC,
       ...buildArtworkMedia('pichwai-kamdhenu-cow-lotus-canvas'),
       isInHouseExclusive: true,
@@ -316,7 +301,8 @@ export function createInitialProducts(): Product[] {
       isHotSelling: false,
       status: 'active',
       createdAt: '2026-12-01T11:10:00.000Z',
-      variants: buildVariants('KAM', 1099, 1999, 2999),
+      canvasFamily: 'square',
+      variants: makeCanvasVariants('square'),
     },
     {
       id: 'prod-royal-folk-elephant-canvas',
@@ -335,7 +321,8 @@ export function createInitialProducts(): Product[] {
       isHotSelling: true,
       status: 'active',
       createdAt: '2026-12-01T11:20:00.000Z',
-      variants: buildVariants('ELP', 1099, 1999, 2999),
+      canvasFamily: 'landscape',
+      variants: makeCanvasVariants('landscape'),
     },
     {
       id: 'prod-madhubani-twin-peacocks-canvas',
@@ -345,7 +332,7 @@ export function createInitialProducts(): Product[] {
       zodiacSign: 'Madhubani Art',
       category: 'Astrological Artworks',
       description:
-        'Two turquoise peacocks face each other across a red lotus, tails fanned into a wall of green and gold pattern, with fish and red flowers filling the cream ground around them. Madhubani symmetry at its best: everything mirrored, everything decorated. Pairs work well here, which is why it suits a bedroom, a dining room or a wall shared by two. Gallery-wrapped 380 GSM canvas, side-stretched on pinewood, ready to hang in three sizes.',
+        'Two turquoise peacocks face each other across a red lotus, tails fanned into a wall of green and gold pattern, with fish and red flowers filling the cream ground around them. Madhubani symmetry at its best: everything mirrored, everything decorated. Pairs work well here, which is why it suits a bedroom, a dining room or a wall shared by two. Gallery-wrapped 380 GSM canvas, side-stretched on pinewood, ready to hang in a choice of sizes.',
       paperSpec: STRETCHED_CANVAS_SPEC,
       ...buildArtworkMedia('madhubani-twin-peacocks-lotus-canvas'),
       isInHouseExclusive: true,
@@ -354,7 +341,8 @@ export function createInitialProducts(): Product[] {
       isHotSelling: false,
       status: 'active',
       createdAt: '2026-12-01T11:30:00.000Z',
-      variants: buildVariants('PEA', 1099, 1999, 2999),
+      canvasFamily: 'landscape',
+      variants: makeCanvasVariants('landscape'),
     },
     {
       id: 'prod-kundalini-ink-meditation-canvas',
@@ -364,7 +352,7 @@ export function createInitialProducts(): Product[] {
       zodiacSign: 'Meditation',
       category: 'Astrological Artworks',
       description:
-        'A figure sits cross-legged, seen from behind, and dark ink rises from the base of the spine, up through the body and out over the head. It is drawn almost entirely in black and grey on off-white, with fine line work and small drifting droplets. Quiet and graphic at once, it suits a minimal apartment, a studio or a yoga room where a loud painting would be too much. Gallery-wrapped 380 GSM canvas, ready to hang in three sizes.',
+        'A figure sits cross-legged, seen from behind, and dark ink rises from the base of the spine, up through the body and out over the head. It is drawn almost entirely in black and grey on off-white, with fine line work and small drifting droplets. Quiet and graphic at once, it suits a minimal apartment, a studio or a yoga room where a loud painting would be too much. Gallery-wrapped 380 GSM canvas, ready to hang in a choice of sizes.',
       paperSpec: STRETCHED_CANVAS_SPEC,
       ...buildArtworkMedia('kundalini-awakening-ink-meditation-canvas'),
       isInHouseExclusive: true,
@@ -373,7 +361,8 @@ export function createInitialProducts(): Product[] {
       isHotSelling: true,
       status: 'active',
       createdAt: '2026-12-01T11:40:00.000Z',
-      variants: buildVariants('KND', 999, 1899, 2899),
+      canvasFamily: 'portrait',
+      variants: makeCanvasVariants('portrait'),
     },
     {
       id: 'prod-dual-reflections-cubist-canvas',
@@ -383,7 +372,7 @@ export function createInitialProducts(): Product[] {
       zodiacSign: 'Contemporary Art',
       category: 'Astrological Artworks',
       description:
-        'Two faces share one outline in this cubist portrait, built from flat planes of ochre, cream, black and blue. It is a modern piece, the only one of its kind on the site, and it can hold a bare wall on its own. Good for a studio, a hallway or a room with mid-century furniture. Gallery-wrapped 380 GSM stretched canvas over a pinewood frame, artwork wrapped around the sides, ready to hang in three sizes.',
+        'Two faces share one outline in this cubist portrait, built from flat planes of ochre, cream, black and blue. It is a modern piece, the only one of its kind on the site, and it can hold a bare wall on its own. Good for a studio, a hallway or a room with mid-century furniture. Gallery-wrapped 380 GSM stretched canvas over a pinewood frame, artwork wrapped around the sides, ready to hang in a choice of sizes.',
       paperSpec: STRETCHED_CANVAS_SPEC,
       ...buildArtworkMedia('dual-reflections-cubist-portrait-canvas'),
       isInHouseExclusive: true,
@@ -392,7 +381,8 @@ export function createInitialProducts(): Product[] {
       isHotSelling: false,
       status: 'active',
       createdAt: '2026-12-01T11:50:00.000Z',
-      variants: buildVariants('DUA', 999, 1899, 2899),
+      canvasFamily: 'portrait',
+      variants: makeCanvasVariants('portrait'),
     },
   ];
 }

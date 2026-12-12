@@ -156,8 +156,10 @@ async function syncLiveOrder(row: StoredOrder, order: Order, env: Env): Promise<
   if (row.dispatch_state !== 'ready') {
     throw new ApiError(409, 'Check this order in Qikink before attempting another dispatch.');
   }
+  const qikinkItems = order.items.filter(item => item.fulfillmentProvider !== 'supplier');
+  if (!qikinkItems.length) throw new ApiError(409, 'Fulfill this order with the canvas supplier.');
   if (!order.razorpayOrderId || !order.razorpayPaymentId
-    || order.items.length === 0 || order.items.some((item) => !/^v-[A-Za-z0-9_-]{1,126}$/.test(item.sku))) {
+    || qikinkItems.some((item) => !/^v-[A-Za-z0-9_-]{1,126}$/.test(item.sku))) {
     throw new ApiError(409, 'Check the verified payment and live Qikink SKUs before dispatch.');
   }
   const db = env.DB;
@@ -180,7 +182,7 @@ async function syncLiveOrder(row: StoredOrder, order: Order, env: Env): Promise<
   const updated: Order = {
     ...order, qikinkSyncState: result.syncState, qikinkLastResponse: result.message,
     ...(result.ok ? {
-      status: 'synced_to_qikink', qikinkOrderId: result.qikinkOrderId, qikinkSyncedAt: new Date().toISOString(),
+      status: qikinkItems.length === order.items.length ? 'synced_to_qikink' : order.status, qikinkOrderId: result.qikinkOrderId, qikinkSyncedAt: new Date().toISOString(),
     } : {}),
   };
   const update = db.prepare("UPDATE orders SET payload = ?, dispatch_state = ? WHERE id = ? AND dispatch_state = 'sending'")
@@ -349,7 +351,7 @@ async function runOperations(env: Env): Promise<void> {
     // Preserve the six-hour cancellation window. Existing orders before activation are excluded.
     const cutoff = new Date(Date.now() - 6 * 3600000).toISOString();
     const products = await readCatalog(env.DB);
-    const { results } = await env.DB.prepare("SELECT * FROM orders WHERE is_test = 0 AND dispatch_state = 'ready' AND json_extract(payload, '$.status') = 'pending' AND json_extract(payload, '$.paymentStatus') = 'paid' AND json_extract(payload, '$.qikinkSyncState') = 'not_synced' AND json_extract(payload, '$.paidAt') >= ? AND json_extract(payload, '$.paidAt') <= ? ORDER BY created_at LIMIT 5").bind(since, cutoff).all<StoredOrder>();
+    const { results } = await env.DB.prepare("SELECT * FROM orders WHERE is_test = 0 AND dispatch_state = 'ready' AND json_extract(payload, '$.status') = 'pending' AND json_extract(payload, '$.paymentStatus') = 'paid' AND json_extract(payload, '$.qikinkSyncState') = 'not_synced' AND json_extract(payload, '$.paidAt') >= ? AND json_extract(payload, '$.paidAt') <= ? AND EXISTS (SELECT 1 FROM json_each(orders.payload, '$.items') line WHERE COALESCE(json_extract(line.value, '$.fulfillmentProvider'), 'qikink') = 'qikink') ORDER BY created_at LIMIT 5").bind(since, cutoff).all<StoredOrder>();
     for (const row of results) {
       const order = readOrder(row);
       if (!verifiedCatalogMapping(order, products)) continue;

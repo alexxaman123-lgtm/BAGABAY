@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Upload, X } from 'lucide-react';
-import type { PrintSizeKey, Product, ZodiacCategory } from '../types/commerce';
+import type { CanvasFamily, Product, ZodiacCategory } from '../types/commerce';
+import { makeCanvasVariants } from '../catalog/canvasOptions';
 import { PRINT_SIZE_SPECS } from '../utils/commerceRules';
 import { ArtworkImage } from './ArtworkImage';
 
@@ -24,7 +25,9 @@ const STUDIO_SLOT_PRESETS = [
   { label: 'God Artwork Slot', url: 'slot:god-ganesha' },
 ];
 
-const SIZES: PrintSizeKey[] = ['8x12', '16x20', '20x30'];
+function editVariants(variants: Product['variants']) {
+  return Object.fromEntries(Object.values(variants).map(v => [v.size, { priceInr: String(v.priceInr), qikinkSku: v.qikinkSku, inStock: v.inStock }]));
+}
 
 export function AdminProductModal({
   open,
@@ -43,13 +46,8 @@ export function AdminProductModal({
   const [isHotSelling, setIsHotSelling] = useState(false);
   const [imageUrl, setImageUrl] = useState(STUDIO_SLOT_PRESETS[0].url);
   const [description, setDescription] = useState('');
-  const [variants, setVariants] = useState<
-    Record<PrintSizeKey, { priceInr: string; qikinkSku: string; inStock: boolean }>
-  >({
-    '8x12': { priceInr: '599', qikinkSku: 'BB-NEW-8X12', inStock: true },
-    '16x20': { priceInr: '1299', qikinkSku: 'BB-NEW-16X20', inStock: true },
-    '20x30': { priceInr: '1999', qikinkSku: 'BB-NEW-20X30', inStock: true },
-  });
+  const [family, setFamily] = useState<CanvasFamily | undefined>('portrait');
+  const [variants, setVariants] = useState(() => editVariants(makeCanvasVariants('portrait')));
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -69,23 +67,8 @@ export function AdminProductModal({
       setIsHotSelling(Boolean(editingProduct.isHotSelling));
       setImageUrl(editingProduct.imageUrl);
       setDescription(editingProduct.description);
-      setVariants({
-        '8x12': {
-          priceInr: String(editingProduct.variants['8x12'].priceInr),
-          qikinkSku: editingProduct.variants['8x12'].qikinkSku,
-          inStock: editingProduct.variants['8x12'].inStock,
-        },
-        '16x20': {
-          priceInr: String(editingProduct.variants['16x20'].priceInr),
-          qikinkSku: editingProduct.variants['16x20'].qikinkSku,
-          inStock: editingProduct.variants['16x20'].inStock,
-        },
-        '20x30': {
-          priceInr: String(editingProduct.variants['20x30'].priceInr),
-          qikinkSku: editingProduct.variants['20x30'].qikinkSku,
-          inStock: editingProduct.variants['20x30'].inStock,
-        },
-      });
+      setFamily(editingProduct.canvasFamily);
+      setVariants(editVariants(editingProduct.variants));
     } else {
       setTitle('');
       setSubtitle('');
@@ -97,15 +80,14 @@ export function AdminProductModal({
       setIsHotSelling(false);
       setImageUrl(STUDIO_SLOT_PRESETS[0].url);
       setDescription('');
-      setVariants({
-        '8x12': { priceInr: '599', qikinkSku: 'BB-ART-8X12', inStock: true },
-        '16x20': { priceInr: '1299', qikinkSku: 'BB-ART-16X20', inStock: true },
-        '20x30': { priceInr: '1999', qikinkSku: 'BB-ART-20X30', inStock: true },
-      });
+      setFamily('portrait');
+      setVariants(editVariants(makeCanvasVariants('portrait')));
     }
   }, [open, editingProduct]);
 
   if (!open) return null;
+  const canvasVariants = family ? makeCanvasVariants(family) : undefined;
+  const specs = canvasVariants ?? PRINT_SIZE_SPECS;
 
   const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -181,23 +163,8 @@ export function AdminProductModal({
           isHotSelling,
           imageUrl,
           description,
-          variants: {
-            '8x12': {
-              priceInr: Number(variants['8x12'].priceInr),
-              qikinkSku: variants['8x12'].qikinkSku,
-              inStock: variants['8x12'].inStock,
-            },
-            '16x20': {
-              priceInr: Number(variants['16x20'].priceInr),
-              qikinkSku: variants['16x20'].qikinkSku,
-              inStock: variants['16x20'].inStock,
-            },
-            '20x30': {
-              priceInr: Number(variants['20x30'].priceInr),
-              qikinkSku: variants['20x30'].qikinkSku,
-              inStock: variants['20x30'].inStock,
-            },
-          },
+          canvasFamily: family,
+          variants,
         }),
       });
 
@@ -396,21 +363,25 @@ export function AdminProductModal({
             />
           </div>
 
-          {/* 3-Size Pricing & Fulfillment SKU Table */}
+          {!editingProduct && <label>Artwork shape <select value={family} onChange={e => {
+            const next = e.target.value as CanvasFamily;
+            setFamily(next);
+            setVariants(editVariants(makeCanvasVariants(next)));
+          }}><option value="portrait">Portrait</option><option value="landscape">Landscape</option><option value="square">Square</option></select></label>}
           <div className="border-t border-neutral-200 pt-4">
             <h3 className="text-xs font-bold text-neutral-900 mb-3">
               Print Size Pricing (INR) & Fulfillment SKU Mapping
             </h3>
             <div className="space-y-2.5">
-              {SIZES.map((sizeKey) => (
+              {Object.keys(variants).map((sizeKey) => (
                 <div
                   key={sizeKey}
                   className="grid grid-cols-12 gap-3 items-center bg-neutral-50 p-3 rounded-xl border border-neutral-200"
                 >
                   <div className="col-span-3">
-                    <p className="text-sm font-bold text-neutral-900">{PRINT_SIZE_SPECS[sizeKey].label}</p>
+                    <p className="text-sm font-bold text-neutral-900">{(editingProduct?.variants[sizeKey] ?? specs[sizeKey]).label}</p>
                     <p className="text-[11px] font-mono text-neutral-500">
-                      {PRINT_SIZE_SPECS[sizeKey].dimensionsCm}
+                      {(editingProduct?.variants[sizeKey] ?? specs[sizeKey]).dimensionsCm}
                     </p>
                   </div>
                   <div className="col-span-4">
@@ -435,21 +406,23 @@ export function AdminProductModal({
                   </div>
                   <div className="col-span-5">
                     <label htmlFor={`sku-${sizeKey}`} className="block text-[11px] text-neutral-600 mb-0.5">
-                      Fulfillment SKU
+                      {canvasVariants?.[sizeKey]?.fulfillmentProvider === 'supplier' ? 'Canvas supplier' : 'Fulfillment SKU'}
                     </label>
                     <input
                       id={`sku-${sizeKey}`}
+                      disabled={canvasVariants?.[sizeKey]?.fulfillmentProvider === 'supplier'}
+                      placeholder={canvasVariants?.[sizeKey]?.fulfillmentProvider === 'supplier' ? 'Manual fulfillment' : 'Qikink Store SKU'}
                       type="text"
-                      required
                       value={variants[sizeKey].qikinkSku}
                       onChange={(e) =>
                         setVariants((prev) => ({
                           ...prev,
-                          [sizeKey]: { ...prev[sizeKey], qikinkSku: e.target.value },
+                          [sizeKey]: { ...prev[sizeKey], qikinkSku: e.target.value, inStock: prev[sizeKey].qikinkSku ? prev[sizeKey].inStock : true },
                         }))
                       }
                       className="w-full h-9 px-2.5 rounded-lg bg-white border border-neutral-300 text-xs font-mono"
                     />
+                    <label><input type="checkbox" checked={variants[sizeKey].inStock} onChange={e => setVariants(prev => ({ ...prev, [sizeKey]: { ...prev[sizeKey], inStock: e.target.checked } }))}/> In stock</label>
                   </div>
                 </div>
               ))}

@@ -130,7 +130,7 @@ export async function createPaymentCheckout(
   } catch (error) {
     throw new ApiError(400, error instanceof Error ? error.message : 'Check the products in your bag.');
   }
-  if (pricing.items.some(item => !/^v-[A-Za-z0-9_-]{1,126}$/.test(item.sku))) {
+  if (pricing.items.some(item => item.fulfillmentProvider !== 'supplier' && !/^v-[A-Za-z0-9_-]{1,126}$/.test(item.sku))) {
     throw new ApiError(400, 'A selected artwork size is still being prepared for fulfillment. Please choose another size.');
   }
   const draft: Order = {

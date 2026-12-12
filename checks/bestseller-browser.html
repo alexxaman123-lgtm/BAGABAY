@@ -11,26 +11,22 @@ for(const [id,w] of [['desktop',1280],['mobile',390],['small',320]])document.get
 document.getElementById('run').onclick=async()=>{
  results.textContent='';status.textContent='Running';
  const w=app.contentWindow,d=app.contentDocument,s=d.querySelector('.bb-cylinder-stage'),r=d.querySelector('.bb-cylinder-rotor'),section=d.querySelector('.bb-cylinder');
- const angle=()=>Number.parseFloat(r.style.transform.slice(8))||0;
+ const angle=()=>Number.parseFloat(r.style.getPropertyValue('--bb-turn'))||0;
  const delta=(a,b)=>((b-a+540)%360)-180;
  const assert=(value,label)=>{if(!value)throw Error(label);results.textContent+='PASS '+label+'\n';};
  const event=(type,x,y,extra={})=>s.dispatchEvent(new w.PointerEvent(type,{bubbles:true,cancelable:true,clientX:x,clientY:y,pointerId:9,pointerType:width<640?'touch':'mouse',isPrimary:true,button:0,...extra}));
  try{
   assert(section.querySelectorAll('.bb-cylinder-artwork').length===12,'six artworks with six loop copies');
   await Promise.all([...section.querySelectorAll('img')].map(i=>i.decode()));
-  assert([...section.querySelectorAll('img')].every(i=>i.naturalWidth>0&&i.getAttribute('src').includes('/assets/designs/')),'six original artwork fronts loaded');
+  assert([...section.querySelectorAll('img')].every(i=>i.naturalWidth>0&&i.getAttribute('src').includes('/assets/home-bestsellers/')),'six original artwork fronts loaded');
   assert(!section.querySelector('.canvas-card,.canvas-wishlist,.canvas-sizes,.canvas-add'),'no product-card controls in Bestsellers');
-  assert(d.querySelectorAll('.product-rail:not(.bb-cylinder) .canvas-card').length>0,'other collections retain their product cards');
+  assert(d.querySelectorAll('.product-rail:not(.bb-cylinder) .collection-row').length>0,'other collections use artwork rows');
   assert(w.getComputedStyle(r).transformStyle==='preserve-3d'&&w.getComputedStyle(s).perspective!=='none','genuine CSS 3D oval');
   assert(!d.querySelector('.fly-canvas,.bg-canvases'),'hovering canvas layers removed');
   assert(!d.querySelector('[aria-label="Privacy choices"]'),'privacy prompt absent from storefront');
-  const drum=w.getComputedStyle(r.parentElement).transform;
-  assert(drum.startsWith('matrix3d(')&&w.getComputedStyle(r).transform!=='none','tilted camera and rotating drum active');
-  const pieces=section.querySelectorAll('.bb-cylinder-artwork .bb-canvas-edge');
-  assert(pieces.length===48&&w.getComputedStyle(pieces[0]).transform!==w.getComputedStyle(pieces[1]).transform,'four physical canvas edges per artwork');
-  const face=section.querySelector('.bb-canvas-object'),shadow=section.querySelector('.bb-canvas-shadow');
-  assert(w.getComputedStyle(face).transformStyle==='preserve-3d'&&w.getComputedStyle(shadow).boxShadow!=='none','rigid canvas with depth and shadow');
-  assert([...section.querySelectorAll('.bb-canvas-object')].every(el=>{const i=el.querySelector('img');return Math.abs(el.offsetWidth/el.offsetHeight-i.naturalWidth/i.naturalHeight)<.03;}),'canvas fronts retain the original aspect ratios');
+  assert([...section.querySelectorAll('[data-returning]')].every(el=>w.getComputedStyle(el).visibility==='hidden'),'return path is hidden');
+  assert([...section.querySelectorAll('.bb-cylinder-artwork')].every(el=>!el.style.transform.includes('rotate')),'all fronts stay upright');
+  assert(w.getComputedStyle(section.querySelector('.bb-cylinder-art img')).filter.includes('drop-shadow'),'front artwork has depth and shadow');
   const a=angle();await sleep(450);assert(delta(a,angle())<-.1,'automatic motion goes right to left');
   const pause=d.querySelector('.bb-cylinder-motion');pause.click();await sleep(80);const stopped=angle();await sleep(300);assert(Math.abs(delta(stopped,angle()))<.01,'pause stops rotation');pause.click();await sleep(80);
   // Synthetic pointer lifecycle checks; native pointer capture is checked by manual drag.

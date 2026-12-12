@@ -1,3 +1,4 @@
+import { startingVariant } from '../catalog/canvasOptions';
 import { canvas3q } from '../utils/mockups';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowUpRight, Heart, Package, Plus, Search, Trash2, X } from 'lucide-react';
@@ -92,11 +93,8 @@ export function SearchOverlay({
           ) : (
             <div className="divide-y divide-[#F7F2E9]/12">
               {matches.map((product) => {
-                const startPrice = Math.min(
-                  product.variants['8x12'].priceInr,
-                  product.variants['16x20'].priceInr,
-                  product.variants['20x30'].priceInr
-                );
+                const start = startingVariant(product);
+                const startPrice = start.priceInr;
                 return (
                   <div
                     key={product.id}
@@ -134,8 +132,9 @@ export function SearchOverlay({
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
+                        disabled={!start.inStock}
                         onClick={() => {
-                          onQuickAdd(product.id, '16x20');
+                          onQuickAdd(product.id, start.size);
                           onClose();
                         }}
                         className="h-9 px-3 rounded-lg bg-[#71342F] text-[#F7F2E9] text-xs font-bold hover:bg-[#D8BE91] hover:text-[#231F1C] inline-flex items-center gap-1 whitespace-nowrap transition-colors"
@@ -315,11 +314,8 @@ export function AccountDrawer({
             ) : (
               <div className="space-y-4">
                 {savedProducts.map((product) => {
-                  const startPrice = Math.min(
-                    product.variants['8x12'].priceInr,
-                    product.variants['16x20'].priceInr,
-                    product.variants['20x30'].priceInr
-                  );
+                  const start = startingVariant(product);
+                const startPrice = start.priceInr;
                   return (
                     <div
                       key={product.id}
@@ -362,8 +358,9 @@ export function AccountDrawer({
 
                         <button
                           type="button"
-                          onClick={() => {
-                            onQuickAdd(product.id, '16x20');
+                          disabled={!start.inStock}
+                        onClick={() => {
+                          onQuickAdd(product.id, start.size);
                             onClose();
                           }}
                           className="mt-2 h-8 px-3 rounded-lg bg-[#D8BE91] text-[#231F1C] text-xs font-bold hover:bg-[#71342F] hover:text-[#F7F2E9] w-fit transition-colors"

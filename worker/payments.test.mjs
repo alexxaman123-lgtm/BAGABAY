@@ -82,7 +82,7 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM bagabay_schema WHERE version = 2').get().n, 1);
     await initializeDatabase(DB);
     const product = (await readCatalog(DB))[0];
-    const cart = [{ productId: product.id, size: '8x12', quantity: 1 }];
+    const cart = [{ productId: product.id, size: '20x30', quantity: 1 }];
     const checkoutBody = { items: cart, shippingAddress: address, gateway: 'Prepaid', totalInr: 1 };
     const nonce = crypto.randomUUID();
     const headers = { 'Idempotency-Key': nonce };
@@ -90,12 +90,12 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     assert.equal((await request(env, '/api/orders', checkoutBody, headers)).status, 400);
     await writeCatalogOverride(DB, product.id, {
       ...product,
-      variants: { ...product.variants, '8x12': { ...product.variants['8x12'], qikinkSku: 'v-ExactCaseSavedDesignABC123456789' } },
+      variants: { ...product.variants, '20x30': { ...product.variants['20x30'], inStock: true, qikinkSku: 'v-ExactCaseSavedDesignABC123456789' } },
     });
     const result = await request(env, '/api/orders', checkoutBody, headers);
     assert.equal(result.status, 200);
     const { checkout } = await result.json();
-    assert.equal(checkout.amount, 104400);
+    assert.equal(checkout.amount, 348100);
     assert.equal(checkout.mode, 'live');
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM orders').get().n, 0);
     assert.equal(JSON.stringify(checkout).includes(secret), false);
@@ -181,9 +181,9 @@ test('ambiguous order creation cannot create a second provider order on retry', 
     await initializeDatabase(DB);
     const p = (await readCatalog(DB))[0];
     await writeCatalogOverride(DB, p.id, { ...p, variants: {
-      ...p.variants, '8x12': { ...p.variants['8x12'], qikinkSku: 'v-PreparedProductABC123456789' },
+      ...p.variants, '20x30': { ...p.variants['20x30'], inStock: true, qikinkSku: 'v-PreparedProductABC123456789' },
     } });
-    const body = { items: [{ productId: p.id, size: '8x12', quantity: 1 }], shippingAddress: address, gateway: 'Prepaid' };
+    const body = { items: [{ productId: p.id, size: '20x30', quantity: 1 }], shippingAddress: address, gateway: 'Prepaid' };
     const headers = { 'Idempotency-Key': crypto.randomUUID() };
     assert.equal((await request(env, '/api/orders', body, headers)).status, 503);
     assert.equal((await request(env, '/api/orders', body, headers)).status, 409);
@@ -206,7 +206,7 @@ test('checkout fails closed with missing, test, or mismatched live credentials',
   try {
     await initializeDatabase(DB);
     const product = (await readCatalog(DB))[0];
-    const body = { items: [{ productId: product.id, size: '8x12', quantity: 1 }], shippingAddress: address, gateway: 'Prepaid' };
+    const body = { items: [{ productId: product.id, size: '20x30', quantity: 1 }], shippingAddress: address, gateway: 'Prepaid' };
     for (const changes of [
       {},
       { RAZORPAY_MODE: 'live' },

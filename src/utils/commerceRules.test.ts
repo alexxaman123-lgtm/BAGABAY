@@ -298,8 +298,20 @@ test('bundled INITIAL_PRODUCTS catalog ships all 18 active canvases with pure de
       );
     }
 
-    assert.ok(product.variants['8x12'].qikinkSku.length > 0);
-    assert.ok(product.variants['16x20'].qikinkSku.length > 0);
-    assert.ok(product.variants['20x30'].qikinkSku.length > 0);
+    const options = Object.values(product.variants);
+    assert.equal(options.length, product.canvasFamily === 'square' ? 15 : 10);
+    assert.ok(options.every(v => v.qikinkSku === '' && v.inStock === (v.fulfillmentProvider === 'supplier')));
   }
+});
+
+test('square options keep colour, size, supplier mapping and delivered margin together', () => {
+  const product = INITIAL_PRODUCTS.find(p => p.canvasFamily === 'square')!;
+  const keys = ['36x36-box-gold', '36x36-box-black'] as const;
+  const totals = calculateOrderTotals(keys.map(size => ({ productId: product.id, size, quantity: 1 })), [product]);
+  assert.equal(totals.items.length, 2);
+  assert.ok(totals.items.every(v => v.fulfillmentProvider === 'supplier' && !v.sku));
+  assert.notEqual(totals.items[0].variantLabel, totals.items[1].variantLabel);
+  assert.equal(totals.shippingInr, 0);
+  assert.ok(Math.abs(1 - 2 * (1980 + 700) / totals.totalInr - 0.65) < 0.001);
+  assert.ok(!product.variants['20x30'] && !product.variants['36x36-stretched-gold']);
 });

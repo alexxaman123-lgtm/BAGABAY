@@ -3,7 +3,6 @@ import type {
   CustomerSummary,
   Order,
   OrderLineItem,
-  PrintSizeKey,
   Product,
   QikinkOrderPayload,
   ShippingAddress,
@@ -17,7 +16,7 @@ import {
 } from './sanitize';
 
 export const PRINT_SIZE_SPECS: Record<
-  PrintSizeKey,
+  string,
   {
     label: string;
     shortLabel: string;
@@ -129,6 +128,8 @@ export function calculateOrderTotals(
       title: product.title,
       size: entry.size,
       sku: variant.qikinkSku,
+      variantLabel: variant.label,
+      fulfillmentProvider: variant.fulfillmentProvider ?? 'qikink',
       unitPriceInr: variant.priceInr,
       quantity: entry.quantity,
       lineTotalInr,
@@ -181,12 +182,16 @@ export function buildQikinkOrderPayload(
   env: 'live'
 ): QikinkOrderPayload {
   const sanitizedOrderNumber = order.orderNumber.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 15);
+  const items = order.items.filter(item => item.fulfillmentProvider !== 'supplier');
+  const qikinkSubtotal = items.reduce((sum, item) => sum + item.lineTotalInr, 0);
+  const value = items.length === order.items.length ? order.totalInr
+    : Math.round(order.totalInr * qikinkSubtotal / order.subtotalInr);
   return {
     order_number: sanitizedOrderNumber,
     qikink_shipping: '1',
     gateway: order.gateway,
-    total_order_value: String(Math.round(order.totalInr)),
-    line_items: order.items.map((item) => ({
+    total_order_value: String(value),
+    line_items: items.map((item) => ({
       search_from_my_products: 1,
       sku: item.sku,
       quantity: String(item.quantity),

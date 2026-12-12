@@ -73,7 +73,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
     try {
       const saved = JSON.parse(window.sessionStorage.getItem(CART_STORAGE_KEY) || '[]');
       return Array.isArray(saved) ? saved.filter((item) => item && typeof item.productId === 'string'
-        && /^[a-z0-9_-]{3,80}$/i.test(item.productId) && ['8x12','16x20','20x30'].includes(item.size)
+        && /^[a-z0-9_-]{3,80}$/i.test(item.productId) && products.some(p => p.id === item.productId && Object.hasOwn(p.variants, item.size))
         && Number.isInteger(item.quantity) && item.quantity > 0 && item.quantity <= 20).slice(0, 50) : [];
     } catch { return []; }
   });
@@ -905,7 +905,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
         products={activeProducts}
         onClose={() => setSearchOpen(false)}
         onSelectProduct={openProduct}
-        onQuickAdd={(productId, size) => handleAddToCart(productId, size || '16x20', 1)}
+        onQuickAdd={(productId, size) => size && handleAddToCart(productId, size, 1)}
       />
 
       {/* Account, Wishlist & Live Order Lookup Drawer */}
@@ -916,7 +916,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
         onClose={() => setAccountOpen(false)}
         onToggleWishlist={toggleWishlist}
         onSelectProduct={openProduct}
-        onQuickAdd={(productId, size) => handleAddToCart(productId, size || '16x20', 1)}
+        onQuickAdd={(productId, size) => size && handleAddToCart(productId, size, 1)}
       />
     </div>
   );

@@ -101,33 +101,16 @@ export function AdminQikinkPanel({ token, qikink, products, orders }: AdminQikin
               <thead className="bg-neutral-50 border-b border-neutral-200 text-neutral-600">
                 <tr>
                   <th className="px-4 py-2.5 font-semibold">Artwork</th>
-                  <th className="px-4 py-2.5 font-semibold">8×12 in</th>
-                  <th className="px-4 py-2.5 font-semibold">16×20 in</th>
-                  <th className="px-4 py-2.5 font-semibold">20×30 in</th>
+                  <th className="px-4 py-2.5 font-semibold">Canvas options</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
                 {products.map((product) => (
                   <tr key={product.id} className="hover:bg-neutral-50">
                     <td className="px-4 py-3 font-medium text-neutral-950">{product.title}</td>
-                    <td className="px-4 py-3 font-mono text-neutral-700 tabular-nums">
-                      <div>{product.variants['8x12'].qikinkSku}</div>
-                      <div className="text-[11px] text-neutral-500">
-                        {formatInr(product.variants['8x12'].priceInr)}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-neutral-700 tabular-nums">
-                      <div>{product.variants['16x20'].qikinkSku}</div>
-                      <div className="text-[11px] text-neutral-500">
-                        {formatInr(product.variants['16x20'].priceInr)}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-neutral-700 tabular-nums">
-                      <div>{product.variants['20x30'].qikinkSku}</div>
-                      <div className="text-[11px] text-neutral-500">
-                        {formatInr(product.variants['20x30'].priceInr)}
-                      </div>
-                    </td>
+                    <td className="px-4 py-3 text-xs"><details><summary>{Object.keys(product.variants).length} options</summary>
+                        {Object.values(product.variants).map(v => <p key={v.size}>{v.label} · {formatInr(v.priceInr)} · {v.fulfillmentProvider === 'supplier' ? 'Canvas supplier' : v.qikinkSku || 'SKU pending'}</p>)}
+                      </details></td>
                   </tr>
                 ))}
               </tbody>

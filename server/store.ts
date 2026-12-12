@@ -1,3 +1,4 @@
+import { upgradeCanvas } from '../src/catalog/canvasOptions';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -254,6 +255,8 @@ export function loadStore(): StoreDatabase {
             const cleaned = p.zodiacSign.replace(signPrefixRe, '');
             if (cleaned !== p.zodiacSign) migrated = true;
             const seed = seedById.get(p.id);
+            const upgraded = upgradeCanvas(p, seed);
+            if (upgraded !== p) { p = upgraded; migrated = true; }
             let nextImageUrl = p.imageUrl;
             let nextStudioAngle = p.studioAngleUrl;
             let nextStudioCloseup = p.studioCloseupUrl;
