@@ -1344,3 +1344,16 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 .bb-cylinder-depth .d-edge { background-image: linear-gradient(rgba(17,17,19,.20), rgba(17,17,19,.20)), var(--bb-texture); }
 .bb-cylinder-depth .d-l, .bb-cylinder-depth .d-r { background-size: auto, 700% 100%; }
 .bb-cylinder-depth .d-t, .bb-cylinder-depth .d-b { background-size: auto, 100% 700%; }
+
+/* Drum depth, final approach: no separate edge planes (they detach from the
+   curved surface). Edge shading lives on the curved strips themselves, and
+   the only added element is the soft shadow ellipse under the canvas. */
+.bb-cylinder-depth .d-edge { display: none; }
+.bb-cylinder-strip > span::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(17,17,19,.10), transparent 12%, transparent 88%, rgba(17,17,19,.16));
+}
+.bb-cylinder-strip:nth-child(1) > span::after,
+.bb-cylinder-strip:nth-child(7) > span::after { background: linear-gradient(180deg, rgba(17,17,19,.12), transparent 12%, transparent 88%, rgba(17,17,19,.18)), linear-gradient(90deg, rgba(17,17,19,.34), rgba(17,17,19,.34)); }
+.bb-cylinder-strip:nth-child(2) > span::after,
+.bb-cylinder-strip:nth-child(6) > span::after { background: linear-gradient(180deg, rgba(17,17,19,.10), transparent 12%, transparent 88%, rgba(17,17,19,.16)), linear-gradient(90deg, rgba(17,17,19,.16), rgba(17,17,19,.16)); }
