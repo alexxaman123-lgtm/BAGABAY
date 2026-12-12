@@ -50,7 +50,7 @@ export function SearchOverlay({
       className="lt fixed inset-0 z-50 bg-[#231F1C]/85 flex items-start justify-center p-4 sm:p-8 overflow-y-auto"
       role="dialog"
       aria-modal="true"
-      aria-label="Search BagaBay artworks"
+      aria-label="Search BAGABAY artworks"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -376,7 +376,7 @@ export function AccountDrawer({
           ) : (
             <div className="space-y-5">
               <p className="text-xs text-[#F7F2E9]/70 leading-relaxed">
-                Enter your BagaBay order number and the email address or 10-digit mobile number used at checkout to verify and check your order status.
+                Enter your BAGABAY order number and the email address or 10-digit mobile number used at checkout to verify and check your order status.
               </p>
 
               <form onSubmit={handleTrackOrder} className="space-y-3">

@@ -77,7 +77,7 @@ export function InfoPageView({
       return;
     }
 
-    const subject = `BagaBay — ${topic}${orderNumber.trim() ? ' — ' + orderNumber.trim() : ''}`;
+    const subject = `BAGABAY — ${topic}${orderNumber.trim() ? ' — ' + orderNumber.trim() : ''}`;
     const body = `Name: ${trimmedName}\nReply email: ${trimmedEmail}\nOrder: ${orderNumber.trim() || 'Not provided'}\n\n${trimmedMessage}`;
     window.location.href = `mailto:${STORE_LEGAL_ENTITY.supportEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     setSubmittedRef('email-draft');
@@ -93,7 +93,7 @@ export function InfoPageView({
             onClick={onBackToStore}
             className="inline-flex items-center gap-1.5 font-display text-xl sm:text-2xl font-extrabold uppercase tracking-[0.02em] leading-none text-[#F7F2E9] hover:text-[#D8BE91] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <span>BagaBay</span>
+            <span>BAGABAY</span>
             <FourPointStar className="w-3.5 h-3.5 shrink-0" fill="#D8BE91" />
           </button>
 
@@ -244,7 +244,7 @@ export function InfoPageView({
               <div className="flex flex-wrap items-center gap-2 text-xs text-[#F7F2E9]/65 mb-3">
                 <span className="text-[#D8BE91] font-semibold">{page.kicker}</span>
                 <span aria-hidden="true">·</span>
-                <span>BagaBay India</span>
+                <span>BAGABAY India</span>
                 <span aria-hidden="true">·</span>
                 <span>
                   {page.effectiveDate ? `Effective date: ${page.effectiveDate}` : `Updated ${page.lastUpdated}`}
@@ -322,7 +322,7 @@ export function InfoPageView({
 
             {/* Interactive Contact & Support Section on /contact-us */}
             {slug === 'contact-us' && (
-              <section aria-label="Contact BagaBay studio" className="py-8 space-y-8">
+              <section aria-label="Contact BAGABAY studio" className="py-8 space-y-8">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="p-5 rounded-xl bg-[#302925] border border-[#F7F2E9]/12 space-y-2">
                     <Mail className="w-5 h-5 text-[#D8BE91]" />
@@ -581,7 +581,7 @@ export function InfoPageView({
       {/* Clean Consistent Footer */}
       <footer className="bg-[#231F1C] border-t border-[#F7F2E9]/12 py-8">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-[#F7F2E9]/60">
-          <p>© {new Date().getFullYear()} BagaBay. All original artworks reserved.</p>
+          <p>© {new Date().getFullYear()} BAGABAY. All original artworks reserved.</p>
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
             {INFO_PAGE_LIST.map((item) => (
               <a
