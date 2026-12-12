@@ -34,6 +34,15 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
 
   const paint = () => {
     if (rotor.current) rotor.current.style.transform = `rotateY(${motion.current.angle}deg)`;
+    // Depth/shadow belong to the front of the drum only: fade them out as a
+    // canvas turns away, so nothing shows through from the back.
+    stage.current?.querySelectorAll<HTMLElement>('.bb-cylinder-artwork').forEach((el, index) => {
+      const depth = el.querySelector<HTMLElement>('.bb-cylinder-depth');
+      if (!depth) return;
+      const facing = Math.cos((motion.current.angle + index * 360 / Math.max(slots, 1)) * Math.PI / 180);
+      depth.style.opacity = String(Math.max(0, Math.min(1, (facing - 0.08) * 2.2)));
+      depth.style.visibility = facing > 0.08 ? 'visible' : 'hidden';
+    });
   };
 
   useLayoutEffect(() => {
@@ -51,6 +60,54 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
         const offset = ((index + 0.5) / STRIPS - 0.5) * width;
         const { x, z, yaw } = stripPose(offset, radius);
         strip.style.transform = `translate3d(${x}px,0,${z}px) rotateY(${yaw}deg)`;
+      });
+      // Size the canvas edge box to the actual artwork rect inside the
+      // contained texture, and seat it at the curved surface depth of the
+      // artwork's side edge so the side planes attach flush.
+      viewport.querySelectorAll<HTMLElement>('.bb-cylinder-artwork').forEach(artwork => {
+        const art = artwork.querySelector<HTMLElement>('.bb-cylinder-art');
+        const depth = artwork.querySelector<HTMLElement>('.bb-cylinder-depth');
+        if (!art || !depth) return;
+        const ratio = Number(getComputedStyle(art).getPropertyValue('--bb-ratio')) || 1;
+        const boxW = art.offsetWidth, boxH = art.offsetHeight;
+        const texW = Math.min(boxW, boxH * ratio), texH = Math.min(boxH, boxW / ratio);
+        const innerW = texW * 0.89, innerH = texH * 0.92;
+        depth.style.setProperty('--bb-edge-w', `${innerW}px`);
+        depth.style.setProperty('--bb-edge-h', `${innerH}px`);
+        depth.style.setProperty('--bb-edge-z', `${stripPose(innerW / 2, radius).z}px`);
+        // Sample the artwork's own edge colours once for the wrapped sides.
+        const img = artwork.querySelector<HTMLImageElement>('img');
+        if (img && !depth.dataset.sampled) {
+          const sample = () => {
+            try {
+              const c = document.createElement('canvas'); c.width = 60; c.height = 60;
+              const ctx = c.getContext('2d'); if (!ctx) return;
+              ctx.drawImage(img, 0, 0, 60, 60);
+              const avg = (x: number) => {
+                const d = ctx.getImageData(x, 6, 2, 48).data;
+                let r = 0, g = 0, b = 0, n = 0;
+                for (let i = 0; i < d.length; i += 4) { if (d[i + 3] > 200) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } }
+                return n ? `rgb(${Math.round(r / n)},${Math.round(g / n)},${Math.round(b / n)})` : '#8a8378';
+              };
+              depth.style.setProperty('--bb-edge-l', avg(5));
+              depth.style.setProperty('--bb-edge-r', avg(53));
+              const grad = (x: number) => {
+                const stops: string[] = [];
+                for (let seg = 0; seg < 8; seg++) {
+                  const d = ctx.getImageData(x, 4 + seg * 7, 2, 6).data;
+                  let r = 0, g = 0, b = 0, n = 0;
+                  for (let i = 0; i < d.length; i += 4) { if (d[i + 3] > 200) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } }
+                  stops.push(n ? `rgb(${Math.round(r / n)},${Math.round(g / n)},${Math.round(b / n)}) ${seg * 12.5}% ${(seg + 1) * 12.5}%` : '#8a8378');
+                }
+                return `linear-gradient(180deg, ${stops.join(',')})`;
+              };
+              depth.style.setProperty('--bb-edge-l-grad', grad(5));
+              depth.style.setProperty('--bb-edge-r-grad', grad(53));
+              depth.dataset.sampled = '1';
+            } catch { /* keep fallback colour */ }
+          };
+          if (img.complete && img.naturalWidth) sample(); else img.addEventListener('load', sample, { once: true });
+        }
       });
       paint();
     };
@@ -205,7 +262,8 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
           return <article className="bb-cylinder-artwork" key={`${product.id}-${index}`} data-cylinder-index={index} data-loop-copy={copy || undefined}
             style={{ '--bb-placement': `${index * 360 / slots}deg` } as CSSProperties}
             aria-hidden={copy || undefined} aria-label={`${index % count + 1} of ${count}: ${product.title}`}>
-            <a className="bb-cylinder-art" href={productPath(product)} onClick={event => open(event, product)} aria-label={`View ${product.title}`} tabIndex={-1}>
+            <a className="bb-cylinder-art" href={productPath(product)} onClick={event => open(event, product)} aria-label={`View ${product.title}`} tabIndex={-1} style={{ '--bb-texture': `url("${asset.src.replace(/["\\\n\r]/g, encodeURIComponent)}")`, '--bb-ratio': (asset.width ?? 1) / (asset.height ?? 1) } as CSSProperties}>
+              <span className="bb-cylinder-depth" aria-hidden="true"><i className="d-shadow" /><i className="d-edge d-l" /><i className="d-edge d-r" /><i className="d-edge d-t" /><i className="d-edge d-b" /></span>
               <span className="bb-cylinder-wrap" aria-hidden="true" style={{ '--bb-strip-count': STRIPS, '--bb-texture': `url("${asset.src.replace(/["\\\n\r]/g, encodeURIComponent)}")` } as CSSProperties}>
                 {Array.from({ length: STRIPS }, (_, strip) =>
                   <span key={strip} className="bb-cylinder-strip" data-strip={strip} style={{ '--bb-strip': strip } as CSSProperties}><span /></span>

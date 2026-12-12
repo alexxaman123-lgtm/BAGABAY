@@ -1296,3 +1296,161 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 .lt input:focus, .lt textarea:focus, .lt select:focus { border-color:#111113!important; outline:2px solid rgba(17,17,19,.14); outline-offset:1px; }
 .lt-root header { background:rgba(255,255,255,.96)!important; }
 .lt-root footer { background:#f4f4f5!important; }
+
+/* Bestseller drum: canvas depth (sides + drop shadow), motion/position unchanged.
+   The depth box matches the contained artwork bounds via its aspect ratio. */
+.bb-cylinder-depth {
+  --d: clamp(10px, 1.1vw, 18px);
+  position: absolute; left: 50%; top: 50%; pointer-events: none;
+  width: min(100%, calc(var(--bb-art-height) * var(--bb-ratio)));
+  aspect-ratio: var(--bb-ratio);
+  transform: translate(-50%, -50%);
+  transform-style: preserve-3d;
+}
+.bb-cylinder-depth .d-shadow {
+  position: absolute; inset: 7% 0 -4% 5%;
+  background: rgba(17,17,19,.30); filter: blur(30px); border-radius: 12px;
+  transform: translateZ(calc(var(--d) * -1.6));
+}
+.bb-cylinder-depth .d-edge {
+  position: absolute; background-image: linear-gradient(rgba(17,17,19,.42), rgba(17,17,19,.42)), var(--bb-texture);
+  background-size: auto, cover; background-repeat: no-repeat;
+}
+.bb-cylinder-depth .d-r { top: 0; right: 0; width: var(--d); height: 100%; transform-origin: 100% 50%; transform: rotateY(-90deg); background-position: 0 0, 100% 50%; }
+.bb-cylinder-depth .d-l { top: 0; left: 0; width: var(--d); height: 100%; transform-origin: 0 50%; transform: rotateY(90deg); background-position: 0 0, 0 50%; }
+.bb-cylinder-depth .d-t { top: 0; left: 0; width: 100%; height: var(--d); transform-origin: 50% 0; transform: rotateX(-90deg); background-position: 0 0, 50% 0; }
+.bb-cylinder-depth .d-b { bottom: 0; left: 0; width: 100%; height: var(--d); transform-origin: 50% 100%; transform: rotateX(90deg); background-position: 0 0, 50% 100%; }
+.bb-card-plus { border: 0; cursor: pointer; transition: transform .35s cubic-bezier(.16,1,.3,1), background-color .25s ease, color .25s ease; }
+.bb-card-plus:hover { transform: scale(1.1); }
+.bb-card-plus:active { transform: scale(.94); }
+.bb-card-plus:disabled { opacity: .4; cursor: default; }
+
+/* Drum depth only on the front of the cylinder: back canvases stay invisible,
+   exactly as before. Shadow kept very light. */
+.bb-cylinder-depth, .bb-cylinder-depth .d-edge, .bb-cylinder-depth .d-shadow { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.bb-cylinder-depth .d-shadow { background: rgba(17,17,19,.16); filter: blur(36px); }
+.bb-cylinder-depth .d-shadow {
+  background: radial-gradient(closest-side, rgba(17,17,19,.20), rgba(17,17,19,0) 78%);
+  filter: none;
+}
+
+/* Shadow becomes a soft ellipse under the canvas, never a rectangle behind it.
+   Edges show the artwork wrapping, lightly shaded, not solid black. */
+.bb-cylinder-depth .d-shadow {
+  inset: auto; left: 10%; right: 10%; bottom: -30px; height: 30px;
+  background: radial-gradient(closest-side, rgba(17,17,19,.20), rgba(17,17,19,0) 76%);
+  transform: none; border-radius: 50%;
+}
+.bb-cylinder-depth .d-edge { background-image: linear-gradient(rgba(17,17,19,.20), rgba(17,17,19,.20)), var(--bb-texture); }
+.bb-cylinder-depth .d-l, .bb-cylinder-depth .d-r { background-size: auto, 700% 100%; }
+.bb-cylinder-depth .d-t, .bb-cylinder-depth .d-b { background-size: auto, 100% 700%; }
+
+/* Drum depth, final approach: no separate edge planes (they detach from the
+   curved surface). Edge shading lives on the curved strips themselves, and
+   the only added element is the soft shadow ellipse under the canvas. */
+.bb-cylinder-depth .d-edge { display: none; }
+.bb-cylinder-strip > span::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(17,17,19,.10), transparent 12%, transparent 88%, rgba(17,17,19,.16));
+}
+.bb-cylinder-strip:nth-child(1) > span::after,
+.bb-cylinder-strip:nth-child(7) > span::after { background: linear-gradient(180deg, rgba(17,17,19,.12), transparent 12%, transparent 88%, rgba(17,17,19,.18)), linear-gradient(90deg, rgba(17,17,19,.34), rgba(17,17,19,.34)); }
+.bb-cylinder-strip:nth-child(2) > span::after,
+.bb-cylinder-strip:nth-child(6) > span::after { background: linear-gradient(180deg, rgba(17,17,19,.10), transparent 12%, transparent 88%, rgba(17,17,19,.16)), linear-gradient(90deg, rgba(17,17,19,.16), rgba(17,17,19,.16)); }
+
+/* Edge shading as a background layer sized to the contained artwork itself,
+   so transparent margins stay transparent. No overlay rectangles. */
+.bb-cylinder-strip > span::after { display: none; }
+.bb-cylinder-strip > span {
+  background-image:
+    linear-gradient(90deg, rgba(17,17,19,.30), rgba(17,17,19,.08) 10%, transparent 22%, transparent 78%, rgba(17,17,19,.08) 90%, rgba(17,17,19,.30)),
+    linear-gradient(180deg, rgba(17,17,19,.10), transparent 14%, transparent 86%, rgba(17,17,19,.16)),
+    var(--bb-texture);
+  background-size:
+    min(100%, calc(var(--bb-art-height) * var(--bb-ratio))) 100%,
+    min(100%, calc(var(--bb-art-height) * var(--bb-ratio))) 100%,
+    contain;
+  background-position: center, center, center;
+  background-repeat: no-repeat;
+}
+.bb-cylinder-strip > span {
+  background-image:
+    linear-gradient(90deg, rgba(17,17,19,.22), rgba(17,17,19,.05) 10%, transparent 22%, transparent 78%, rgba(17,17,19,.05) 90%, rgba(17,17,19,.22)),
+    linear-gradient(180deg, rgba(17,17,19,.07), transparent 14%, transparent 86%, rgba(17,17,19,.12)),
+    var(--bb-texture);
+  background-size:
+    calc(min(100%, var(--bb-art-height) * var(--bb-ratio)) * .89) 92%,
+    calc(min(100%, var(--bb-art-height) * var(--bb-ratio)) * .89) 92%,
+    contain;
+}
+.bb-cylinder-strip > span {
+  background-image:
+    linear-gradient(90deg, rgba(17,17,19,.16), rgba(17,17,19,.04) 10%, transparent 22%, transparent 78%, rgba(17,17,19,.04) 90%, rgba(17,17,19,.16)),
+    var(--bb-texture);
+  background-size:
+    calc(min(100%, var(--bb-art-height) * var(--bb-ratio)) * .89) 88%,
+    contain;
+  background-position: center, center;
+}
+
+/* Real stretched-canvas edges, no drop shadow. Edge box is sized in JS to
+   the artwork rect and seated at the curved surface depth. */
+.bb-cylinder-depth .d-shadow { display: none; }
+.bb-cylinder-depth {
+  width: var(--bb-edge-w, 60%); height: var(--bb-edge-h, 90%);
+  aspect-ratio: auto;
+  transform: translate(-50%, -50%) translateZ(var(--bb-edge-z, 0px));
+  --d: clamp(12px, 1.4vw, 20px);
+}
+.bb-cylinder-depth .d-edge {
+  display: block;
+  background-image: linear-gradient(rgba(17,17,19,.18), rgba(17,17,19,.18)), var(--bb-texture);
+}
+.bb-cylinder-strip > span {
+  background-image: var(--bb-texture);
+  background-size: contain;
+  background-position: center;
+}
+.bb-cylinder-depth { --d: clamp(30px, 3.2vw, 52px); }
+
+/* Side faces as wrapped strips in the artwork plane: the curved front
+   occludes true perpendicular planes, so the wrap strip sits flush beside
+   the artwork showing the smeared edge column, shaded outward. */
+.bb-cylinder-depth .d-t, .bb-cylinder-depth .d-b { display: none; }
+.bb-cylinder-depth .d-l, .bb-cylinder-depth .d-r {
+  top: 0; height: 100%; width: var(--d); transform: none;
+  background-size: auto, 2400% 100%;
+}
+.bb-cylinder-depth .d-l {
+  left: auto; right: 100%;
+  background-image: linear-gradient(90deg, rgba(17,17,19,.42), rgba(17,17,19,.10)), var(--bb-texture);
+  background-position: 0 0, 0% 50%;
+}
+.bb-cylinder-depth .d-r {
+  left: 100%; right: auto;
+  background-image: linear-gradient(90deg, rgba(17,17,19,.10), rgba(17,17,19,.42)), var(--bb-texture);
+  background-position: 0 0, 100% 50%;
+}
+.bb-cylinder-depth { --d: clamp(16px, 1.8vw, 30px); }
+.bb-cylinder-depth .d-l, .bb-cylinder-depth .d-r { top: .5%; height: 99%; }
+.bb-cylinder-depth .d-l {
+  background-image: linear-gradient(90deg, rgba(17,17,19,.30), rgba(17,17,19,.05)), var(--bb-texture);
+  background-position: 0 0, 6% 50%;
+}
+.bb-cylinder-depth .d-r {
+  background-image: linear-gradient(90deg, rgba(17,17,19,.05), rgba(17,17,19,.30)), var(--bb-texture);
+  background-position: 0 0, 94% 50%;
+}
+.bb-cylinder-depth .d-l, .bb-cylinder-depth .d-r { width: calc(var(--d) + 8px); background-size: auto; }
+.bb-cylinder-depth .d-l {
+  right: calc(100% - 8px);
+  background-image: linear-gradient(90deg, rgba(17,17,19,.38), rgba(17,17,19,.06));
+  background-color: var(--bb-edge-l, #8a8378);
+}
+.bb-cylinder-depth .d-r {
+  left: calc(100% - 8px);
+  background-image: linear-gradient(90deg, rgba(17,17,19,.06), rgba(17,17,19,.38));
+  background-color: var(--bb-edge-r, #8a8378);
+}
+.bb-cylinder-depth .d-l { background-image: linear-gradient(90deg, rgba(17,17,19,.34), rgba(17,17,19,.04)), var(--bb-edge-l-grad, linear-gradient(#8a8378,#8a8378)); }
+.bb-cylinder-depth .d-r { background-image: linear-gradient(90deg, rgba(17,17,19,.04), rgba(17,17,19,.34)), var(--bb-edge-r-grad, linear-gradient(#8a8378,#8a8378)); }
