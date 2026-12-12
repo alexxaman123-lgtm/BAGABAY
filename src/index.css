@@ -1161,3 +1161,57 @@ body { background: var(--bb-shell); color: var(--bb-cream); }
   .bb-card:hover .bb-card-preview > img,
   .category-showcase .category-card:hover .category-art img { transform: scale(1.3); }
 }
+
+/* Mockups as they were: no added background plate, no scaling/cropping.
+   The canvas-3q mockup renders at its natural size on the section itself. */
+.bb-card-media { background: transparent; }
+.bb-card-preview { padding: 0; }
+.bb-card-preview > img,
+.bb-card:hover .bb-card-preview > img { transform: none; }
+.category-showcase .category-card { background: transparent; }
+.category-showcase .category-art { background: transparent; padding: 0; }
+.category-showcase .category-art img,
+.category-showcase .category-card:hover .category-art img { transform: none; }
+.product-gallery-main { background: transparent; }
+.product-gallery-main > img { padding: 0; }
+.gallery-thumbnails button { background: transparent; }
+/* Category tiles hug their mockup so the label sits on the image, not below empty space */
+.category-showcase .category-grid { align-items: start; }
+
+/* === Primary palette per Aman 2026-12-13: very light blueish + white + black ===
+   Same Bluorng structure, light shell. Mockups keep no background plate. */
+:root {
+  --bb-shell: #e8eff4;
+  --bb-panel: #ffffff;
+  --bb-panel-2: #dbe7ef;
+  --bb-cream: #101418;
+  --bb-muted-2: #5c6b76;
+  --bb-gold-2: #33566b;
+  --bb-line-2: #c9d6df;
+  --bb-black: #ffffff;
+}
+.bb-header-pill {
+  background: #ffffff; color: #101418;
+  border: 1px solid rgba(16,20,24,.08);
+  box-shadow: 0 10px 30px rgba(51,86,107,.16);
+}
+.bb-menu-button, .bb-icon-button, .storefront-shell > header .bb-wordmark { color: #101418; }
+.bb-icon-button:hover { background: rgba(16,20,24,.06); color: #101418; }
+.bb-cart-count { background: #101418; color: #fff; }
+.bb-menu-panel { background: #ffffff; color: #101418; border-color: var(--bb-line-2); box-shadow: 0 24px 60px rgba(51,86,107,.22); }
+.bb-menu-links button { color: #101418; }
+.bb-menu-chips button { color: #101418; border-color: var(--bb-line-2); }
+.hero-cta-secondary { background: rgba(255,255,255,.85) !important; border-color: rgba(255,255,255,.85) !important; color: #101418 !important; }
+.gallery-view-label { background: rgba(16,20,24,.78); color: #fff; }
+.product-sizes button[aria-pressed="true"] span { color: #b9c9d4; }
+.wishlist-toggle, .storefront-shell .product-purchase .product-add:not(.product-buy-now) { border-color: #9db4c2; }
+.premium-theme .site-footer { color: #ffffff !important; }
+.premium-theme .site-footer [class*="text-[#F7F2E9]"] { color: #ffffff !important; }
+.premium-theme .site-footer [class*="text-[#D8BE91]"] { color: #a9c4d6 !important; }
+.site-footer ul a, .site-footer ul button { color: #b9c9d4; }
+.site-footer ul a:hover, .site-footer ul button:hover { color: #ffffff; }
+.site-footer h3 { color: #ffffff !important; }
+.footer-giant { color: rgba(255,255,255,.16); }
+@media (max-width: 640px) {
+  .product-sticky-bar { background: rgba(255,255,255,.94); border-color: var(--bb-line-2); color: #101418; }
+}
