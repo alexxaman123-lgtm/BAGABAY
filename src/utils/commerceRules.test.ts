@@ -342,7 +342,7 @@ test('all five delivered sizes target 65% gross margin after the automatic offer
       const v = product.variants[key];
       // Square stretched prices are owner-set (2026-12-13), not margin-derived.
       if (key === size && ['18x18', '24x24', '36x36'].includes(size)) {
-        assert.equal(v.priceInr, { '18x18': 1999, '24x24': 2499, '36x36': 4499 }[size]);
+        assert.equal(v.priceInr, ({ '18x18': 1999, '24x24': 2499, '36x36': 4499 } as Record<string, number>)[size]);
         continue;
       }
       const totals = calculateOrderTotals([{ productId: product.id, size: key, quantity: 1 }],
