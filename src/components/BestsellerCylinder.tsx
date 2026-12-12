@@ -34,6 +34,15 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
 
   const paint = () => {
     if (rotor.current) rotor.current.style.transform = `rotateY(${motion.current.angle}deg)`;
+    // Depth/shadow belong to the front of the drum only: fade them out as a
+    // canvas turns away, so nothing shows through from the back.
+    stage.current?.querySelectorAll<HTMLElement>('.bb-cylinder-artwork').forEach((el, index) => {
+      const depth = el.querySelector<HTMLElement>('.bb-cylinder-depth');
+      if (!depth) return;
+      const facing = Math.cos((motion.current.angle + index * 360 / Math.max(slots, 1)) * Math.PI / 180);
+      depth.style.opacity = String(Math.max(0, Math.min(1, (facing - 0.08) * 2.2)));
+      depth.style.visibility = facing > 0.08 ? 'visible' : 'hidden';
+    });
   };
 
   useLayoutEffect(() => {

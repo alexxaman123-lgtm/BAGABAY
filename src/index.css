@@ -1329,3 +1329,7 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
    exactly as before. Shadow kept very light. */
 .bb-cylinder-depth, .bb-cylinder-depth .d-edge, .bb-cylinder-depth .d-shadow { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .bb-cylinder-depth .d-shadow { background: rgba(17,17,19,.16); filter: blur(36px); }
+.bb-cylinder-depth .d-shadow {
+  background: radial-gradient(closest-side, rgba(17,17,19,.20), rgba(17,17,19,0) 78%);
+  filter: none;
+}
