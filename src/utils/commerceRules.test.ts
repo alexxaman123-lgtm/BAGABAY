@@ -299,7 +299,8 @@ test('bundled INITIAL_PRODUCTS catalog ships all 18 active canvases with pure de
     }
 
     const options = Object.values(product.variants);
-    assert.equal(options.length, product.canvasFamily === 'square' ? 15 : 10);
+    const expectedOptions = { square: 15, portrait: 12, landscape: 10 } as const;
+    assert.equal(options.length, expectedOptions[product.canvasFamily!]);
     assert.ok(options.every(v => v.qikinkSku === '' && v.inStock === (v.fulfillmentProvider === 'supplier')));
   }
 });
