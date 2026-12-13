@@ -16,7 +16,7 @@ interface CanvasProductCardProps {
   onAddToCart: (id: string, size: PrintSizeKey, quantity: number) => void;
 }
 
-export function CanvasProductCard({ product, isWishlisted = false, onToggleWishlist, onOpenProduct }: CanvasProductCardProps) {
+export function CanvasProductCard({ product, isWishlisted = false, onToggleWishlist, onOpenProduct, onAddToCart }: CanvasProductCardProps) {
   const variant = startingVariant(product);
   const badge = product.isBestSeller ? 'Bestseller' : product.isFeatured ? 'Featured' : null;
   const open = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -31,8 +31,11 @@ export function CanvasProductCard({ product, isWishlisted = false, onToggleWishl
         <ArtworkImage src={canvas3q(product.imageUrl)} alt={product.title} category={product.category} className="bb-card-image"/>
       </a>
       {badge && <span className="bb-card-badge">{badge}</span>}
-      {onToggleWishlist && <button className="bb-card-save" type="button" aria-label={`${isWishlisted ? 'Remove' : 'Save'} ${product.title} ${isWishlisted ? 'from' : 'to'} wishlist`} aria-pressed={isWishlisted} onClick={() => onToggleWishlist(product.id)}><Heart size={16} fill={isWishlisted ? 'currentColor' : 'none'}/></button>}
-      <a className="bb-card-plus" href={productPath(product)} onClick={open} aria-label={'Choose options for ' + product.title}><Plus size={18}/></a>
+      {onToggleWishlist && <button className="bb-card-save" type="button" aria-label={`${isWishlisted ? 'Remove' : 'Save'} ${product.title} ${isWishlisted ? 'from' : 'to'} wishlist`} aria-pressed={isWishlisted} onClick={() => onToggleWishlist(product.id)}><Heart size={14} fill={isWishlisted ? 'currentColor' : 'none'}/></button>}
+      <button className="bb-card-plus" type="button" disabled={!variant.inStock}
+        title={variant.inStock ? `Add ${variant.label} to cart` : 'Currently unavailable'}
+        aria-label={variant.inStock ? `Add ${product.title} to cart · ${variant.label}` : `${product.title} is currently unavailable`}
+        onClick={() => onAddToCart(product.id, variant.size, 1)}><Plus size={16}/></button>
     </div>
     <div className="bb-card-body">
       <h3><a href={productPath(product)} onClick={open}>{product.title}</a></h3>

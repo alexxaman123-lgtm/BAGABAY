@@ -3,7 +3,7 @@
 @theme {
   --font-display: "Cormorant Garamond", Georgia, serif;
   --font-serif-italic: "Fraunces", Georgia, "Times New Roman", serif;
-  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
 
   --color-cosmic-red: #71342F;
   --color-solar-yellow: #D8BE91;
@@ -1305,3 +1305,19 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 .bb-card-body { border-top: 1px solid #d4d4d7; margin-top: 8px; }
 .product-purchase h1 { text-wrap: balance; letter-spacing: -.035em; }
 .premium-theme .site-footer h3, .premium-theme .site-footer ul :is(a, button):hover { color: #fff !important; }
+
+/* Consistent storefront typography and restrained interaction motion. */
+.storefront-shell { --font-display: "Instrument Sans", ui-sans-serif, system-ui, sans-serif; }
+.storefront-shell .bb-card:hover { transform: none; }
+.storefront-shell .bb-card-preview > img { transition: transform .45s cubic-bezier(.2,.7,.2,1); filter: none; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .storefront-shell .bb-card:hover .bb-card-preview > img { transform: scale(1.025); filter: none; }
+}
+.storefront-shell .bb-card h3 { font-weight: 500; letter-spacing: -.01em; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .storefront-shell *, .storefront-shell *::before, .storefront-shell *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important;
+  }
+}
