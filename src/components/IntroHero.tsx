@@ -10,7 +10,6 @@ export function introEnabled(): boolean {
 
 const SCROLL_KEYS = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'End', 'Home']);
 const ANIM_MS = 6400;
-const DESKTOP_ANIM_MS = 3600;
 /** In memory only: set once the intro has started in this page load. Navigating inside the site (product, back, logo) never replays it; a reload or new tab does. */
 let introPlayed = false;
 
@@ -64,22 +63,21 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
     if (introPlayed) return; // came back inside the site: show the hung canvas at once, no animation, no lock
     introPlayed = true;
     s.classList.add('pre'); // hide the hung painting until the animation starts (set before first paint)
-    const desktop = window.matchMedia('(min-width: 901px)').matches;
-    const duration = desktop ? DESKTOP_ANIM_MS : ANIM_MS;
+    const duration = ANIM_MS;
     const unlock = lockScroll(performance.now() + 2500 + duration + 1200);
     let started = false;
     const timers: number[] = [];
     const start = () => {
       if (started) return; started = true;
       const a = art.current, b = box.current;
-      if (a && b && !desktop) {
+      if (a && b) {
         const ar = a.getBoundingClientRect(), br = b.getBoundingClientRect();
         // the canvas starts inside the box, standing on the box floor, and travels up to its wall spot
         a.style.setProperty('--dy', `${(br.bottom - br.height * 0.02 - ar.bottom).toFixed(1)}px`);
         a.style.setProperty('--rise', `${(ar.height * 1.08).toFixed(1)}px`);
       }
       a?.addEventListener('animationend', (ev) => {
-        if (ev.animationName === 'introArt' || ev.animationName === 'desktopArt') unlock();
+        if (ev.animationName === 'introArt') unlock();
       });
       s.classList.remove('pre');
       s.classList.add('go');
@@ -115,12 +113,6 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
             <img className="ib ib-front" src="/assets/intro/box-open-front.webp" alt="" decoding="async" />
             <img className="ib ib-shut" src="/assets/intro/box-shut.webp" alt="" decoding="async" />
           </div>
-          {p && (
-            <div className="intro-desktop-pack" aria-hidden="true">
-              <i className="idp-lid" />
-              <i className="idp-front">BAGABAY</i>
-            </div>
-          )}
         </div>
       </div>
       <div className="gallery-hero-copy intro-copy">

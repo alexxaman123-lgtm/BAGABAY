@@ -102,3 +102,11 @@
   .bb-card-preview > img, .bb-card-plus { transition: none; }
   .bb-card:hover .bb-card-preview > img, .bb-card-plus:hover { transform: none; }
 }
+
+.bb-card-purchase { display: grid; gap: 8px; margin-top: 12px; }
+.bb-card-purchase label { display: grid; gap: 6px; font: 500 11px/1.4 var(--font-sans); color: var(--muted); }
+.bb-card-purchase select { width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: 4px; padding: 8px 28px 8px 10px; background: #fff; color: var(--ink); font: 500 13px var(--font-sans); }
+.bb-card-add { width: 100%; min-height: 44px; padding: 10px; border: 1px solid var(--ink); border-radius: 4px; background: var(--ink); color: #fff; font: 500 13px var(--font-sans); transition: background .2s ease; }
+.bb-card-add:hover { background: #333; }
+.bb-card-add:disabled { opacity: .45; cursor: default; }
+.bb-card-purchase :is(select, button):focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
