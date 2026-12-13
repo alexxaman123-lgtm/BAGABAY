@@ -617,7 +617,7 @@ body { background:var(--paper); }
 .storefront-shell.intro-home.hero-solid > header, .storefront-shell.intro-home.hero-solid > header a.font-display, .storefront-shell.intro-home.hero-solid > header button { color:#1b1612; }
 
 /* Desktop scene: the tabletop is 33.5% of the source image height from the bottom.
-   Match the image's cover crop so the box stays on the console at different aspect ratios. */
+   Match the cover crop to locate the wall and the floor area below the tabletop. */
 .intro-desktop-pack { display:none; }
 @media (min-width:901px) {
   .intro-hero {
@@ -625,7 +625,9 @@ body { background:var(--paper); }
     --photo-h:max(var(--SH),56.28vw);
     --table-y:calc(var(--SH) - .335 * var(--photo-h));
     --art-top:max(85px,calc(var(--table-y)*.28));
-    --P:min(13.5vw,255px,calc((var(--table-y) - var(--art-top) - 56px)/1.398));
+    --floor-gap:clamp(12px, 2.5vh, 28px);
+    --floor-space:calc(var(--SH) - var(--table-y) - var(--floor-gap));
+    --P:min(13.5vw,255px,calc((var(--table-y) - var(--art-top) - 56px)/1.398),calc(var(--floor-space)*.7/1.2625));
     --lift:calc(var(--table-y) - var(--art-top) - var(--PH) - var(--P)*.145);
   }
   .intro-scene-in { left:0; width:100%; margin-left:0; }
@@ -1328,7 +1330,7 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 
 /* Desktop uses the same box artwork, lift, turn and settling sequence as mobile. */
 @media (min-width: 901px) {
-  .intro-boxbox { display: block; bottom: calc(var(--SH) - var(--table-y)); }
+  .intro-boxbox { display: block; bottom: var(--floor-gap); }
   .intro-art { transform-origin: 50% 0; }
   .intro-hero.go .intro-art { animation: introArt 6.4s cubic-bezier(.33,0,.2,1) both; }
   .intro-hero.go .ia-rest { animation: introRest 6.4s both; }
