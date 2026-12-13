@@ -38,10 +38,16 @@ jobs:
               const faces=stage.locator('.bb-cylinder-art img');
               await faces.first().evaluate(img=>img.decode());
               assert.equal(await faces.count(),12);
-              assert.ok(await stage.locator('[data-returning]').count()>0);
-              assert.ok(await stage.locator('[data-returning]').evaluateAll(els=>els.every(el=>getComputedStyle(el).visibility==='hidden')));
-              assert.ok(await faces.first().evaluate(el=>getComputedStyle(el).filter.includes('drop-shadow')));
-              const rotation=()=>stage.locator('.bb-cylinder-rotor').evaluate(el=>parseFloat(el.style.getPropertyValue('--bb-turn'))||0);
+              assert.equal(await stage.locator('.bb-wrap-edge').count(),48);
+              const canvas=stage.locator('.bb-wrapped-canvas').first();
+              assert.ok(await canvas.evaluate(el=>{
+                const img=el.querySelector('img'), side=el.querySelector('.bb-wrap-right');
+                return Math.abs(el.offsetWidth/el.offsetHeight - img.naturalWidth/img.naturalHeight)<.04 &&
+                  getComputedStyle(el).transformStyle==='preserve-3d' && getComputedStyle(img).boxShadow!=='none' &&
+                  side.offsetWidth>=7 && getComputedStyle(side).transform.startsWith('matrix3d') &&
+                  getComputedStyle(side).backgroundImage.includes(img.getAttribute('src'));
+              }));
+              const rotation=()=>stage.locator('.bb-cylinder-rotor').evaluate(el=>parseFloat(el.style.transform.slice(8))||0);
               const delta=(a,b)=>((b-a+540)%360)-180;
               const a=await rotation();await page.waitForTimeout(500);assert.ok(delta(a,await rotation())<-.1);
               const pause=page.getByRole('button',{name:'Pause artwork rotation'});
@@ -59,14 +65,17 @@ jobs:
               const prices=await page.locator('.product-sizes button').allTextContents();
               assert.ok(prices.length>0&&prices.every(p=>p.includes('₹')));
               await page.getByRole('button',{name:'Box frame',exact:true}).click();
-              await page.getByRole('button',{name:'Gold',exact:true}).click();
+              const gold=page.getByRole('button',{name:'Gold',exact:true});
+              assert.equal(await gold.evaluate(el=>getComputedStyle(el).color),'rgb(17, 17, 19)');
+              await gold.click();
+              await page.waitForFunction(()=>getComputedStyle(document.querySelector('.finish-options button[aria-pressed="true"]')).backgroundColor==='rgb(22, 22, 23)');
+              assert.equal(await page.locator('.finish-heading').first().evaluate(el=>getComputedStyle(el).color),'rgb(17, 17, 19)');
               assert.equal(await page.getByRole('button',{name:'Gold',exact:true}).getAttribute('aria-pressed'),'true');
               await page.getByRole('button',{name:'Stretched canvas',exact:true}).click();
               assert.equal(await page.getByRole('group',{name:'Frame colour'}).count(),0);
               await page.goto('http://127.0.0.1:4173/shop');
-              const rows=page.locator('.collection-row');assert.equal(await rows.count(),18);
-              const first=await rows.nth(0).boundingBox(), second=await rows.nth(1).boundingBox();
-              assert.ok(second.y>=first.y+first.height-1);
+              const cards=page.locator('.bb-card');await cards.first().waitFor();assert.equal(await cards.count(),18);
+              assert.equal(await cards.first().locator('h3').evaluate(el=>getComputedStyle(el).color),'rgb(17, 17, 19)');
               await page.screenshot({path:'/tmp/bagabay-'+width+'.png'});
               console.log('PASS '+width+'px: canvas geometry, original proportions, shadows, auto rotation, pause, drag, product navigation, size price display, overflow');
               await page.close();
