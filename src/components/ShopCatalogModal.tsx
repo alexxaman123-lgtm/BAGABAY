@@ -109,7 +109,7 @@ export function ShopCatalogModal({
         </div>
 
         {/* Product Grid */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-[#0A0A0C]">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-white text-neutral-950">
           {visibleProducts.length === 0 ? (
             <div className="py-16 text-center">
               <p className="font-display font-bold text-xl text-[#FFFFFF]">
