@@ -103,7 +103,47 @@ jobs:
               assert.equal(await page.locator('.intro-art').evaluate(el=>getComputedStyle(el).animationDuration),'6.4s');
               assert.ok(await page.locator('.intro-boxbox').isVisible());
               assert.ok(await page.locator('.intro-copy h1 em').evaluate(el=>getComputedStyle(el).fontFamily.includes('Cormorant')));
+              if (width >= 901) {
+                const geometry = await page.locator('.intro-scene-in').evaluate(scene => {
+                  const art = scene.querySelector('.intro-art');
+                  const box = scene.querySelector('.intro-boxbox').getBoundingClientRect();
+                  const wall = scene.getBoundingClientRect();
+                  const photo = scene.querySelector('.intro-wall');
+                  const photoHeight = Math.max(wall.height, wall.width * photo.naturalHeight / photo.naturalWidth);
+                  const tabletop = wall.bottom - .335 * photoHeight;
+                  const animation = art.getAnimations().find(a => a.animationName === 'introArt');
+                  const savedTime = animation.currentTime;
+                  animation.pause();
+                  animation.currentTime = 6400 * .23;
+                  const start = art.getBoundingClientRect();
+                  animation.currentTime = 6400 * .48;
+                  const tilted = art.getBoundingClientRect();
+                  animation.currentTime = 6400;
+                  const hung = art.getBoundingClientRect();
+                  animation.currentTime = savedTime;
+                  animation.play();
+                  return { boxTop: box.top, boxBottom: box.bottom, tabletop, startBottom: start.bottom,
+                    startTop: start.top, tiltedBottom: tilted.bottom, tiltedWidth: tilted.width, hungWidth: hung.width, hungBottom: hung.bottom };
+                });
+                assert.ok(geometry.boxTop >= geometry.tabletop - 3, JSON.stringify(geometry));
+                assert.ok(geometry.startTop >= geometry.boxTop && geometry.startBottom <= geometry.boxBottom + 1);
+                assert.ok(geometry.tiltedWidth < geometry.hungWidth * .9 && geometry.tiltedBottom < geometry.startBottom);
+                assert.ok(geometry.hungBottom < geometry.tabletop);
+              }
               await page.waitForTimeout(8000);
+              const rowsAligned = await page.locator('.collection-list').evaluateAll(lists => lists.every(list => {
+                const rows = new Map();
+                for (const card of list.querySelectorAll('.bb-card')) {
+                  const row = Math.round(card.getBoundingClientRect().top);
+                  const positions = ['.bb-card-media','h3','.bb-card-price','select','.bb-card-add'].map(
+                    selector => card.querySelector(selector).getBoundingClientRect().top
+                  );
+                  if (!rows.has(row)) rows.set(row, positions);
+                  if (positions.some((y,i) => Math.abs(y-rows.get(row)[i]) > 1)) return false;
+                }
+                return true;
+              }));
+              assert.ok(rowsAligned, 'Artwork and purchase controls align within each collection row');
               const room=page.locator('.canvas-room-story');
               await room.scrollIntoViewIfNeeded();
               await page.waitForTimeout(1000);
