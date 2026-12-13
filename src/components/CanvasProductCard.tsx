@@ -1,5 +1,5 @@
-import { type MouseEvent } from 'react';
-import { Heart, Plus } from 'lucide-react';
+import { useState, type MouseEvent } from 'react';
+import { Heart } from 'lucide-react';
 import type { PrintSizeKey, Product } from '../types/commerce';
 import { formatInr } from '../utils/commerceRules';
 import { startingVariant } from '../catalog/canvasOptions';
@@ -17,7 +17,9 @@ interface CanvasProductCardProps {
 }
 
 export function CanvasProductCard({ product, isWishlisted = false, onToggleWishlist, onOpenProduct, onAddToCart }: CanvasProductCardProps) {
-  const variant = startingVariant(product);
+  const sizes = Object.values(product.variants).filter(variant => !variant.size.includes('-'));
+  const [selectedSize, setSelectedSize] = useState<PrintSizeKey>(() => startingVariant(product).size);
+  const variant = sizes.find(option => option.size === selectedSize) ?? sizes.find(option => option.inStock) ?? startingVariant(product);
   const badge = product.isBestSeller ? 'Bestseller' : product.isFeatured ? 'Featured' : null;
   const open = (event: MouseEvent<HTMLAnchorElement>) => {
     if (onOpenProduct && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
@@ -32,15 +34,27 @@ export function CanvasProductCard({ product, isWishlisted = false, onToggleWishl
       </a>
       {badge && <span className="bb-card-badge">{badge}</span>}
       {onToggleWishlist && <button className="bb-card-save" type="button" aria-label={`${isWishlisted ? 'Remove' : 'Save'} ${product.title} ${isWishlisted ? 'from' : 'to'} wishlist`} aria-pressed={isWishlisted} onClick={() => onToggleWishlist(product.id)}><Heart size={14} fill={isWishlisted ? 'currentColor' : 'none'}/></button>}
-      <button className="bb-card-plus" type="button" disabled={!variant.inStock}
-        title={variant.inStock ? `Add ${variant.label} to cart` : 'Currently unavailable'}
-        aria-label={variant.inStock ? `Add ${product.title} to cart · ${variant.label}` : `${product.title} is currently unavailable`}
-        onClick={() => onAddToCart(product.id, variant.size, 1)}><Plus size={16}/></button>
     </div>
     <div className="bb-card-body">
       <h3><a href={productPath(product)} onClick={open}>{product.title}</a></h3>
       <p className="bb-card-subtitle">{product.subtitle}</p>
-      <p className="bb-card-price"><span>From</span> {formatInr(variant.priceInr)}</p>
+      <p className="bb-card-price">{formatInr(variant.priceInr)}</p>
+      <div className="bb-card-purchase">
+        <label>
+          <span>Canvas size</span>
+          <select aria-label={`Canvas size for ${product.title}`} value={variant.size}
+            onChange={event => setSelectedSize(event.target.value as PrintSizeKey)}>
+            {sizes.map(option => <option key={option.size} value={option.size} disabled={!option.inStock}>
+              {option.label.split(' · ')[0]}{option.inStock ? '' : ' · Sold out'}
+            </option>)}
+          </select>
+        </label>
+        <button className="bb-card-add" type="button" disabled={!variant.inStock}
+          aria-label={`Add ${product.title} to cart · ${variant.label}`}
+          onClick={() => onAddToCart(product.id, variant.size, 1)}>
+          {variant.inStock ? 'Add to cart' : 'Sold out'}
+        </button>
+      </div>
     </div>
   </article>;
 }

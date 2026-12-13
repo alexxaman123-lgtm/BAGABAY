@@ -1321,3 +1321,20 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
     transition-duration: .01ms !important; scroll-behavior: auto !important;
   }
 }
+
+/* Restore the editorial serif used before the sans-serif refresh. */
+.storefront-shell { --font-display: "Cormorant Garamond", Georgia, serif; }
+.storefront-shell :is(h1, h2) em { font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-weight: 500; }
+
+/* Desktop uses the same box artwork, lift, turn and settling sequence as mobile. */
+@media (min-width: 901px) {
+  .intro-boxbox { display: block; bottom: calc(var(--SH) - var(--table-y)); }
+  .intro-art { transform-origin: 50% 0; }
+  .intro-hero.go .intro-art { animation: introArt 6.4s cubic-bezier(.33,0,.2,1) both; }
+  .intro-hero.go .ia-rest { animation: introRest 6.4s both; }
+  .intro-hero.go .intro-nail { animation: introNail 6.4s ease both; }
+  .intro-hero.go .intro-copy { animation: introCopy 6.4s ease both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-boxbox { display: none; }
+}
