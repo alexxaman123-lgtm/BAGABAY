@@ -1,8 +1,8 @@
 /* Homepage Bestsellers only. Each artwork sits on the curved surface of the same rotating drum. */
-.bb-cylinder { padding-top: 64px; }
+.bb-cylinder { padding-top: 64px; background: transparent; }
+.bb-cylinder-artwork[data-returning], .bb-cylinder-artwork[data-returning] * { visibility: hidden; pointer-events: none; }
 .bb-cylinder .bb-cylinder-head { align-items: center; margin-bottom: 0; }
 .bb-cylinder-kicker { margin-bottom: 10px; color: var(--wine); font: 500 10px/1.4 var(--font-sans); letter-spacing: .22em; text-transform: uppercase; }
-.bb-cylinder-motion { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px; color: var(--muted); font: 400 11px var(--font-sans); }
 .bb-cylinder-stage {
   --bb-art-width: clamp(220px, 35vw, 580px);
   --bb-art-height: clamp(215px, 29vw, 410px);
@@ -59,7 +59,7 @@
 .bb-cylinder-hint > span[aria-hidden] { font-size: 19px; }
 .bb-cylinder-controls { display: flex; gap: 4px; }
 .bb-cylinder-controls button { display: grid; place-items: center; width: 44px; height: 44px; color: var(--ink); }
-.bb-cylinder-controls button:hover, .bb-cylinder-motion:hover { color: var(--wine); }
+.bb-cylinder-controls button:hover { color: var(--wine); }
 .bb-cylinder-footer .product-rail-all { margin: 0 0 0 auto; }
 .bb-cylinder a:focus-visible, .bb-cylinder button:focus-visible, .bb-cylinder-stage:focus-visible { outline: 2px solid var(--wine); outline-offset: 5px; }
 .bb-cylinder-stage:focus-visible { outline-offset: -8px; }
@@ -89,10 +89,11 @@
   .bb-cylinder-world, .bb-cylinder-rotor { position: static; width: auto; height: auto; transform: none; will-change: auto; }
   .bb-cylinder-rotor { transform: none !important; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 24px; max-width: 1200px; margin: auto; }
   .bb-cylinder-artwork { position: static; width: auto; transform: none !important; pointer-events: auto !important; will-change: auto; }
+  .bb-cylinder-artwork[data-returning], .bb-cylinder-artwork[data-returning] * { visibility: visible; }
   .bb-cylinder-artwork[data-loop-copy] { display: none; }
   .bb-cylinder-art { --bb-art-height: 250px; height: var(--bb-art-height); }
   .bb-wrapped-canvas { transform: perspective(900px) rotateY(-9deg) rotateX(3deg); }
-  .bb-cylinder-motion, .bb-cylinder-hint, .bb-cylinder-controls { display: none; }
+  .bb-cylinder-hint, .bb-cylinder-controls { display: none; }
 }
 @media (prefers-reduced-motion: reduce) and (max-width: 639px) {
   .bb-cylinder-rotor { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; }

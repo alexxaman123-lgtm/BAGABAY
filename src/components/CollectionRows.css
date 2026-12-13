@@ -14,19 +14,21 @@
 .bb-card:hover .bb-card-preview > img { transform: scale(1.03); }
 .bb-card-badge {
   position: absolute; top: 12px; left: 12px; z-index: 2;
-  padding: 5px 10px; border-radius: 999px; background: #fff; color: #16130f;
-  font: 600 11px/1.2 var(--font-sans); letter-spacing: .01em;
+  padding: 3px 7px; border-radius: 999px; background: #fff; color: #16130f;
+  font: 500 9px/1.2 var(--font-sans); letter-spacing: .01em;
 }
 .bb-card-save, .bb-card-plus {
   position: absolute; z-index: 2; display: grid; place-items: center;
-  width: 40px; height: 40px; border-radius: 50%;
-  background: rgba(18, 16, 14, .72); color: #f5efe6; backdrop-filter: blur(6px);
+  width: 32px; height: 32px; border-radius: 50%;
+  background: rgba(255,255,255,.94); color: var(--ink); border: 1px solid #dedee1;
   transition: background .2s, color .2s, transform .2s;
 }
 .bb-card-save { top: 8px; right: 8px; }
 .bb-card-plus { bottom: 10px; right: 10px; background: #fff; color: var(--ink); }
 .bb-card-save:hover, .bb-card-save[aria-pressed="true"] { color: #fff; background: #161616; }
 .bb-card-plus:hover { transform: scale(1.06); }
+.bb-card-plus:disabled { opacity: .4; cursor: default; }
+.bb-card-save::after, .bb-card-plus::after { content: ""; position: absolute; inset: -6px; }
 .bb-card-save:focus-visible, .bb-card-plus:focus-visible, .bb-card-preview:focus-visible, .bb-card h3 a:focus-visible {
   outline: 2px solid #444; outline-offset: 3px;
 }
@@ -88,7 +90,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 10px;
   }
   .bb-card-media { border-radius: 14px; }
-  .bb-card-badge { top: 8px; left: 8px; padding: 4px 8px; font-size: 10px; }
+  .bb-card-badge { top: 8px; left: 8px; padding: 3px 6px; font-size: 9px; }
   .bb-card-save { top: 4px; right: 4px; }
   .bb-card-plus { bottom: 8px; right: 8px; }
   .bb-card-body { padding-top: 10px; }

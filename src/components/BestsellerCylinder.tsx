@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
-import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import type { Product } from '../types/commerce';
 import { formatInr } from '../utils/commerceRules';
 import { productPath } from '../utils/seo';
@@ -23,15 +23,19 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
   const rotor = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const suppressClickUntil = useRef(0);
-  const motion = useRef({ angle: 12, velocity: 0, resumeAt: 0, focused: false });
+  const motion = useRef({ angle: 12, velocity: 0, resumeAt: 0, focused: false, hovered: false });
   const wake = useRef<() => void>(() => {});
-  const [paused, setPaused] = useState(false);
   const count = featured.length;
   const loop = count > 1 ? [...featured, ...featured] : featured;
   const slots = loop.length;
 
   const paint = () => {
-    if (rotor.current) rotor.current.style.transform = `rotateY(${motion.current.angle}deg)`;
+    if (!rotor.current) return;
+    rotor.current.style.transform = `rotateY(${motion.current.angle}deg)`;
+    Array.from(rotor.current.children).forEach((element, index) => {
+      const angle = normalizeAngle(motion.current.angle + index * 360 / slots);
+      element.toggleAttribute('data-returning', count > 1 && angle > 90 && angle < 270);
+    });
   };
 
   useLayoutEffect(() => {
@@ -58,7 +62,7 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
     let frame = 0;
     let previous = 0;
     let visible = false;
-    const canAnimate = () => visible && !document.hidden && !preference.matches && !paused && !motion.current.focused && !gesture.current;
+    const canAnimate = () => visible && !document.hidden && !preference.matches && !motion.current.hovered && !motion.current.focused && !gesture.current;
     const tick = (now: number) => {
       frame = 0;
       if (!canAnimate()) { previous = 0; return; }
@@ -93,7 +97,7 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
       preference.removeEventListener('change', start);
       wake.current = () => {};
     };
-  }, [count, paused]);
+  }, [count]);
 
   if (!count) return null;
 
@@ -126,11 +130,12 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
     <div className="product-rail-inner bb-cylinder-heading">
       <div className="product-rail-head bb-cylinder-head">
         <div><p className="bb-cylinder-kicker">The collector’s edit</p><h2 id={`${id}-heading`}>{title}</h2></div>
-        {count > 1 && <button className="bb-cylinder-motion" type="button" aria-label={paused ? 'Play artwork rotation' : 'Pause artwork rotation'} aria-pressed={paused} onClick={() => setPaused(!paused)}>{paused ? <Play size={13}/> : <Pause size={13}/>}<span>{paused ? 'Play' : 'Pause'}</span></button>}
       </div>
     </div>
     <div className="bb-cylinder-stage" ref={stage} role="group" aria-label="Bestselling artworks" tabIndex={count > 1 ? 0 : undefined}
       aria-describedby={`${id}-hint`} data-single={count === 1 || undefined}
+      onMouseEnter={() => { motion.current.hovered = true; wake.current(); }}
+      onMouseLeave={() => { motion.current.hovered = false; wake.current(); }}
       onDragStart={event => event.preventDefault()}
       onKeyDown={event => {
         if (event.target === event.currentTarget && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {

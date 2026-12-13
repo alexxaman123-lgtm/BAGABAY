@@ -241,7 +241,7 @@ export function CartCheckoutDrawer({
       className="lt fixed inset-0 z-50 flex justify-end bg-[#231F1C]/75 sm:p-3"
       role="dialog"
       aria-modal="true"
-      aria-label="Shopping Cart and One-Step Checkout"
+      aria-label="Shopping cart and checkout"
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}
@@ -269,7 +269,7 @@ export function CartCheckoutDrawer({
             )}
             <h2 className="font-display text-sm sm:text-base font-extrabold tracking-[0.06em] uppercase">
               {step === 'bag' && `YOUR CART (${totalUnits})`}
-              {step === 'checkout' && 'ONE-STEP CHECKOUT'}
+              {step === 'checkout' && 'Checkout'}
               {step === 'confirmed' && 'ORDER CONFIRMED'}
             </h2>
           </div>
@@ -597,7 +597,7 @@ export function CartCheckoutDrawer({
             </>
           )}
 
-          {/* STEP 2: ONE-STEP EXPRESS CHECKOUT (ALL SHIPPING + PAYMENT ON ONE SCREEN) */}
+          {/* STEP 2: CHECKOUT (ALL SHIPPING + PAYMENT ON ONE SCREEN) */}
           {step === 'checkout' && breakdown && (
             <form id="checkout-form" autoComplete="on" onSubmit={handlePlaceOrder} className="space-y-3.5">
               {error && (
@@ -855,7 +855,7 @@ export function CartCheckoutDrawer({
                 )}
               </div>
 
-              {/* Primary Checkout / One-Step Place Order CTA */}
+              {/* Primary Checkout / Place Order CTA */}
               {step === 'bag' && error && <p role="alert" className="text-sm text-[#D8BE91]">{error}</p>}
               {step === 'bag' ? (
                 <button
