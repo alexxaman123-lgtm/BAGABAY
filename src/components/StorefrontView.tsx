@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -16,14 +16,17 @@ import type { CartItem, PrintSizeKey, Product } from '../types/commerce';
 import { SmoothScrollProvider, useSmoothScroll } from './motion/SmoothScrollProvider';
 import { MixedHeadline } from './motion/MixedHeadline';
 import { MagneticButton } from './motion/MagneticButton';
-import { CanvasProductCard } from './CanvasProductCard';
 import { ProductPageView } from './ProductPageView';
 import { CatalogPage } from './CatalogPage';
 import { GalleryHero } from './GalleryHero';
 import { IntroHero, introEnabled } from './IntroHero';
 import { BestsellerCylinder } from './BestsellerCylinder';
 import { GalleryWall } from '../gallery/GalleryWall';
-import { RoomPreview } from '../gallery/RoomPreview';
+import { displayName, findBySlug } from '../catalog/editorial';
+import { collectionPath, publishedCollections } from '../data/collections';
+import { JOURNAL } from '../data/journal';
+import type { ShopActions } from './ContentPages';
+import { ParallaxRoom } from './ParallaxRoom';
 import { loadEngine, type StageHandle } from '../gallery/ProductStage';
 import { takeOrigin, trackArtworkClicks, type CanvasOrigin } from '../gallery/origin';
 import { ReviewsMarquee } from './ReviewsMarquee';
@@ -38,7 +41,11 @@ gsap.registerPlugin(ScrollTrigger);
 interface StorefrontViewProps {
   products: Product[];
   loading: boolean;
-  page: 'home' | 'shop' | 'product' | 'notFound';
+  page: 'home' | 'shop' | 'product' | 'content' | 'notFound';
+  /** Collection, journal and policy pages, drawn inside the same header, cart and footer. */
+  content?: (shop: ShopActions) => ReactNode;
+  /** Moves to an address inside the site. */
+  onNavigatePath: (path: string) => void;
   productSlug?: string;
   onNavigateProduct: (product: Product) => void;
   onNavigateShop: (collection?: string) => void;
@@ -59,14 +66,14 @@ const RAILS: { key: string; title: string; all: string; match: (p: Product) => b
 ];
 
 const TOP_PROMO_REPEATS = [
-  'GET 15% OFF ON ORDERS ABOVE ₹2500',
-  'DELIVERY INCLUDED ON EVERY ORDER',
-  'GET 15% OFF ON ORDERS ABOVE ₹2500',
-  'READY-TO-HANG STRETCHED CANVASES',
-  'GET 15% OFF ON ORDERS ABOVE ₹2500',
+  'Get 15% off on orders above ₹2500',
+  'Delivery included on every order',
+  'Get 15% off on orders above ₹2500',
+  'Ready-to-hang stretched canvases',
+  'Get 15% off on orders above ₹2500',
 ];
 
-function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavigateProduct, onNavigateShop, onNavigateHome, onCloseProduct, onNavigatePage }: StorefrontViewProps) {
+function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavigateProduct, onNavigateShop, onNavigateHome, onCloseProduct, onNavigatePage, onNavigatePath, content }: StorefrontViewProps) {
   const { scrollToTarget } = useSmoothScroll();
   useHomeMotion(page === 'home');
 
@@ -114,7 +121,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
     const untrack = trackArtworkClicks(src => { void loadEngine().then(engine => /\/canvas-3q\//.test(src) ? undefined : engine.loadArtwork(new URL(src, location.href).pathname)).catch(() => {}); });
     return () => { window.clearTimeout(idle); untrack(); };
   }, []);
-  const selectedProduct = products.find(p => p.slug === productSlug && p.status === 'active');
+  const selectedProduct = findBySlug(products.filter(p => p.status === 'active'), productSlug);
   // A product opened over a page outlives its route by one animation: the canvas goes back to its place first.
   const over = page !== 'product' ? selectedProduct : undefined;
   const stage = useRef<StageHandle>(null);
@@ -487,8 +494,8 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
             <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); goToSection('#bestsellers'); }}>
               <span>Bestsellers</span><ArrowRight className="w-5 h-5" />
             </button>
-            <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); goToSection('#on-your-wall'); }}>
-              <span>See It on Your Wall</span><ArrowRight className="w-5 h-5" />
+            <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); onNavigatePath(JOURNAL.path); }}>
+              <span>Journal</span><ArrowRight className="w-5 h-5" />
             </button>
             <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); goToSection('#collections'); }}>
               <span>Collections</span><ArrowRight className="w-5 h-5" />
@@ -517,14 +524,14 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
       )}
 
       <main inert={Boolean(over)}>
-        {page === 'product' && selectedProduct ? <ProductPageView key={selectedProduct.id} origin={origins.current.get(selectedProduct.slug) ?? null} arrive={arriving(selectedProduct.slug, false)} product={selectedProduct} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onShop={onNavigateShop} onAddToCart={handleAddToCart} onBuyNow={handleBuyNow}/> : page === 'shop' ? <CatalogPage key={shopKey} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onAddToCart={handleAddToCart}/> : page === 'notFound' || page === 'product' ? <section className="not-found premium-content"><p className="eyebrow">BAGABAY</p><h1>Something moved.<br/><em>Beautiful art is still here.</em></h1><p>This page or artwork is no longer available.</p><a className="premium-button" href="/shop" onClick={e => { e.preventDefault(); onNavigateShop(); }}>Explore all canvases <ArrowRight size={16}/></a></section> : <>
+        {page === 'product' && selectedProduct ? <ProductPageView key={selectedProduct.id} origin={origins.current.get(selectedProduct.slug) ?? null} arrive={arriving(selectedProduct.slug, false)} product={selectedProduct} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onShop={onNavigateShop} onAddToCart={handleAddToCart} onBuyNow={handleBuyNow}/> : page === 'content' && content ? content({ products: activeProducts, wishlistIds, toggleWishlist, openProduct }) : page === 'shop' ? <CatalogPage key={shopKey} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct}/> : page === 'notFound' || page === 'product' ? <section className="not-found"><h1>This wall is empty</h1><p>The page you were looking for has moved or is no longer here.</p><a href="/shop">See all canvases</a></section> : <>
         {/* SECTION B — Full-Bleed Must-Be-Nuts-Layout Hero with B&W Woodcut Baga Lion & Floating Stretched Canvases */}
         {intro
           ? <IntroHero products={activeProducts} onShopNow={onNavigateShop} onSelectProduct={openProduct} />
           : <GalleryHero products={activeProducts} onShopNow={onNavigateShop} onSelectProduct={openProduct} />}
 
         <div id="bestsellers">
-          <BestsellerCylinder id="rail-bestsellers" title="Best sellers" allLabel="All best sellers" products={activeProducts.filter((p) => p.isBestSeller)} onOpenProduct={openProduct} onViewAll={() => onNavigateShop('bestsellers')} />
+          <BestsellerCylinder id="rail-bestsellers" title="Best sellers" allLabel="All best sellers" products={activeProducts.filter((p) => p.isBestSeller).map((p) => ({ ...p, title: displayName(p) }))} onOpenProduct={openProduct} onViewAll={() => onNavigateShop('bestsellers')} />
         </div>
 
         <div id="collections">
@@ -533,7 +540,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
           ))}
         </div>
 
-        <RoomPreview products={activeProducts} onOpen={openProduct} />
+        <ParallaxRoom products={activeProducts} onOpen={openProduct} onExplore={onNavigateShop} />
 
         <ReviewsMarquee />
         </>}
@@ -546,7 +553,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
         <div className="max-w-[1360px] mx-auto px-4 sm:px-8 lg:px-12">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-8 border-b border-[#F7F2E9]/15">
             {/* Brand Column */}
-            <div className="md:col-span-4 space-y-2.5">
+            <div className="md:col-span-2 space-y-2.5">
               <div className="inline-flex items-center gap-2 font-display text-2xl font-extrabold text-[#F7F2E9]">
                 <span>BAGABAY</span>
               </div>
@@ -554,6 +561,16 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
 
             {/* Footer Link Groups (Accordion on Mobile, 3 Balanced Columns on Desktop) */}
             {[
+              {
+                id: 'collections',
+                title: 'Collections',
+                colClass: 'md:col-span-2',
+                content: (
+                  <ul className="space-y-2.5 text-sm text-[#F7F2E9]/80">
+                    {publishedCollections(activeProducts).map((c) => <li key={c.slug}><a href={collectionPath(c.slug)}>{c.name}</a></li>)}
+                  </ul>
+                ),
+              },
               {
                 id: 'explore',
                 title: 'Explore',
@@ -578,6 +595,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
                         Bestsellers
                       </button>
                     </li>
+                    <li><a href={JOURNAL.path}>Journal</a></li>
                     <li>
                       <button
                         type="button"

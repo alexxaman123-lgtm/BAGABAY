@@ -1,6 +1,9 @@
 import type { Product } from '../types/commerce';
 import { INFO_PAGES, resolveInfoPageFromPath } from '../data/legalPages';
 import { validateSafeImageUrl } from './sanitize';
+import { artworkAlt, editorial, findBySlug, publicSlug } from '../catalog/editorial';
+import { collectionPath, publishedCollections, worksIn } from '../data/collections';
+import { ARTICLES, articlePath, JOURNAL } from '../data/journal';
 export const SITE_URL = 'https://bagabay.com';
 // Home and /shop share one first render apart from this text, so they carry separate descriptions:
 // the same description on both pages is a duplicate signal, and Search Console reports the weaker
@@ -18,46 +21,72 @@ export function snippet(text: string, limit = 180): string {
   if (first && first[0].length <= limit) return first[0];
   return text.slice(0, limit - 1).replace(/[\s,;:]+\S*$/, '') + '…';
 }
-export const productPath = (product: Pick<Product,'slug'>) => '/products/' + encodeURIComponent(product.slug);
+export const productPath = (product: Pick<Product,'slug'>) => '/products/' + encodeURIComponent(publicSlug(product));
+const BRAND = 'Baga Bay';
 export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!));
 export const scriptJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 export function publicImage(src?: string): string | undefined {
   if (!src || !validateSafeImageUrl(src) || /^(slot|svg|data):/.test(src)) return undefined;
   return new URL(src, SITE_URL).href;
 }
+const crumbs = (...steps: [string, string][]) => ({ '@context':'https://schema.org', '@type':'BreadcrumbList', itemListElement: [['Home', '/'], ...steps].map(([name, path], i) => ({ '@type':'ListItem', position:i + 1, name, item:SITE_URL + path })) });
+const listOf = (products: Product[]) => ({ '@context':'https://schema.org', '@type':'ItemList', itemListElement: products.map((p,i) => ({ '@type':'ListItem', position:i+1, name:p.title, url:SITE_URL + productPath(p) })) });
+// Taken from the published shipping policy: no separate charge, dispatch within 2 business days (Sundays excluded), 3 to 10 in transit.
+const SHIPPING = { '@type':'OfferShippingDetails', shippingRate:{ '@type':'MonetaryAmount', value:0, currency:'INR' }, shippingDestination:{ '@type':'DefinedRegion', addressCountry:'IN' },
+  deliveryTime:{ '@type':'ShippingDeliveryTime', businessDays:{ '@type':'OpeningHoursSpecification', dayOfWeek:['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map(day => 'https://schema.org/' + day) }, handlingTime:{ '@type':'QuantitativeValue', minValue:0, maxValue:2, unitCode:'DAY' }, transitTime:{ '@type':'QuantitativeValue', minValue:3, maxValue:10, unitCode:'DAY' } } };
+
 export function pageSeo(pathname: string, products: Product[]) {
   const path = pathname.toLowerCase().replace(/\/+$/, '') || '/';
   const active = products.filter(p => p.status === 'active');
   const infoSlug = resolveInfoPageFromPath(path);
   const info = infoSlug ? INFO_PAGES[infoSlug] : undefined;
-  const product = active.find(p => productPath(p) === path);
+  // An address made before the descriptive ones still finds its product, and its canonical path below sends it on.
+  const product = path.startsWith('/products/') ? findBySlug(active, path.slice('/products/'.length)) : undefined;
+  const collection = publishedCollections(active).find(c => collectionPath(c.slug) === path);
+  const article = ARTICLES.find(a => articlePath(a.slug) === path);
+  const journal = path === JOURNAL.path;
   const admin = path === '/admin' || path.startsWith('/admin/');
-  const notFound = !product && !info && !['/','/shop'].includes(path) && !admin;
+  const notFound = !product && !info && !collection && !article && !journal && !['/','/shop'].includes(path) && !admin;
   const canonicalPath = product ? productPath(product) : info?.path ?? path;
   const url = SITE_URL + canonicalPath;
-  const title = product ? product.title + ' | BagaBay' : info ? info.title + ' | BagaBay' : admin ? 'Admin CRM | BagaBay' : notFound ? 'Page not found | BagaBay' : path === '/shop' ? 'Shop Original Canvas Wall Art | BagaBay' : 'BagaBay | Sacred Art. Beautiful Spaces.';
-  const description = product ? snippet(product.description) : info?.subtitle ?? (path === '/shop' ? SHOP_DESCRIPTION : HOME_DESCRIPTION);
-  const image = publicImage(product?.roomMockupUrl || product?.imageUrl || active[0]?.roomMockupUrl || active[0]?.imageUrl);
+  const written = product && editorial(product);
+  const title = product ? written?.seoTitle ?? product.title + ' | ' + BRAND : info ? info.title + ' | ' + BRAND : collection?.seoTitle ?? article?.seoTitle ?? (journal ? JOURNAL.seoTitle : admin ? 'Admin CRM | ' + BRAND : notFound ? 'Page not found | ' + BRAND : path === '/shop' ? 'Canvas Wall Art for Home, Shop All Designs | ' + BRAND : 'Baga Bay | Indian Canvas Wall Art for Beautiful Homes');
+  const description = product ? written?.seoDescription ?? snippet(product.description) : info?.subtitle ?? collection?.seoDescription ?? article?.description ?? (journal ? JOURNAL.description : path === '/shop' ? SHOP_DESCRIPTION : HOME_DESCRIPTION);
+  const lead = collection && worksIn(collection, active)[0];
+  const image = publicImage(article?.cover ?? (product?.roomMockupUrl || product?.imageUrl || lead?.roomMockupUrl || active[0]?.roomMockupUrl || active[0]?.imageUrl));
+  const imageAlt = article?.coverAlt ?? (product ? artworkAlt(product) : lead ? artworkAlt(lead) : 'Canvas wall art from Baga Bay');
   const schema: Record<string,unknown>[] = [];
+  const organization = { '@type':'Organization', '@id':SITE_URL + '/#organization', name:BRAND, alternateName:'BagaBay', url:SITE_URL, email:'hello@bagabay.in', sameAs:['https://instagram.com/bagabay.in'] };
   if (product) {
     const variants = Object.values(product.variants);
-    schema.push({ '@context': 'https://schema.org', '@type': 'Product', '@id': url + '#product', name: product.title, description: product.description, url, image: [product.imageUrl,product.studioAngleUrl,product.roomMockupUrl].map(publicImage).filter(Boolean), productID: product.id, brand: { '@type':'Brand', name:'BagaBay' }, category: product.category,
-      offers: { '@type': 'AggregateOffer', priceCurrency: 'INR', lowPrice: Math.min(...variants.map(v => v.priceInr)), highPrice: Math.max(...variants.map(v => v.priceInr)), offerCount: variants.length, offers: variants.map(v => ({ '@type':'Offer', name:v.label, url, priceCurrency:'INR', price:v.priceInr, availability: 'https://schema.org/' + (v.inStock ? 'InStock' : 'OutOfStock'), itemCondition:'https://schema.org/NewCondition' })) }
+    schema.push({ '@context': 'https://schema.org', '@type': 'Product', '@id': url + '#product', name: product.title, description: product.description, url, image: [product.roomMockupUrl,product.imageUrl,product.studioAngleUrl].map(publicImage).filter(Boolean), productID: product.id, brand: { '@type':'Brand', name:BRAND }, category: product.category, material: product.paperSpec.split(' · ')[0],
+      offers: { '@type': 'AggregateOffer', priceCurrency: 'INR', lowPrice: Math.min(...variants.map(v => v.priceInr)), highPrice: Math.max(...variants.map(v => v.priceInr)), offerCount: variants.length, offers: variants.map(v => ({ '@type':'Offer', name:v.label, url, priceCurrency:'INR', price:v.priceInr, availability: 'https://schema.org/' + (v.inStock ? 'InStock' : 'OutOfStock'), itemCondition:'https://schema.org/NewCondition', shippingDetails:SHIPPING })) }
     });
-    schema.push({ '@context':'https://schema.org', '@type':'BreadcrumbList', itemListElement: [
-      { '@type':'ListItem', position:1, name:'Home', item:SITE_URL + '/' },
-      { '@type':'ListItem', position:2, name:'All canvases', item:SITE_URL + '/shop' },
-      { '@type':'ListItem', position:3, name:product.title, item:url },
-    ]});
-  } else if (path === '/' || path === '/shop') {
-    schema.push({ '@context':'https://schema.org', '@type':'Organization', name:'BagaBay', url:SITE_URL, email:'hello@bagabay.in', sameAs:['https://instagram.com/bagabay.in'] });
-    schema.push({ '@context':'https://schema.org', '@type':'ItemList', itemListElement: active.map((p,i) => ({ '@type':'ListItem', position:i+1, name:p.title, url:SITE_URL + productPath(p) })) });
-  }
-  return { path, canonicalPath, url, title, description, image, schema, product, info, notFound, noindex:admin || notFound };
+    schema.push(crumbs(['All canvases', '/shop'], [product.title, canonicalPath]));
+  } else if (collection) {
+    schema.push(crumbs(['All canvases', '/shop'], [collection.name, canonicalPath]), listOf(worksIn(collection, active)));
+  } else if (article) {
+    schema.push({ '@context':'https://schema.org', '@type':'Article', headline:article.title, description:article.description, image:image ? [image] : undefined, datePublished:article.date, dateModified:article.date, author:{ '@type':'Organization', name:JOURNAL.author, url:SITE_URL + '/about-us' }, publisher:organization, mainEntityOfPage:url });
+    schema.push(crumbs([JOURNAL.name, JOURNAL.path], [article.title, canonicalPath]));
+  } else if (journal) schema.push(crumbs([JOURNAL.name, JOURNAL.path]));
+  else if (path === '/') {
+    schema.push({ '@context':'https://schema.org', ...organization }, { '@context':'https://schema.org', '@type':'WebSite', '@id':SITE_URL + '/#website', name:BRAND, alternateName:'BagaBay', url:SITE_URL + '/', publisher:{ '@id':SITE_URL + '/#organization' }, inLanguage:'en-IN' }, listOf(active));
+  } else if (path === '/shop') schema.push(crumbs(['All canvases', '/shop']), listOf(active));
+  else if (info) schema.push(crumbs([info.navLabel, info.path]));
+  return { path, canonicalPath, url, title, description, image, imageAlt, schema, product, collection, article, journal, info, notFound, noindex:admin || notFound };
+}
+/** Open Graph and Twitter tags, shared by the server and the browser. */
+export function socialTags(seo: ReturnType<typeof pageSeo>) {
+  return {
+    og: { 'og:title':seo.title, 'og:description':seo.description, 'og:url':seo.url, 'og:type':seo.product ? 'product' : seo.article ? 'article' : 'website', 'og:locale':'en_IN', 'og:image':seo.image ?? '', 'og:image:alt':seo.image ? seo.imageAlt : '', 'article:published_time':seo.article?.date ?? '' } as Record<string, string>,
+    twitter: { 'twitter:card':'summary_large_image', 'twitter:title':seo.title, 'twitter:description':seo.description, 'twitter:image':seo.image ?? '', 'twitter:image:alt':seo.image ? seo.imageAlt : '' } as Record<string, string>,
+  };
 }
 export function buildSitemap(products: Product[]) {
-  const paths = ['/', '/shop', ...Object.values(INFO_PAGES).map(p => p.path), ...products.filter(p => p.status === 'active').map(productPath)];
-  return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + [...new Set(paths)].map(path => '  <url><loc>' + escapeHtml(SITE_URL + path) + '</loc></url>').join('\n') + '\n</urlset>\n';
+  const active = products.filter(p => p.status === 'active');
+  const paths = ['/', '/shop', ...publishedCollections(active).map(c => collectionPath(c.slug)), ...active.map(productPath), JOURNAL.path, ...Object.values(INFO_PAGES).map(p => p.path)];
+  const entry = (path: string, date?: string) => '  <url><loc>' + escapeHtml(SITE_URL + path) + '</loc>' + (date ? '<lastmod>' + date + '</lastmod>' : '') + '</url>';
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + [...[...new Set(paths)].map(path => entry(path)), ...ARTICLES.map(a => entry(articlePath(a.slug), a.date))].join('\n') + '\n</urlset>\n';
 }
 export function updatePageSeo(path: string, products: Product[]) {
   const seo = pageSeo(path, products);
@@ -70,8 +99,11 @@ export function updatePageSeo(path: string, products: Product[]) {
   meta('meta[name="description"]',{ name:'description',content:seo.description });
   meta('link[rel="canonical"]',{ rel:'canonical',href:seo.url });
   meta('meta[name="robots"]',{ name:'robots',content:seo.noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large' });
-  for (const [property,content] of Object.entries({ 'og:title':seo.title, 'og:description':seo.description, 'og:url':seo.url, 'og:type':seo.product ? 'product' : 'website', 'og:image':seo.image || '' })) meta('meta[property="' + property + '"]',{property,content});
-  for (const [name,content] of Object.entries({ 'twitter:title':seo.title, 'twitter:description':seo.description, 'twitter:image':seo.image || '' })) meta('meta[name="' + name + '"]',{name,content});
+  const social = socialTags(seo);
+  for (const [kind, tags] of [['property', social.og], ['name', social.twitter]] as const) for (const [key, content] of Object.entries(tags)) {
+    const selector = 'meta[' + kind + '="' + key + '"]';
+    if (content) meta(selector, { [kind]:key, content }); else document.head.querySelector(selector)?.remove();
+  }
   document.getElementById('bb-structured-data')?.remove();
   if (seo.schema.length) { const node = document.createElement('script'); node.id='bb-structured-data'; node.type='application/ld+json'; node.textContent=scriptJson(seo.schema); document.head.append(node); }
 }

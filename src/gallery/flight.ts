@@ -13,10 +13,10 @@ export interface Pose {
 }
 
 /** Seconds. Opening: 2.4 s of movement, details from 2.1 s, finished by 2.95 s. */
-export const TIMING = { flight: 2.4, details: 2.1, reveal: .5, stagger: .05, close: 1.25, resize: .9, view: 1.1 } as const;
+export const TIMING = { flight: 2.4, details: 2.1, reveal: .5, stagger: .05, close: 1.25, resize: .9, slide: .95 } as const;
 
-/** The rear of the canvas has not been photographed, so the viewer stops before it would come into sight. */
-export const LIMITS = { yaw: 72, pitch: 34 } as const;
+/** The canvas turns all the way round by hand; tilting stays gentle. */
+export const TILT = 24;
 
 const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 export const smooth = (from: number, to: number, value: number) => { const t = clamp((value - from) / (to - from)); return t * t * (3 - 2 * t); };
@@ -48,27 +48,7 @@ export function flightPose(progress: number, start: Pose, end: Pose, viewport: {
   };
 }
 
-export interface RoomLayout { x: number; y: number; scale: number }
 export interface Region { left: number; top: number; width: number; height: number }
-
-/** The hero's wall photograph, measured: the 140 cm console spans 37.7% of its width. */
-export const ROOM = { width: 371, height: 208.8, consoleX: .497, tableTop: .663, gap: 21 } as const;
-
-/** Space under the canvas for the view buttons, px. */
-const CONTROLS = 96;
-
-/** Standing close: the canvas fills the space it is given, whatever its size. */
-export function closeView(region: Region, width: number, height: number): RoomLayout {
-  const free = region.height - CONTROLS;
-  return { x: region.left + region.width / 2, y: region.top + free / 2, scale: Math.min(region.width * .74 / width, free * .92 / height) };
-}
-
-/** Standing back: one fixed scale for every size, with the canvas hung 21 cm above the console. */
-export function roomView(region: Region, height: number): RoomLayout {
-  const scale = Math.max(region.width / ROOM.width, Math.min(region.height / 196, region.width / 165));
-  const table = region.top + region.height - (1 - ROOM.tableTop) * ROOM.height * scale;
-  return { x: region.left + region.width / 2, y: table - (ROOM.gap + height / 2) * scale, scale };
-}
 
 /** The artwork's own proportions at a nominal size: its longer side takes the listed length, nothing is cropped or stretched. */
 export function printedSize(ratio: number, nominalWidth: number, nominalHeight: number) {

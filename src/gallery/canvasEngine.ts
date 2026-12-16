@@ -1,9 +1,10 @@
 import {
-  AmbientLight, BufferAttribute, DataTexture, DirectionalLight, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial,
-  MirroredRepeatWrapping, PerspectiveCamera, PlaneGeometry, RepeatWrapping, RGBAFormat, Scene, ShaderMaterial, SRGBColorSpace, Texture, Vector2, WebGLRenderer,
+  AmbientLight, BufferAttribute, DataTexture, DirectionalLight, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial,
+  MirroredRepeatWrapping, PerspectiveCamera, PlaneGeometry, RepeatWrapping, RGBAFormat, Scene, ShaderChunk, ShaderMaterial, SRGBColorSpace, Texture, Vector2, WebGLRenderer,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Pose } from './flight';
+import { makeRear } from './rear';
 
 /** 0.75 inch pinewood sides, from the product specification. */
 export const CANVAS_DEPTH_CM = 1.905;
@@ -83,7 +84,14 @@ function canvasGeometry(width: number, height: number): RoundedBoxGeometry {
       .5 + (face === 0 ? width / 2 + back : face === 1 ? -width / 2 - back : x) / width,
       .5 + (face === 2 ? height / 2 + back : face === 3 ? -height / 2 - back : y) / height);
   }
+  geometry.setDrawRange(0, position.count * 5 / 6); // the back is built separately, see rear.ts
   return geometry;
+}
+
+/** Mipmaps are chosen half a step sharper than the default, which otherwise softens fine brushwork on high-density screens. */
+function keepDetail(material: MeshLambertMaterial) {
+  material.onBeforeCompile = shader => { shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv, -.7 )')); };
+  return material;
 }
 
 const shadowMaterial = () => new ShaderMaterial({
@@ -101,17 +109,26 @@ const shadowMaterial = () => new ShaderMaterial({
     }`,
 });
 
+/** What the drawing surface covers. The vanishing point sits in the middle of `stage` even when the surface is larger. */
+export interface Frame { stage: { width: number; height: number }; surface: { width: number; height: number } }
+/** Most pixels drawn per frame. Enough for a full phone screen at three times density. */
+const PIXEL_BUDGET = 5.6e6;
+
 export class CanvasStage {
   private scene = new Scene();
   private camera = new PerspectiveCamera();
-  private material = new MeshLambertMaterial({ transparent: true, /* drawn after the shadows, which are transparent too */ normalMap: weaveTexture(), normalScale: new Vector2(.22, .22) });
+  private material = keepDetail(new MeshLambertMaterial({ transparent: true, /* drawn after the shadows, which are transparent too */ normalMap: weaveTexture(), normalScale: new Vector2(.22, .22) }));
+  private piece = new Group();
   private canvas: Mesh<RoundedBoxGeometry, MeshLambertMaterial>;
+  private rear: ReturnType<typeof makeRear> | null = null;
   private contact = new Mesh(new PlaneGeometry(1, 1), shadowMaterial());
   private cast = new Mesh(this.contact.geometry, shadowMaterial());
   private light = new DirectionalLight(0xfffaf2, 1);
   private size = { width: 1, height: 1 };
-  private view = { width: 1, height: 1, distance: 1 };
-  private pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  private frame: Frame = { stage: { width: 1, height: 1 }, surface: { width: 1, height: 1 } };
+  /** Share of full resolution used while moving. Always full again once the canvas is at rest. */
+  private moving = 1;
+  private ratio = 0;
   private slow = { last: 0, total: 0, frames: 0 };
   private gl: WebGLRenderer;
   private lost: (event: Event) => void;
@@ -122,31 +139,37 @@ export class CanvasStage {
     this.material.map = texture;
     this.setWeave(width, height);
     this.canvas = new Mesh(canvasGeometry(width, height), this.material);
+    this.piece.add(this.canvas);
     this.size = { width, height };
     // Ambient + key light add up to 1 on a face square to the wall, so a mounted artwork shows its original colours.
     this.light.position.set(-.42, .62, 1);
     const facing = 1 / Math.hypot(.42, .62, 1), key = .46;
     this.light.intensity = Math.PI * key / facing;
-    this.scene.add(new AmbientLight(0xffffff, Math.PI * (1 - key)), this.light, this.cast, this.contact, this.canvas);
+    this.scene.add(new AmbientLight(0xffffff, Math.PI * (1 - key)), this.light, this.cast, this.contact, this.piece);
     this.gl.domElement.className = 'gp-gl';
     this.gl.domElement.setAttribute('aria-hidden', 'true');
     this.lost = event => { event.preventDefault(); onLost(); };
     this.gl.domElement.addEventListener('webglcontextlost', this.lost);
     host.append(this.gl.domElement);
-    this.resize();
   }
 
-  resize() {
-    const width = this.host.clientWidth, height = this.host.clientHeight;
-    if (!width || !height) return;
-    const distance = Math.max(width, height) * 1.35;
-    this.view = { width, height, distance };
-    this.camera.fov = 2 * Math.atan(height / 2 / distance) * 180 / Math.PI;
-    this.camera.aspect = width / height;
-    this.camera.near = distance * .1; this.camera.far = distance * 2;
+  resize(frame: Frame) {
+    const { stage, surface } = frame;
+    if (!stage.width || !stage.height || !surface.width || !surface.height) return;
+    this.frame = frame;
+    const distance = Math.max(stage.width, stage.height) * 1.5;
+    this.camera.fov = 2 * Math.atan(stage.height / 2 / distance) * 180 / Math.PI;
+    this.camera.aspect = stage.width / stage.height;
+    this.camera.near = distance * .1; this.camera.far = distance * 2.4;
     this.camera.position.z = distance; // one unit on the wall is one CSS pixel
-    this.camera.updateProjectionMatrix();
-    this.gl.setPixelRatio(this.pixelRatio);
+    this.camera.setViewOffset(stage.width, stage.height, 0, 0, surface.width, surface.height);
+    this.sharpen(this.moving);
+  }
+
+  private sharpen(share: number) {
+    const { width, height } = this.frame.surface;
+    this.ratio = Math.max(1, Math.min(window.devicePixelRatio || 1, 3, Math.sqrt(PIXEL_BUDGET / (width * height))) * share);
+    this.gl.setPixelRatio(this.ratio);
     this.gl.setSize(width, height, false);
   }
 
@@ -157,22 +180,29 @@ export class CanvasStage {
     this.canvas.geometry = canvasGeometry(width, height);
     this.size = { width, height };
     this.setWeave(width, height);
+    this.dropRear();
   }
+  private dropRear() { if (this.rear) { this.piece.remove(this.rear.group); this.rear.dispose(); this.rear = null; } }
 
   /** The 4-thread tile covers 1.6 cm, so the weave keeps its real-world scale at every canvas size. */
   private setWeave(width: number, height: number) { this.material.normalMap!.repeat.set(width / 1.6, height / 1.6); }
 
-  draw(pose: Pose, currentHeight = this.size.height) {
-    const { width, height } = this.view, radians = Math.PI / 180;
+  /** `close` 0 to 1 brings up the surface texture. `rest` draws one final frame at full resolution. */
+  draw(pose: Pose, currentHeight = this.size.height, close = 0, rest = false) {
+    if (rest && this.moving < 1) this.sharpen(1); else if (!rest && this.moving < 1 && this.slow.frames === 0) this.sharpen(this.moving);
+    const { width, height } = this.frame.stage, radians = Math.PI / 180;
     const resize = currentHeight / this.size.height, scale = pose.scale * resize;
     const yaw = pose.yaw * radians, pitch = pose.pitch * radians, thick = CANVAS_DEPTH_CM * pose.scale;
     const w = this.size.width * scale, h = this.size.height * scale;
+    if (!this.rear && Math.cos(yaw) < .45) { this.rear = makeRear(this.size.width, this.size.height, CANVAS_DEPTH_CM, weaveTexture()); this.piece.add(this.rear.group); }
+    if (this.rear) this.rear.group.visible = Math.cos(yaw) < .45;
+    this.material.normalScale.setScalar(.22 + .3 * close);
     // Turning swings the edges back, so the canvas comes off the wall by as much as it needs to clear it.
     const gap = pose.lift + Math.abs(Math.sin(yaw)) * w / 2 + Math.abs(Math.sin(pitch)) * h / 2;
     const x = pose.x - width / 2, y = height / 2 - pose.y;
-    this.canvas.position.set(x, y, gap + thick / 2);
-    this.canvas.rotation.set(pitch, yaw, pose.roll * radians, 'YXZ');
-    this.canvas.scale.set(scale, scale, pose.scale);
+    this.piece.position.set(x, y, gap + thick / 2);
+    this.piece.rotation.set(pitch, yaw, pose.roll * radians, 'YXZ');
+    this.piece.scale.set(scale, scale, pose.scale);
     const halfWidth = w / 2 * Math.abs(Math.cos(yaw)) + thick / 2 * Math.abs(Math.sin(yaw)), halfHeight = h / 2 * Math.abs(Math.cos(pitch)) + thick / 2 * Math.abs(Math.sin(pitch));
     const shade = (mesh: Mesh<PlaneGeometry, ShaderMaterial>, dx: number, dy: number, blur: number, strength: number) => {
       const own = mesh.material.uniforms;
@@ -185,10 +215,10 @@ export class CanvasStage {
     shade(this.cast, height3d * .3, -height3d * .62, 5 + height3d * .5, .5 / (1 + height3d * .006));
     shade(this.contact, thick * .12, -thick * .2, 2 + thick * .16 + gap * .3, .5 / (1 + gap * .07));
     this.gl.render(this.scene, this.camera);
-    this.adapt();
+    if (rest) this.slow = { last: 0, total: 0, frames: 0 }; else this.adapt();
   }
 
-  /** Drops the rendering resolution once if this device cannot hold a smooth rate at full resolution. */
+  /** Lowers the resolution used in motion if this device cannot hold a smooth rate. */
   private adapt() {
     const now = performance.now(), delta = now - this.slow.last;
     this.slow.last = now;
@@ -196,14 +226,15 @@ export class CanvasStage {
     this.slow.total += delta; this.slow.frames += 1;
     if (this.slow.frames < 24) return;
     const average = this.slow.total / this.slow.frames;
-    this.slow.total = this.slow.frames = 0;
-    if (average > 26 && this.pixelRatio > 1) { this.pixelRatio = Math.max(1, this.pixelRatio * .65); this.resize(); }
+    this.slow.total = 0; this.slow.frames = 1;
+    if (average > 26 && this.ratio > 1) { this.moving = Math.max(.4, this.moving * .65); this.sharpen(this.moving); }
   }
 
   /** Frees everything that belongs to this artwork; the renderer itself is kept for the next one. */
   dispose() {
     this.gl.domElement.removeEventListener('webglcontextlost', this.lost);
     if (this.gl.domElement.parentElement === this.host) this.gl.domElement.remove();
+    this.dropRear();
     this.canvas.geometry.dispose(); this.material.dispose();
     this.contact.geometry.dispose(); this.contact.material.dispose(); this.cast.material.dispose();
     this.light.dispose();

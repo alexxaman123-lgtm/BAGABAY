@@ -294,6 +294,14 @@
 .seo-first-render h2 { font-size:26px; margin-top:24px; }
 .seo-first-render footer { margin-top:40px; font-size:12px; }
 .seo-first-render a { text-decoration:underline; }
+.seo-product { position:relative; max-width:none; padding:124px 40px 40px calc(100% - clamp(380px, 31vw, 480px) + 40px); }
+.seo-product > .seo-room { position:absolute; top:0; left:0; width:calc(100% - clamp(380px, 31vw, 480px)); height:calc(100svh - 58px); overflow:hidden; }
+.seo-room img { width:100%; height:100%; object-fit:cover; object-position:52% 40%; }
+.seo-article { max-width:1440px; }
+.seo-article .cover { display:block; width:100%; height:auto; aspect-ratio:16 / 9; object-fit:cover; margin:0 0 44px; }
+.seo-article article > :not(.cover) { max-width:68ch; }
+@media(max-width:1023px) { .seo-product { padding:calc(62svh + 66px) 20px 40px; } .seo-product > .seo-room { width:100%; height:calc(62svh + 3px); min-height:391px; } }
+@media(max-width:767px) { .seo-article { padding-inline:20px; } .seo-article .cover { aspect-ratio:4 / 3; } }
 @media(max-width:1023px) {
   .premium-content { padding:25px 24px 55px; }
   .product-layout { gap:28px; }

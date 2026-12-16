@@ -48,7 +48,7 @@ const IMAGE_CONTENT_TYPES = {
   webp: 'image/webp',
 } as const;
 const ORDER_STATUSES: OrderStatus[] = ['pending', 'synced_to_qikink', 'in_production', 'shipped', 'delivered', 'cancelled'];
-const NOT_FOUND_HTML = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Page not found | BagaBay</title><meta name="robots" content="noindex, follow"><meta name="description" content="This artwork or page is no longer available."></head><body><h1>Page not found</h1><p>This artwork or page is no longer available.</p><a href="/shop">Explore all canvases</a></body></html>';
+const NOT_FOUND_HTML = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Page not found | Baga Bay</title><meta name="robots" content="noindex, follow"><meta name="description" content="This page has moved or is no longer here."><style>body{margin:0;min-height:100svh;display:grid;place-content:center;gap:16px;padding:24px;text-align:center;background:#e9e2d4;color:#302925;font:16px/1.6 system-ui,sans-serif}h1{margin:0;font:500 44px/1.05 Georgia,serif}p{margin:0}a{color:inherit;text-underline-offset:4px}</style></head><body><h1>This wall is empty</h1><p>The page you were looking for has moved or is no longer here.</p><p><a href="/shop">See all canvases</a></p></body></html>';
 
 // Cloudflare Pages answers a missing file with the SPA shell, which carries no
 // canonical of its own. Every /page.html or /missing.png would then be a

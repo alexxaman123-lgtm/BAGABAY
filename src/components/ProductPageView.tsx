@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
-import { ArrowLeft, ArrowRight, Check, Heart, Minus, PackageCheck, Plus, ShoppingBag, Truck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Heart, Minus, Plus, ShoppingBag } from 'lucide-react';
 import type { CanvasFrame, CanvasSize, FrameColour, PrintSizeKey, Product } from '../types/commerce';
 import { formatInr, getActiveDiscountTier } from '../utils/commerceRules';
 import { canvasSizes, colourNames, dimensions, frameNames, optionKey, startingVariant } from '../catalog/canvasOptions';
-import { plainClick } from '../gallery/GalleryWall';
+import { displayName, editorial } from '../catalog/editorial';
+import { collectionsWith } from '../data/collections';
+import { plainClick } from '../gallery/plainClick';
 import type { CanvasOrigin } from '../gallery/origin';
 import { ProductStage, type StageHandle } from '../gallery/ProductStage';
+import { estimatedDelivery } from '../utils/delivery';
 import { CanvasProductCard } from './CanvasProductCard';
 
 interface Props {
@@ -19,8 +22,12 @@ interface Props {
   arrive?: 'open' | 'swap';
 }
 
+const centimetres = (cm: string) => { const [width, height] = cm.split(' × ').map(parseFloat); return width > 0 && height > 0 ? { width, height } : { width: 60, height: 60 }; };
+
 export function ProductPageView({ product, products, wishlistIds, onToggleWishlist, onSelectProduct, onShop, onAddToCart, onBuyNow, onClose, stage = null, origin = null, arrive }: Props) {
   const root = useRef<HTMLDivElement>(null);
+  const buy = useRef<HTMLButtonElement>(null);
+  const name = displayName(product), vastu = editorial(product)?.vastu;
   const sizes = product.canvasFamily ? canvasSizes(product.canvasFamily) : Object.values(product.variants).map(v => v.size);
   // Open on the option behind the "From" price, so the first price shown is one that can be bought.
   const [first] = useState(() => startingVariant(product).size.split('-'));
@@ -31,43 +38,39 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
   const keyFor = (value: PrintSizeKey) => product.canvasFamily ? optionKey(value as CanvasSize, frame, colour) : value;
   const size = keyFor(selected);
   const smallOnly = (v: PrintSizeKey) => v === '8x12' || v === '16x20';
-  const [view, setView] = useState<'close' | 'room'>('close');
+  // The rooms are composed around the largest size. They show it until a size is picked, then show that one to scale.
+  const [picked, setPicked] = useState(false);
   // 8x12 / 16x20 are stretched-only: choosing a frame moves to 20x30, choosing a
   // small size returns to stretched. Never resolve a variant that does not exist.
   const chooseFrame = (value: CanvasFrame) => { setFrame(value); if (value !== 'stretched' && smallOnly(selected)) setDimension('20x30'); };
-  // Sizes only mean something next to furniture, so choosing one steps back into the room.
-  const chooseSize = (value: PrintSizeKey) => { setDimension(value); if (smallOnly(value)) setFrame('stretched'); setView('room'); };
+  const chooseSize = (value: PrintSizeKey) => { setDimension(value); if (smallOnly(value)) setFrame('stretched'); setPicked(true); };
   const [quantity, setQuantity] = useState(1);
-  const [failedImages, setFailedImages] = useState<string[]>([]);
   const [added, setAdded] = useState(false);
   useEffect(() => { if (!added) return; const timer = window.setTimeout(() => setAdded(false), 1400); return () => window.clearTimeout(timer); }, [added]);
   useEffect(() => { if (arrive) root.current?.focus({ preventScroll: true }); }, []);
+  // The bar at the foot of a phone screen appears once the main button has scrolled away.
+  const [barOn, setBarOn] = useState(false);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setBarOn(!entry.isIntersecting && entry.boundingClientRect.bottom < innerHeight / 2));
+    observer.observe(buy.current!);
+    return () => observer.disconnect();
+  }, []);
   const variant = product.variants[size] ?? product.variants[selected] ?? Object.values(product.variants)[0];
-  const listed = dimensions(selected, product.canvasFamily), [cmWidth, cmHeight] = listed.cm.split(' × ').map(parseFloat);
-  const nominal = cmWidth > 0 && cmHeight > 0 ? { width: cmWidth, height: cmHeight } : { width: 60, height: 60 };
+  const listed = dimensions(selected, product.canvasFamily), largest = dimensions(sizes[sizes.length - 1], product.canvasFamily);
+  const shown = picked ? listed : largest;
   const offer = getActiveDiscountTier(variant.priceInr);
   const saved = wishlistIds.includes(product.id);
-  const photographs = [
-    { src: product.roomMockupUrl, label: 'Living room' },
-    { src: product.roomMockup2Url, label: 'Lounge' },
-    { src: product.studioAngleUrl, label: 'Canvas profile' },
-    { src: product.studioCloseupUrl, label: 'Corner detail' },
-  ].filter((image): image is { src: string; label: string } => Boolean(image.src) && !failedImages.includes(image.src!) && !/^(slot|svg):/.test(image.src!));
+  const arrival = estimatedDelivery();
   const related = products.filter(p => p.id !== product.id && p.status === 'active').sort((a, b) => Number(b.category === product.category) - Number(a.category === product.category)).slice(0, 4);
+  const themes = collectionsWith(product);
+  const add = () => { if (variant.inStock) { onAddToCart(product.id, size, quantity); setAdded(true); } };
 
   return <div className="gp" ref={root} tabIndex={-1} data-over={onClose ? '' : undefined} data-lenis-prevent={onClose ? '' : undefined}
-    role={onClose ? 'dialog' : undefined} aria-label={onClose ? product.title : undefined}>
+    role={onClose ? 'dialog' : undefined} aria-label={onClose ? name : undefined}>
     <div className="gp-wall" aria-hidden="true" />
     <div className="gp-main">
-      <section className="gp-stage" aria-label={product.title + ' on the wall'}>
-        <ProductStage handle={stage} imageUrl={product.imageUrl} title={product.title} family={product.canvasFamily ?? 'portrait'} nominal={nominal} view={view} origin={origin} arrive={arrive} />
-        <div className="gp-tools gp-reveal">
-          <div className="gp-views" role="group" aria-label="Viewing distance">
-            <button type="button" aria-pressed={view === 'close'} onClick={() => setView('close')}>Up close</button>
-            <button type="button" aria-pressed={view === 'room'} onClick={() => setView('room')}>In a room</button>
-          </div>
-          <p>{view === 'close' ? 'Drag the canvas to turn it' : `${listed.inches}, to approximate scale`}</p>
-        </div>
+      <section className="gp-stage" aria-label={name + ' in your home'}>
+        <ProductStage handle={stage} imageUrl={product.imageUrl} title={name} family={product.canvasFamily ?? 'portrait'} category={product.category} nominal={centimetres(shown.cm)} reference={centimetres(largest.cm)} angleUrl={product.studioAngleUrl} closeupUrl={product.studioCloseupUrl} origin={origin} arrive={arrive} />
       </section>
       {onClose
         ? <button type="button" className="gp-back gp-reveal" onClick={onClose}><ArrowLeft size={17} aria-hidden="true" /> Back</button>
@@ -76,13 +79,12 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
       <section className="gp-info" aria-labelledby="product-title">
         <i className="gp-pier gp-reveal" aria-hidden="true" />
         <header className="gp-reveal">
-          <h1 id="product-title">{product.title}</h1>
-          <p className="product-subtitle">{product.subtitle}</p>
+          <h1 id="product-title">{name}</h1>
           <p className="product-price" aria-live="polite">{formatInr(variant.priceInr)}<span>Delivery included</span></p>
           {offer && <p className="gp-offer">{formatInr(variant.priceInr - Math.round(variant.priceInr * offer.rate))} after the automatic {Math.round(offer.rate * 100)}% offer</p>}
         </header>
         <div className="gp-reveal">
-          <h2 id="size-heading">Size</h2>
+          <div className="gp-label"><h2 id="size-heading">Size</h2><span className="gp-shown" aria-live="polite">Shown at {shown.inches}</span></div>
           <div className="product-sizes" role="group" aria-labelledby="size-heading">
             {sizes.map(key => { const option = product.variants[keyFor(key)] ?? product.variants[key]; return <button key={key} type="button" aria-pressed={key === selected} onClick={() => chooseSize(key)}>
               <strong>{dimensions(key, product.canvasFamily).inches}</strong><span>{option.inStock ? formatInr(option.priceInr) : 'Sold out'}</span>
@@ -97,42 +99,40 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
               <div className="finish-options gp-colours" role="group" aria-label="Frame colour">
                 {(Object.keys(colourNames) as FrameColour[]).map(value => <button key={value} type="button" aria-pressed={colour === value} onClick={() => setColour(value)}><i className={'frame-swatch ' + value} aria-hidden="true"/>{colourNames[value]}</button>)}
               </div>
-              <p className="gp-note">The wall view shows the canvas without its frame.</p>
+              <p className="gp-note">The rooms show the canvas without its frame.</p>
             </>}
           </>}
         </div>
         <div className="gp-buy gp-reveal">
-          <div className="product-quantity-row"><span>Quantity</span><div className="quantity-control"><button type="button" aria-label="Decrease quantity" disabled={quantity === 1} onClick={() => setQuantity(q => Math.max(1, q - 1))}><Minus size={16}/></button><span>{quantity}</span><button type="button" aria-label="Increase quantity" disabled={quantity === 20} onClick={() => setQuantity(q => Math.min(20, q + 1))}><Plus size={16}/></button></div><button className="wishlist-toggle" type="button" onClick={() => onToggleWishlist(product.id)} aria-pressed={saved} aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}><Heart size={19} fill={saved ? 'currentColor' : 'none'}/></button></div>
-          <button className="premium-button product-add" type="button" disabled={!variant.inStock} onClick={() => { if (variant.inStock) { onAddToCart(product.id, size, quantity); setAdded(true); } }}>{added ? <Check size={18}/> : <ShoppingBag size={18}/>}<span>{!variant.inStock ? 'Currently unavailable' : added ? 'Added to cart' : 'Add to cart · ' + formatInr(variant.priceInr * quantity)}</span></button>
+          <p className="gp-arrival">Estimated delivery: <time dateTime={arrival.iso}>{arrival.label}</time></p>
+          <div className="gp-order">
+            <div className="quantity-control" role="group" aria-label="Quantity"><button type="button" aria-label="Decrease quantity" disabled={quantity === 1} onClick={() => setQuantity(q => Math.max(1, q - 1))}><Minus size={16}/></button><span>{quantity}</span><button type="button" aria-label="Increase quantity" disabled={quantity === 20} onClick={() => setQuantity(q => Math.min(20, q + 1))}><Plus size={16}/></button></div>
+            <button ref={buy} className="premium-button product-add" type="button" disabled={!variant.inStock} onClick={add}>{added ? <Check size={18}/> : <ShoppingBag size={18}/>}<span>{!variant.inStock ? 'Currently unavailable' : added ? 'Added to cart' : 'Add to cart · ' + formatInr(variant.priceInr * quantity)}</span></button>
+            <button className="wishlist-toggle" type="button" onClick={() => onToggleWishlist(product.id)} aria-pressed={saved} aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}><Heart size={19} fill={saved ? 'currentColor' : 'none'}/></button>
+          </div>
           <button className="premium-button product-add product-buy-now" type="button" disabled={!variant.inStock} onClick={() => onBuyNow(product.id, size, quantity)}><span>Buy now</span><ArrowRight size={18}/></button>
-          <p className="gp-note">Secure checkout with UPI, cards and more through Razorpay.</p>
         </div>
-        <div className="gp-reveal">
-          <h2>About this artwork</h2>
-          <p className="product-description">{product.description}</p>
-          <h2>Material</h2>
-          <dl className="gp-facts">
-            {product.zodiacSign && <div><dt>Subject</dt><dd>{product.zodiacSign}</dd></div>}
-            <div><dt>Size</dt><dd>{listed.inches} ({variant.dimensionsCm})</dd></div>
-            {product.paperSpec.split(' · ').map((fact, i) => <div key={fact}><dt>{['Canvas', 'Sides', 'Hanging'][i] ?? 'Detail'}</dt><dd>{fact}</dd></div>)}
-          </dl>
-          <div className="product-reassurance"><span><Truck size={18}/> Delivery included across India</span><span><PackageCheck size={18}/> Arrives ready to hang</span></div>
-          <details><summary>Shipping &amp; care</summary><p>We aim to dispatch within 2 business days of order confirmation. Dust gently with a dry, soft cloth. Avoid moisture and prolonged direct sunlight.</p><a href="/shipping-policy">Read our shipping policy <ArrowRight size={14}/></a></details>
-          <details><summary>Damage &amp; replacement</summary><p>If your canvas arrives damaged or defective, contact us within 7 days of delivery. Eligible damage or defects qualify for a replacement or refund.</p><a href="/refund-policy">Read our refund policy <ArrowRight size={14}/></a></details>
+        <div className="gp-details gp-reveal">
+          <details><summary>The artwork</summary><p className="product-description">{product.description}</p></details>
+          <details><summary>Canvas and sizes</summary>
+            <ul>{product.paperSpec.split(' · ').map(fact => <li key={fact}>{fact}</li>)}</ul>
+            <table><thead><tr><th scope="col">Size</th><th scope="col">Centimetres</th></tr></thead><tbody>{sizes.map(key => { const d = dimensions(key, product.canvasFamily); return <tr key={key}><td>{d.inches}</td><td>{d.cm}</td></tr>; })}</tbody></table>
+            <p>Above a sofa or console, art about two thirds as wide as the furniture usually looks settled. <a href="/journal/choosing-the-right-canvas-size">How to choose a size</a></p>
+          </details>
+          {vastu && <details><summary>Vastu and tradition</summary><p>{vastu}</p><p>This is traditional belief, shared for interest. It is not a promise of any outcome.</p></details>}
+          <details><summary>Care</summary><p>Dust gently with a dry, soft cloth. Avoid moisture and prolonged direct sunlight.</p></details>
+          <details><summary>Shipping and returns</summary><p>We aim to dispatch within 2 business days of order confirmation. Delivery is included across serviceable locations in India, and the date above is an estimate. <a href="/shipping-policy">Shipping policy</a></p><p>If your canvas arrives damaged or defective, contact us within 7 days of delivery. Eligible damage or defects qualify for a replacement or refund. <a href="/refund-policy">Refund policy</a></p></details>
         </div>
+        <p className="gp-note gp-reveal">Secure checkout through Razorpay. Rooms are illustrative and to approximate scale.</p>
       </section>
     </div>
     <div className="gp-more gp-reveal">
-      {photographs.length > 0 && <section aria-labelledby="photographs-heading">
-        <h2 id="photographs-heading">More views</h2>
-        <div className="gp-photographs">{photographs.map(item => <figure key={item.src}><img src={item.src} alt={product.title + ', ' + item.label.toLowerCase()} loading="lazy" decoding="async" onError={() => setFailedImages(prev => [...prev, item.src])}/><figcaption>{item.label}</figcaption></figure>)}</div>
-        <p className="gp-note">Room previews are illustrative. Please check the selected dimensions for your space.</p>
-      </section>}
-      <section className="related-products" aria-labelledby="related-heading"><h2 id="related-heading">More art to <em>come home to.</em></h2><div className="catalog-grid">{related.map(p => <CanvasProductCard key={p.id} product={p} isWishlisted={wishlistIds.includes(p.id)} onToggleWishlist={onToggleWishlist} onOpenProduct={onSelectProduct} onAddToCart={onAddToCart}/>)}</div></section>
+      <section className="related-products" aria-labelledby="related-heading"><h2 id="related-heading">You may also like</h2><div className="catalog-grid">{related.map(p => <CanvasProductCard key={p.id} product={p} isWishlisted={wishlistIds.includes(p.id)} onToggleWishlist={onToggleWishlist} onOpenProduct={onSelectProduct}/>)}</div></section>
+      {themes.length > 0 && <nav className="theme-links" aria-label="Collections with this artwork">{themes.map(theme => <a key={theme.slug} href={'/collections/' + theme.slug}>{theme.name}</a>)}</nav>}
     </div>
-    <div className="product-sticky-bar gp-reveal">
+    <div className="product-sticky-bar" data-on={barOn || undefined} inert={!barOn}>
       <div className="product-sticky-price"><span>{formatInr(variant.priceInr * quantity)}</span><small>{listed.inches}</small></div>
-      <button type="button" disabled={!variant.inStock} onClick={() => onAddToCart(product.id, size, quantity)}>{variant.inStock ? 'Add to cart' : 'Unavailable'}</button>
+      <button type="button" disabled={!variant.inStock} onClick={add}>{variant.inStock ? 'Add to cart' : 'Unavailable'}</button>
     </div>
   </div>;
 }

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type Ref } from 'react';
 import gsap from 'gsap';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { CanvasStage } from './canvasEngine';
-import { closeView, flightPose, LIMITS, printedSize, ROOM, roomView, smooth, TIMING, type Pose, type Region } from './flight';
+import { flightPose, printedSize, TILT, TIMING, type Pose, type Region } from './flight';
+import { between, detailView, hangIn, roomImage, slidesFor, turnView } from './rooms';
 import { measureOrigin, type CanvasOrigin } from './origin';
 
 export interface StageHandle { leave: () => Promise<void> }
@@ -11,9 +13,13 @@ interface ProductStageProps {
   imageUrl: string;
   title: string;
   family: string;
-  /** Listed size in centimetres. */
+  category: string;
+  /** Size on show, centimetres, and the 24 × 36 (or 36 × 36) the rooms are composed around. */
   nominal: { width: number; height: number };
-  view: 'close' | 'room';
+  reference: { width: number; height: number };
+  /** Photographs that stand in for the two 3D views when WebGL is not available. */
+  angleUrl?: string;
+  closeupUrl?: string;
   origin: CanvasOrigin | null;
   /** 'open' flies in over the page behind; 'swap' flies in from another product; undefined is a direct visit. */
   arrive?: 'open' | 'swap';
@@ -22,54 +28,89 @@ interface ProductStageProps {
 export const loadEngine = () => import('./canvasEngine');
 /** The product view. Its `.gp-wall` and `.gp-reveal` children take part in the sequence. */
 const pageOf = (stage: HTMLElement) => stage.closest<HTMLElement>('.gp')!;
+/** Exact width of one slide; clientWidth is rounded, which would leave the canvas a hair off its wall. */
+const slideWidth = (rail: HTMLElement) => rail.getBoundingClientRect().width || 1;
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const within = <T,>(work: Promise<T>, ms: number) => Promise.race([work, new Promise<null>(resolve => window.setTimeout(() => resolve(null), ms))]);
+const turnsAway = (yaw: number) => ((yaw + 180) % 360 + 360) % 360 - 180;
 
 /**
- * The wall a product hangs on. One component serves every artwork: it flies the clicked canvas to the wall, lets it be
- * turned by hand, re-cuts it when the size changes and steps back to show it in a room. Without WebGL the same layout
- * shows the flat artwork, and nothing on the page depends on the 3D view having loaded.
+ * The product gallery. Six places, one canvas: rooms scroll past natively underneath while a single 3D canvas, drawn on a
+ * layer above them, hangs in each, lifts off with the swipe and settles on the next wall. Everything is derived from the
+ * scroll position, so touch, trackpad, mouse, keyboard and buttons all drive the same movement. Without WebGL each room
+ * shows the flat artwork and the two 3D views fall back to photographs.
  */
-export function ProductStage({ handle, imageUrl, title, family, nominal, view, origin, arrive }: ProductStageProps) {
+export function ProductStage({ handle, imageUrl, title, family, category, nominal, reference, angleUrl, closeupUrl, origin, arrive }: ProductStageProps) {
+  const [slides] = useState(() => slidesFor(category));
   const layer = useRef<HTMLDivElement>(null);
   const region = useRef<HTMLDivElement>(null);
-  const flat = useRef<HTMLImageElement>(null);
-  const room = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLDivElement>(null);
   const engine = useRef<CanvasStage | null>(null);
   const [live, setLive] = useState(false);
+  /** The other rooms are fetched once the first one is up. */
+  const [settled, setSettled] = useState(!arrive);
+  const [index, setIndex] = useState(0);
   const ratio = useRef(family === 'landscape' ? 1.5 : family === 'square' ? 1 : .715);
+  const pixels = useRef(family === 'square' ? 942 : 860);
   const target = useCallback(() => printedSize(ratio.current, nominal.width, nominal.height), [nominal.width, nominal.height]);
-  const state = useRef({ ...target(), back: 0, lift: 0, yaw: 0, pitch: 0, flying: 1, shadow: 1 });
+  const state = useRef({ ...target(), yaw: 0, pitch: 0, flying: 1 });
   const flight = useRef<{ start: () => Pose; timeline?: gsap.core.Timeline } | null>(null);
   const frame = useRef(0);
-  const drag = useRef<{ id: number; x: number; y: number; yaw: number; pitch: number } | null>(null);
+  const resting = useRef(0);
+  const drag = useRef<{ id: number; x: number; y: number; yaw: number; pitch: number; speed: number; time: number } | null>(null);
+  const pull = useRef<{ id: number; x: number; from: number; moved: boolean; speed: number; last: number; time: number } | null>(null);
+  const glide = useRef<gsap.core.Tween | null>(null);
 
-  const regionBox = useCallback((): Region => {
-    const outer = layer.current!.getBoundingClientRect(), box = region.current!.getBoundingClientRect();
-    return { left: box.left - outer.left, top: box.top - outer.top, width: box.width, height: box.height };
-  }, []);
+  const stageBox = useCallback((): Region => ({ left: 0, top: 0, width: region.current!.clientWidth, height: region.current!.clientHeight }), []);
+  const fullHeight = useCallback(() => printedSize(ratio.current, reference.width, reference.height).height, [reference.width, reference.height]);
 
-  /** Everything visible is derived from `state`, so the 3D canvas and the photographed room can never drift apart. */
-  const paint = useCallback(() => {
+  /** Where the canvas is for a given place in the gallery. Everything visible comes from here. */
+  const poseAt = useCallback((place: number): Pose => {
+    const box = stageBox(), s = state.current, density = Math.min(window.devicePixelRatio || 1, 3);
+    const view = (i: number): Pose => {
+      const slide = slides[i];
+      if (slide.kind === 'room') return hangIn(slide, box, s.height, fullHeight()).pose;
+      const full = printedSize(ratio.current, reference.width, reference.height);
+      if (slide.kind === 'detail') { const pose = detailView(box, full.width, full.height, pixels.current, density); return { ...pose, scale: pose.scale * full.height / s.height }; }
+      const pose = turnView(box, full.width, full.height, pixels.current, density);
+      // Alone, every size is shown equally large; the hand turns it on top of its resting angle.
+      return { ...pose, scale: pose.scale * full.height / s.height, yaw: pose.yaw + s.yaw, pitch: pose.pitch + s.pitch };
+    };
+    const near = Math.round(place), settled = Math.abs(place - near) < .0015, i = Math.min(slides.length - 1, Math.max(0, settled ? near : Math.floor(place))), f = place - i;
+    return settled || i === slides.length - 1 ? view(i) : between(view(i), view(i + 1), f, box.width, i % 2 ? 1 : -1, calm());
+  }, [slides, stageBox, fullHeight, reference.width, reference.height]);
+
+  const place = () => track.current ? Math.max(0, track.current.scrollLeft / slideWidth(track.current)) : 0;
+
+  const paint = useCallback((rest = false) => {
     frame.current = 0;
-    if (!layer.current || !region.current) return;
-    const s = state.current, box = regionBox();
-    const near = closeView(box, s.width, s.height), far = roomView(box, s.height);
-    const scale = near.scale * (far.scale / near.scale) ** s.back;
-    const mounted: Pose = { x: near.x + (far.x - near.x) * s.back, y: near.y + (far.y - near.y) * s.back, scale, lift: s.lift, yaw: s.yaw, pitch: s.pitch, roll: 0, shadow: s.shadow };
+    if (!layer.current || !region.current || !track.current || !region.current.clientWidth) return;
+    const s = state.current, at = place(), mounted = poseAt(at);
     const pose = flight.current && s.flying < 1 ? flightPose(s.flying, flight.current.start(), mounted, { width: innerWidth, height: innerHeight }) : mounted;
-    engine.current?.draw(pose, s.height);
-    if (flat.current) Object.assign(flat.current.style, { width: `${s.width * scale}px`, height: `${s.height * scale}px`, left: `${mounted.x - box.left}px`, top: `${mounted.y - box.top}px` });
-    if (room.current) {
-      // The photograph is laid out at its furthest scale, then zoomed with the camera. It gives way to bare plaster up close.
-      room.current.style.opacity = String(smooth(.35, .95, s.back));
-      room.current.style.width = `${ROOM.width * far.scale}px`;
-      const left = mounted.x - ROOM.consoleX * ROOM.width * scale;
-      const top = mounted.y + (ROOM.gap + s.height / 2) * scale - ROOM.tableTop * ROOM.height * scale;
-      room.current.style.transform = `translate(${left}px, ${top}px) scale(${scale / far.scale})`;
-    }
-  }, [regionBox]);
-  const schedule = useCallback(() => { if (!frame.current) frame.current = requestAnimationFrame(paint); }, [paint]);
+    const detail = slides.findIndex(slide => slide.kind === 'detail');
+    engine.current?.draw(pose, s.height, s.flying < 1 ? 0 : Math.max(0, 1 - Math.abs(at - detail)), rest);
+    const near = Math.round(at);
+    setIndex(was => was === near ? was : near);
+  }, [poseAt, slides]);
+  const schedule = useCallback(() => {
+    if (!frame.current) frame.current = requestAnimationFrame(() => paint());
+    window.clearTimeout(resting.current);
+    resting.current = window.setTimeout(() => paint(true), 180);
+  }, [paint]);
+
+  /** Lays the photographs, and the flat artworks that hang in them until the 3D canvas is ready. */
+  const layout = useCallback(() => {
+    if (!region.current || !track.current || !region.current.clientWidth) return;
+    const box = stageBox(), s = state.current;
+    slides.forEach((slide, i) => {
+      const element = track.current!.children[i] as HTMLElement | undefined;
+      if (!element || slide.kind !== 'room') return;
+      const { image, pose } = hangIn(slide, box, s.height, fullHeight()), photo = element.querySelector<HTMLElement>('.gv-room'), flat = element.querySelector<HTMLElement>('.gv-flat');
+      if (photo) Object.assign(photo.style, { left: `${image.left}px`, top: `${image.top}px`, width: `${image.width}px`, height: `${image.height}px` });
+      if (flat) Object.assign(flat.style, { left: `${pose.x}px`, top: `${pose.y}px`, width: `${s.width * pose.scale}px`, height: `${s.height * pose.scale}px` });
+    });
+    if (layer.current && engine.current) engine.current.resize({ stage: box, surface: { width: layer.current.clientWidth, height: layer.current.clientHeight } });
+  }, [slides, stageBox, fullHeight]);
 
   const startPose = useCallback((opening = false): Pose | null => {
     const box = origin && (measureOrigin(origin) ?? (opening ? origin.start : null));
@@ -81,12 +122,12 @@ export function ProductStage({ handle, imageUrl, title, family, nominal, view, o
   // Opening
   useLayoutEffect(() => {
     let cancelled = false;
-    const page = pageOf(layer.current!), wall = page.querySelector('.gp-wall'), details = page.querySelectorAll('.gp-reveal');
+    const page = pageOf(layer.current!), wall = page.querySelector('.gp-wall'), details = page.querySelectorAll('.gp-reveal'), rooms = region.current!;
     const arriving = Boolean(origin && arrive) && !calm();
-    if (arriving) { if (arrive === 'open') gsap.set(wall, { opacity: 0 }); gsap.set(details, { autoAlpha: 0, y: 14 }); page.setAttribute('data-arriving', ''); }
-    const settle = () => { page.removeAttribute('data-arriving'); flight.current = null; state.current.flying = 1; };
-    const show = () => { if (!arriving) return; gsap.to(wall, { opacity: 1, duration: .35 }); gsap.to(details, { autoAlpha: 1, y: 0, duration: .4, stagger: .03, clearProps: 'all' }); settle(); };
-    paint();
+    if (arriving) { gsap.set([rooms, ...(arrive === 'open' ? [wall] : [])], { opacity: 0 }); gsap.set(details, { autoAlpha: 0, y: 14 }); page.setAttribute('data-arriving', ''); }
+    const settle = () => { page.removeAttribute('data-arriving'); flight.current = null; state.current.flying = 1; layout(); paint(); setSettled(true); };
+    const show = () => { if (!arriving) return; gsap.to([wall, rooms], { opacity: 1, duration: .35, clearProps: 'opacity' }); gsap.to(details, { autoAlpha: 1, y: 0, duration: .4, stagger: .03, clearProps: 'all' }); settle(); };
+    layout();
 
     void (async () => {
       const ready = loadEngine().then(async module => ({ module, texture: await module.loadArtwork(imageUrl) }));
@@ -95,13 +136,15 @@ export function ProductStage({ handle, imageUrl, title, family, nominal, view, o
       if (cancelled) return;
       const late = !loaded;
       if (late) { show(); loaded = await ready.catch(() => null); }
-      if (cancelled || !loaded || !layer.current) return; // no WebGL: the flat artwork stays
+      if (cancelled || !loaded || !layer.current) return; // no WebGL: the flat artworks stay
       try {
         const image = loaded.texture.image as HTMLImageElement;
         ratio.current = image.naturalWidth / image.naturalHeight;
+        pixels.current = Math.max(image.naturalWidth, image.naturalHeight);
         Object.assign(state.current, target());
         engine.current = new loaded.module.CanvasStage(layer.current, loaded.texture, state.current.width, state.current.height, () => { engine.current?.dispose(); engine.current = null; setLive(false); });
       } catch { show(); return; }
+      layout();
       setLive(true);
       const s = state.current, from = arriving && !late ? startPose(true) : null;
       if (from && origin) {
@@ -112,12 +155,11 @@ export function ProductStage({ handle, imageUrl, title, family, nominal, view, o
         flight.current.timeline = gsap.timeline({ onUpdate: schedule, onComplete: () => { settle(); schedule(); } })
           .to(s, { flying: 1, duration: TIMING.flight, ease: 'sine.inOut' }, 0)
           .to(wall, { opacity: 1, duration: .7, ease: 'power2.inOut' }, .08)
+          .to(rooms, { opacity: 1, duration: 1.1, ease: 'power2.inOut', clearProps: 'opacity' }, .55)
           .to(details, { autoAlpha: 1, y: 0, duration: TIMING.reveal, ease: 'power2.out', stagger: { amount: .35 }, clearProps: 'all' }, TIMING.details);
       } else {
         if (arriving && !late) show();
-        paint();
-        // Arriving by link: one slow quarter-turn to show the canvas is solid, then rest.
-        if (!calm()) gsap.fromTo(s, { yaw: 0, lift: 0 }, { keyframes: [{ yaw: -30, lift: 26, duration: 1.1, ease: 'sine.inOut' }, { yaw: 0, lift: 0, duration: 1.3, ease: 'sine.inOut' }], delay: .35, onUpdate: schedule });
+        schedule();
       }
     })();
 
@@ -125,17 +167,18 @@ export function ProductStage({ handle, imageUrl, title, family, nominal, view, o
     const hurry = () => flight.current?.timeline?.timeScale(7);
     const events = ['pointerdown', 'wheel', 'keydown'] as const;
     const armed = window.setTimeout(() => events.forEach(name => window.addEventListener(name, hurry, { passive: true })), 250);
-    const observer = new ResizeObserver(() => { engine.current?.resize(); schedule(); });
+    const observer = new ResizeObserver(() => { const keep = Math.round(place()); layout(); if (!pull.current && !glide.current && track.current && Math.abs(place() - keep) > .002) track.current.scrollLeft = keep * slideWidth(track.current); paint(); });
     observer.observe(layer.current!); observer.observe(region.current!);
     return () => {
       cancelled = true;
-      window.clearTimeout(armed);
+      window.clearTimeout(armed); window.clearTimeout(resting.current);
       events.forEach(name => window.removeEventListener(name, hurry));
       observer.disconnect();
       cancelAnimationFrame(frame.current); frame.current = 0;
       flight.current?.timeline?.kill(); flight.current = null;
-      gsap.killTweensOf(state.current); gsap.killTweensOf([wall, ...details]);
-      gsap.set([wall, ...details], { clearProps: 'all' });
+      glide.current?.kill();
+      gsap.killTweensOf(state.current); gsap.killTweensOf([wall, rooms, ...details]);
+      gsap.set([wall, rooms, ...details], { clearProps: 'all' });
       page.removeAttribute('data-arriving');
       engine.current?.dispose(); engine.current = null;
       if (origin) { origin.element.style.visibility = ''; }
@@ -148,71 +191,144 @@ export function ProductStage({ handle, imageUrl, title, family, nominal, view, o
     const size = target(), s = state.current;
     engine.current?.setSize(size.width, size.height);
     if (Math.abs(size.height - s.height) < .01) { schedule(); return; }
-    gsap.to(s, { ...size, duration: calm() ? 0 : TIMING.resize, ease: 'power3.inOut', onUpdate: schedule, overwrite: 'auto' });
-  }, [target, schedule]);
+    gsap.to(s, { width: size.width, height: size.height, duration: calm() ? 0 : TIMING.resize, ease: 'power3.inOut', onUpdate: () => { if (!engine.current) layout(); schedule(); }, overwrite: 'auto' });
+  }, [target, schedule, layout]);
 
-  // Stepping back into the room, or up to the canvas.
-  useEffect(() => {
-    gsap.to(state.current, { back: view === 'room' ? 1 : 0, duration: calm() ? 0 : TIMING.view, ease: 'power2.inOut', onUpdate: schedule, overwrite: 'auto' });
-  }, [view, schedule]);
-
-  // Closing: the same path in reverse, back to wherever the canvas hangs now.
+  // Closing: the same path in reverse, from whichever room the canvas is in, back to wherever it hangs now.
   useImperativeHandle(handle, () => ({
     leave: () => new Promise<void>(resolve => {
       const stage = layer.current, page = stage && pageOf(stage), s = state.current;
       const wall = page?.querySelector('.gp-wall'), details = page?.querySelectorAll('.gp-reveal');
       if (!page || !stage || !wall || calm()) { resolve(); return; }
-      flight.current?.timeline?.kill();
+      flight.current?.timeline?.kill(); glide.current?.kill();
       page.setAttribute('data-leaving', '');
+      layout();
       const onScreen = stage.getBoundingClientRect().top > -innerHeight * .5;
       const home = engine.current && onScreen ? startPose() : null;
       if (!home) { gsap.to(page, { opacity: 0, duration: .35, onComplete: resolve }); return; }
       gsap.killTweensOf(s);
+      s.yaw = turnsAway(s.yaw);
       let latest = home;
       flight.current = { start: () => (latest = startPose() ?? latest) }; // the carousel keeps turning, so keep looking
       gsap.timeline({ onUpdate: schedule, onComplete: () => { if (origin) origin.element.style.visibility = ''; resolve(); } })
         .to(details ?? [], { opacity: 0, duration: .22 }, 0)
-        .to(s, { flying: 0, yaw: 0, pitch: 0, lift: 0, back: 0, duration: TIMING.close, ease: 'sine.inOut' }, 0)
+        .to(s, { flying: 0, yaw: 0, pitch: 0, duration: TIMING.close, ease: 'sine.inOut' }, 0)
+        .to(region.current, { opacity: 0, duration: .5, ease: 'power1.inOut' }, .12)
         .to(wall, { opacity: 0, duration: .55, ease: 'power1.inOut' }, TIMING.close - .6);
     }),
-  }), [origin, schedule, startPose]);
+  }), [origin, schedule, startPose, layout]);
 
-  const rest = () => gsap.to(state.current, { yaw: 0, pitch: 0, lift: 0, duration: 1.5, delay: .9, ease: 'power2.inOut', onUpdate: schedule, overwrite: 'auto' });
-  const turnTo = (yaw: number, pitch: number) => {
-    const limit = (value: number, most: number) => most * Math.tanh(value / most); // eases into the end stops
-    gsap.to(state.current, { yaw: limit(yaw, LIMITS.yaw), pitch: limit(pitch, LIMITS.pitch), lift: 14, duration: .3, ease: 'power2.out', onUpdate: schedule, overwrite: 'auto' });
+  /* ---- Moving between rooms ---- */
+  const go = useCallback((next: number, speed = 1) => {
+    const rail = track.current;
+    if (!rail) return;
+    const left = Math.min(slides.length - 1, Math.max(0, next)) * slideWidth(rail);
+    glide.current?.kill();
+    if (calm()) { rail.scrollLeft = left; return; }
+    rail.style.scrollSnapType = 'none';
+    const done = () => { rail.style.scrollSnapType = ''; glide.current = null; };
+    glide.current = gsap.to(rail, { scrollLeft: left, duration: TIMING.slide * speed, ease: speed < 1 ? 'power2.out' : 'power2.inOut', onComplete: done, onInterrupt: done });
+  }, [slides.length]);
+  // A finger or trackpad always wins over a running animation. Sideways wheel movement belongs to the gallery, not the page.
+  useEffect(() => {
+    const rail = track.current!;
+    const stop = () => glide.current?.kill();
+    const wheel = (event: WheelEvent) => { if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) { event.stopPropagation(); stop(); } };
+    rail.addEventListener('touchstart', stop, { passive: true });
+    rail.addEventListener('wheel', wheel, { passive: true });
+    return () => { rail.removeEventListener('touchstart', stop); rail.removeEventListener('wheel', wheel); };
+  }, []);
+
+  const railDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'mouse' || event.button !== 0 || flight.current) return;
+    glide.current?.kill();
+    pull.current = { id: event.pointerId, x: event.clientX, from: event.currentTarget.scrollLeft, moved: false, speed: 0, last: event.clientX, time: performance.now() };
   };
-  const release = (event: PointerEvent) => { if (drag.current?.id === event.pointerId) { drag.current = null; region.current?.removeAttribute('data-turning'); rest(); } };
-  const keys = (event: KeyboardEvent) => {
-    const step = ({ ArrowLeft: [-18, 0], ArrowRight: [18, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] } as Record<string, [number, number]>)[event.key];
+  const railMove = (event: PointerEvent<HTMLDivElement>) => {
+    const from = pull.current;
+    if (!from || from.id !== event.pointerId) return;
+    const dx = event.clientX - from.x, rail = event.currentTarget;
+    if (!from.moved) { if (Math.abs(dx) < 5) return; from.moved = true; rail.setPointerCapture(event.pointerId); rail.style.scrollSnapType = 'none'; rail.setAttribute('data-pulling', ''); }
+    const now = performance.now();
+    from.speed = from.speed * .6 + (event.clientX - from.last) / Math.max(1, now - from.time) * .4; from.last = event.clientX; from.time = now;
+    rail.scrollLeft = from.from - dx;
+  };
+  const railUp = (event: PointerEvent<HTMLDivElement>) => {
+    const from = pull.current, rail = event.currentTarget;
+    if (!from || from.id !== event.pointerId) return;
+    pull.current = null; rail.removeAttribute('data-pulling');
+    if (!from.moved) return;
+    const start = Math.round(from.from / slideWidth(rail)), now = rail.scrollLeft / slideWidth(rail);
+    const aim = performance.now() - from.time < 90 && Math.abs(from.speed) > .35 ? start - Math.sign(from.speed) : Math.round(now);
+    go(Math.min(start + 1, Math.max(start - 1, aim)), .6);
+  };
+
+  /* ---- Turning the canvas by hand ---- */
+  const spin = (yaw: number, pitch: number, duration: number, ease = 'power3.out') => gsap.to(state.current, { yaw, pitch: Math.max(-TILT, Math.min(TILT, pitch)), duration: calm() ? 0 : duration, ease, onUpdate: schedule, onComplete: schedule, overwrite: 'auto' });
+  const turnDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (!engine.current || !event.isPrimary || event.button !== 0 || flight.current) return;
+    event.stopPropagation();
+    gsap.killTweensOf(state.current);
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, yaw: state.current.yaw, pitch: state.current.pitch, speed: 0, time: performance.now() };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.currentTarget.setAttribute('data-turning', '');
+  };
+  const turnMove = (event: PointerEvent<HTMLDivElement>) => {
+    const from = drag.current;
+    if (!from || from.id !== event.pointerId) return;
+    event.stopPropagation();
+    const reach = Math.min(460, event.currentTarget.clientWidth), before = state.current.yaw, now = performance.now();
+    const yaw = from.yaw + (event.clientX - from.x) / reach * 200;
+    // A finger moving up or down is scrolling the page, so only a mouse or pen tilts the canvas.
+    const pitch = event.pointerType === 'touch' ? from.pitch : from.pitch + (event.clientY - from.y) / reach * 60;
+    from.speed = from.speed * .6 + (yaw - before) / Math.max(1, now - from.time) * .4; from.time = now;
+    state.current.yaw = yaw; state.current.pitch = Math.max(-TILT, Math.min(TILT, pitch));
+    schedule();
+  };
+  const turnUp = (event: PointerEvent<HTMLDivElement>) => {
+    const from = drag.current;
+    if (!from || from.id !== event.pointerId) return;
+    event.stopPropagation();
+    drag.current = null; event.currentTarget.removeAttribute('data-turning');
+    const speed = performance.now() - from.time < 90 ? Math.max(-1.4, Math.min(1.4, from.speed)) : 0;
+    spin(state.current.yaw + speed * 260, state.current.pitch * .35, Math.abs(speed) > .05 ? 1.5 : .6);
+  };
+  const turnKeys = (event: KeyboardEvent) => {
+    const step = ({ ArrowLeft: -30, ArrowRight: 30 } as Record<string, number>)[event.key];
     if (!step || !engine.current) return;
+    event.preventDefault(); event.stopPropagation();
+    spin(Math.round((state.current.yaw + step) / 30) * 30, 0, .45);
+  };
+  const railKeys = (event: KeyboardEvent) => {
+    const step = ({ ArrowLeft: -1, ArrowRight: 1 } as Record<string, number>)[event.key];
+    if (!step) return;
     event.preventDefault();
-    turnTo(state.current.yaw + step[0], state.current.pitch + step[1]);
-    rest();
+    go(Math.round(place()) + step);
   };
 
+  const current = slides[index], last = slides.length - 1;
   return <>
-    <div className="gp-scene" aria-hidden="true"><div className="gp-photo" ref={room}><img src="/assets/intro/wall-centered.webp" alt="" decoding="async" /></div></div>
-    <div className="gp-region" ref={region} data-live={live || undefined} tabIndex={live ? 0 : undefined} role={live ? 'application' : undefined}
-      aria-label={live ? `3D view of ${title}. Use the arrow keys to turn it.` : undefined}
-      onKeyDown={keys}
-      onPointerDown={event => {
-        if (!engine.current || !event.isPrimary || event.button !== 0 || flight.current) return;
-        drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, yaw: state.current.yaw, pitch: state.current.pitch };
-        event.currentTarget.setPointerCapture(event.pointerId);
-      }}
-      onPointerMove={event => {
-        const from = drag.current;
-        if (!from || from.id !== event.pointerId) return;
-        const dx = event.clientX - from.x, dy = event.clientY - from.y;
-        if (Math.hypot(dx, dy) < 4) return;
-        event.currentTarget.setAttribute('data-turning', '');
-        const reach = Math.min(420, event.currentTarget.clientWidth);
-        turnTo(from.yaw + dx / reach * 150, from.pitch + dy / reach * 80);
-      }}
-      onPointerUp={release} onPointerCancel={release}>
-      <img className="gp-flat" ref={flat} src={imageUrl} alt={title} fetchPriority="high" decoding="async" draggable={false}
-        onLoad={event => { const image = event.currentTarget; if (!image.naturalHeight || engine.current) return; ratio.current = image.naturalWidth / image.naturalHeight; Object.assign(state.current, target()); schedule(); }} />
+    <div className="gv" ref={region} data-live={live || undefined} role="group" aria-roledescription="carousel" aria-label={`${title} in different rooms`}>
+      <div className="gv-track" ref={track} tabIndex={0} aria-label="Rooms. Use the left and right arrow keys to move between them." role="group"
+        onScroll={schedule} onKeyDown={railKeys} onPointerDown={railDown} onPointerMove={railMove} onPointerUp={railUp} onPointerCancel={railUp}>
+        {slides.map((slide, i) => <div key={slide.id} className="gv-slide" data-kind={slide.kind} data-room={slide.id} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${slides.length}: ${slide.label}`} aria-hidden={i !== index || undefined}>
+          {slide.kind === 'room' ? <>
+            {(i === 0 || settled) && <picture><source type="image/avif" srcSet={roomImage(slide.id, 'avif')} /><img className="gv-room" ref={node => { if (node && !node.style.width) layout(); }} src={roomImage(slide.id, 'webp')} alt="" decoding="async" fetchPriority={i === 0 ? 'high' : 'low'} draggable={false} /></picture>}
+            <img className="gv-flat" src={imageUrl} alt={`${title}, ${slide.alt}`} decoding="async" fetchPriority={i === 0 ? 'high' : 'auto'} draggable={false}
+              onLoad={i ? undefined : event => { const image = event.currentTarget; if (!image.naturalHeight || engine.current) return; ratio.current = image.naturalWidth / image.naturalHeight; Object.assign(state.current, target()); layout(); }} />
+          </> : slide.kind === 'turn' ? <>
+            {!live && settled && angleUrl && <img className="gv-still" src={angleUrl} alt={`${title}, seen from an angle`} loading="lazy" decoding="async" draggable={false} />}
+            {live && <div className="gv-turn" tabIndex={i === index ? 0 : -1} role="application" aria-label={`3D view of ${title}. Drag, or use the left and right arrow keys, to turn it all the way round.`}
+              onPointerDown={turnDown} onPointerMove={turnMove} onPointerUp={turnUp} onPointerCancel={turnUp} onKeyDown={turnKeys} />}
+          </> : !live && settled && closeupUrl && <img className="gv-still" src={closeupUrl} alt={`${title}, corner and wrapped edge`} loading="lazy" decoding="async" draggable={false} />}
+        </div>)}
+      </div>
+      <div className="gv-foot gp-reveal">
+        <button type="button" className="gv-step" aria-label="Previous view" disabled={index === 0} onClick={() => go(index - 1)}><ChevronLeft size={20} aria-hidden="true" /></button>
+        <div className="gv-dots">{slides.map((slide, i) => <button key={slide.id} type="button" aria-label={`${slide.label}, ${i + 1} of ${slides.length}`} aria-current={i === index || undefined} onClick={() => go(i)}><i aria-hidden="true" /></button>)}</div>
+        <button type="button" className="gv-step" aria-label="Next view" disabled={index === last} onClick={() => go(index + 1)}><ChevronRight size={20} aria-hidden="true" /></button>
+        <p aria-live="polite">{current.kind === 'turn' ? (live ? 'Drag to rotate' : 'Canvas profile') : current.kind === 'detail' ? 'Wrapped edge' : ''}</p>
+      </div>
     </div>
     <div className="gp-layer" ref={layer} aria-hidden="true" />
   </>;

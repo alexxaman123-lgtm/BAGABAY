@@ -135,10 +135,6 @@ export function ShopCatalogModal({
                     onClose();
                     onSelectProduct?.(p);
                   }}
-                  onAddToCart={(productId, size, qty) => {
-                    onAddToCart(productId, size, qty);
-                    onClose();
-                  }}
                 />
               ))}
             </div>

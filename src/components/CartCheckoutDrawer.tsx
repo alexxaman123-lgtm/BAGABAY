@@ -1,4 +1,6 @@
 import { canvas3q } from '../utils/mockups';
+import { displayName } from '../catalog/editorial';
+import { estimatedDelivery } from '../utils/delivery';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
@@ -472,8 +474,8 @@ export function CartCheckoutDrawer({
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <h3 className="text-xs sm:text-[13px] font-bold uppercase tracking-wide text-[#F7F2E9] leading-snug line-clamp-2">
-                              {item.title}
+                            <h3 className="text-[15px] font-semibold text-[#F7F2E9] leading-snug line-clamp-2">
+                              {prod ? displayName(prod) : item.title}
                             </h3>
                             <p className="text-xs text-[#F7F2E9]/55 mt-0.5">
                               {item.variantLabel ?? PRINT_SIZE_SPECS[item.size]?.label ?? item.size}
@@ -613,7 +615,7 @@ export function CartCheckoutDrawer({
               <div className="bg-[#18181E] border border-[#F7F2E9]/10 rounded-[12px] px-3.5 py-2.5 flex items-center justify-between text-xs">
                 <span className="text-[#F7F2E9]/75">
                   {totalUnits} {totalUnits === 1 ? 'canvas' : 'canvases'} ·{' '}
-                  Delivery included
+                  Delivery included · Estimated delivery: {estimatedDelivery().label}
                 </span>
                 <span className="font-bold text-[#D8BE91] tabular-nums">
                   {formatInr(breakdown.totalInr)}
@@ -794,6 +796,7 @@ export function CartCheckoutDrawer({
             <div className="px-4 sm:px-5 py-3.5 space-y-3">
               {/* Collapsible Estimated Total Row */}
               <div>
+                {step === 'bag' && <p className="pb-2 text-xs text-[#F7F2E9]/75">Estimated delivery: {estimatedDelivery().label}</p>}
                 <button
                   type="button"
                   onClick={() => setTotalsExpanded((prev) => !prev)}

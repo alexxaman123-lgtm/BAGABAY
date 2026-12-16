@@ -4,7 +4,10 @@ import { test } from 'node:test';
 import worker from './index.ts';
 import { readCatalog, initializeDatabase, writeCatalogOverride, refreshOverrideCopy, COPY_REFRESH } from './database.ts';
 import { INFO_PAGES } from '../src/data/legalPages.ts';
-import { scriptJson } from '../src/utils/seo.ts';
+import { productPath, scriptJson } from '../src/utils/seo.ts';
+import { COLLECTIONS } from '../src/data/collections.ts';
+import { ARTICLES } from '../src/data/journal.ts';
+import { displayName } from '../src/catalog/editorial.ts';
 
 class SQLiteBinding {
   constructor() { this.db=new DatabaseSync(':memory:'); }
@@ -29,17 +32,17 @@ test('sitemap follows live active products, includes policies, and excludes priv
   await writeCatalogOverride(env.DB,products[0].id,{...products[0],status:'draft'});
   const response=await get('/sitemap.xml'); const xml=await response.text();
   assert.equal(response.status,200); assert.match(response.headers.get('content-type'),/application\/xml/);
-  assert.equal((xml.match(/<loc>/g)||[]).length,2+Object.keys(INFO_PAGES).length+products.length-1);
-  assert.ok(!xml.includes('/products/'+products[0].slug));
+  assert.equal((xml.match(/<loc>/g)||[]).length,3+Object.keys(INFO_PAGES).length+products.length-1+COLLECTIONS.length+ARTICLES.length);
+  assert.ok(!xml.includes(productPath(products[0])+'<'));
   for (const page of Object.values(INFO_PAGES)) assert.ok(xml.includes('https://bagabay.com'+page.path));
   assert.ok(!xml.includes('/admin')); assert.ok(!xml.includes('/api/'));
 });
 test('product direct links return current D1 price, content, canonical, JSON-LD and image previews before JavaScript',async () => {
   const {env,products,get}=await fixture(); const p=structuredClone(products[0]); p.variants['20x30'].priceInr=1575;
   await writeCatalogOverride(env.DB,p.id,p);
-  const response=await get('/products/'+p.slug+'?utm_source=test'); const html=await response.text();
-  assert.equal(response.status,200); assert.match(html,new RegExp('<h1>'+p.title+'</h1>'));
-  assert.ok(html.includes('href="https://bagabay.com/products/'+p.slug+'"')); assert.ok(!html.includes('utm_source'));
+  const response=await get(productPath(p)+'?utm_source=test'); const html=await response.text();
+  assert.equal(response.status,200); assert.match(html,new RegExp('<h1>'+displayName(p)+'</h1>'));
+  assert.ok(html.includes('href="https://bagabay.com'+productPath(p)+'"')); assert.ok(!html.includes('utm_source'));
   assert.ok(html.includes('"price":1575')); assert.ok(html.includes('"@type":"Product"')); assert.ok(html.includes('"@type":"BreadcrumbList"'));
   assert.ok(html.includes('property="og:image"')); assert.ok(html.includes('id="bb-catalog"'));
   assert.equal((html.match(/<title>/g)||[]).length,1); assert.ok(!html.includes('Old home title'));
@@ -56,7 +59,7 @@ test('unknown and draft products return actual 404 and noindex, while policy ali
 test('HTML and inline data safely escape catalog text and do not execute script tags',async () => {
   const {env,products,get}=await fixture(); const p={...products[0],title:'Art <script>alert(1)</script>',description:'</script><img src=x onerror=alert(1)> $&'};
   await writeCatalogOverride(env.DB,p.id,p);
-  const html=await (await get('/products/'+p.slug)).text();
+  const html=await (await get(productPath(p))).text();
   assert.ok(html.includes('Art &lt;script&gt;')); assert.ok(!html.includes('<script>alert(1)'));
   assert.ok(!scriptJson(p).includes('</script>'));
   assert.ok(html.includes('$&'));
@@ -101,4 +104,20 @@ test('one-time copy refresh brings seed copy in a catalog override up to date an
   await writeCatalogOverride(db,seed.id,{...seed,description:'Our own words about this canvas.'});
   assert.equal(await refreshOverrideCopy(db),0);
   assert.equal((await readCatalog(db)).find(p => p.id===seed.id).description,'Our own words about this canvas.');
+});
+
+test('earlier product addresses redirect once, permanently, and keep their query',async () => {
+  const {products,get}=await fixture();
+  for (const p of products) {
+    const old=await get('/products/'+p.slug+'?utm_source=a');
+    assert.equal(old.status,301,p.slug); assert.equal(old.headers.get('location'),'https://bagabay.com'+productPath(p)+'?utm_source=a');
+    assert.equal((await get(productPath(p))).status,200);
+  }
+});
+test('collections and journal are in the first HTML with their text, links and schema',async () => {
+  const {get}=await fixture();
+  for (const c of COLLECTIONS) { const r=await get('/collections/'+c.slug), html=await r.text(); assert.equal(r.status,200,c.slug); assert.ok(html.includes('<h1>'+c.h1)); assert.ok(html.includes('"ItemList"')); }
+  for (const a of ARTICLES) { const r=await get('/journal/'+a.slug), html=await r.text(); assert.equal(r.status,200,a.slug); assert.ok(html.includes('"@type":"Article"')); assert.ok(html.includes('property="article:published_time"')); assert.ok(html.split('<p>').length>7&&html.includes('<h2>Sources</h2>')); }
+  for (const path of ['/collections/nothing','/journal/nothing','/collections']) assert.equal((await get(path)).status,404,path);
+  const home=await (await get('/')).text(); assert.ok(home.includes('"@type":"WebSite"')&&home.includes('"@type":"Organization"'));
 });

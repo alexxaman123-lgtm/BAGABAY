@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { INITIAL_PRODUCTS } from '../catalog/products';
 import { startingVariant } from '../catalog/canvasOptions';
 import { sizeChoices } from '../catalog/homeSelection';
-import { closeView, flightPose, LIMITS, printedSize, ROOM, roomView, TIMING, type Pose } from './flight';
+import { flightPose, printedSize, TIMING, type Pose } from './flight';
+import { between, detailView, hangIn, slidesFor, turnView, type Room } from './rooms';
 
 const viewport = { width: 1440, height: 900 };
 const start: Pose = { x: 1100, y: 620, scale: 2, lift: 0, yaw: 20, pitch: 0, roll: 0, shadow: 0 };
@@ -22,7 +23,7 @@ test('the canvas turns enough to show its edge, never its back, and moves withou
     const poses = Array.from({ length: 145 }, (_, i) => flightPose(i / 144, from, end, viewport));
     assert.ok(Math.max(...poses.map(p => Math.abs(p.yaw))) > 30, 'shows its side');
     for (let i = 1; i < poses.length; i++) {
-      assert.ok(Math.abs(poses[i].yaw) <= LIMITS.yaw && Math.abs(poses[i].pitch) <= LIMITS.pitch);
+      assert.ok(Math.abs(poses[i].yaw) < 80 && Math.abs(poses[i].pitch) < 25);
       assert.ok(Math.abs(poses[i].yaw - poses[i - 1].yaw) < 4 && Math.hypot(poses[i].x - poses[i - 1].x, poses[i].y - poses[i - 1].y) < 24, 'frame ' + i);
       assert.ok(poses[i].lift >= 0);
     }
@@ -33,18 +34,10 @@ test('the whole sequence is over inside 3.2 seconds', () => {
   assert.ok(TIMING.details + .35 + TIMING.reveal <= 3.2 && TIMING.flight <= 2.6);
 });
 
-test('sizes keep the proportions of the artwork and one scale in the room', () => {
+test('sizes keep the proportions of the artwork', () => {
   for (const ratio of [.715, 1, 1.507]) {
     const size = printedSize(ratio, 91.4, 91.4);
     assert.ok(Math.abs(size.width / size.height - ratio) < 1e-9 && Math.abs(Math.max(size.width, size.height) - 91.4) < 1e-9);
-  }
-  for (const region of [{ left: 0, top: 92, width: 950, height: 808 }, { left: 0, top: 96, width: 390, height: 478 }, { left: 0, top: 92, width: 1700, height: 900 }]) {
-    const small = roomView(region, 30.5), large = roomView(region, 91.4);
-    assert.equal(small.scale, large.scale);
-    assert.ok(ROOM.width * small.scale >= region.width - 1e-6, 'the photograph fills the view');
-    assert.ok(large.y - 45.7 * large.scale > region.top - 100, 'the largest canvas fits');
-    const near = closeView(region, 61, 91.4);
-    assert.ok(91.4 * near.scale < region.height && 61 * near.scale < region.width);
   }
 });
 
@@ -54,5 +47,52 @@ test('every product opens on a price that can be bought, and only real in-stock 
     const choices = sizeChoices(product);
     assert.ok(choices.length > 0);
     assert.equal(choices.flatMap(c => c.variants).length, Object.values(product.variants).filter(v => v.inStock).length);
+  }
+});
+
+const STAGES = [{ width: 390, height: 520 }, { width: 375, height: 480 }, { width: 768, height: 640 }, { width: 900, height: 808 }, { width: 1250, height: 980 }].map(s => ({ left: 0, top: 0, ...s }));
+const ROOMS = ['God Artworks', 'Astrological Artworks'].flatMap(c => slidesFor(c)).filter((s): s is Room => s.kind === 'room');
+
+test('each gallery is six slides: rooms around one turning canvas and one close-up, starting in a room', () => {
+  for (const category of ['God Artworks', 'Religious Artworks', 'Astrological Artworks']) {
+    const slides = slidesFor(category);
+    assert.equal(slides.length, 6);
+    assert.equal(new Set(slides.map(s => s.id)).size, 6);
+    assert.deepEqual(slides.map(s => s.kind), ['room', 'room', 'turn', 'room', 'detail', 'room']);
+  }
+});
+
+test('a larger canvas is larger in the room by exactly its real size, and the photograph always fills the view', () => {
+  for (const stage of STAGES) for (const room of ROOMS) {
+    const small = hangIn(room, stage, 50.8, 91.4), large = hangIn(room, stage, 91.4, 91.4);
+    assert.equal(small.pose.scale, large.pose.scale);
+    assert.deepEqual(small.image, large.image);
+    const { left, top, width, height } = large.image;
+    assert.ok(left <= 1e-6 && top <= 1e-6 && left + width >= stage.width - 1e-6 && top + height >= stage.height - 1e-6, room.id + ' fills ' + stage.width);
+    assert.ok(Math.abs(width / height - room.ratio) < 1e-9, room.id + ' keeps its proportions');
+    const half = 91.4 / 2 * large.pose.scale;
+    assert.ok(large.pose.y - half >= 0 && large.pose.y + half <= stage.height, room.id + ' canvas fits at ' + stage.width);
+    assert.ok(large.pose.y + half <= top + room.base * height + 1e-6, room.id + ' canvas hangs above the furniture');
+  }
+});
+
+test('between two walls the canvas leaves and arrives with the wall it hangs on, without jumps', () => {
+  const stage = STAGES[3], from = hangIn(ROOMS[0], stage, 91.4, 91.4).pose, to = hangIn(ROOMS[1], stage, 91.4, 91.4).pose, e = 1e-4;
+  for (const key of Object.keys(from) as (keyof Pose)[]) {
+    assert.ok(Math.abs(between(from, to, 0, stage.width, 1)[key] - from[key]) < 1e-9);
+    assert.ok(Math.abs(between(from, to, 1, stage.width, 1)[key] - to[key]) < 1e-6, key);
+  }
+  assert.ok(Math.abs((between(from, to, e, stage.width, 1).x - from.x) / (e * stage.width) + 1) < .01, 'leaves at the speed of the wall');
+  const poses = Array.from({ length: 101 }, (_, i) => between(from, to, i / 100, stage.width, 1));
+  assert.ok(Math.max(...poses.map(p => Math.abs(p.yaw))) > 20 && Math.max(...poses.map(p => Math.abs(p.yaw))) < 80);
+  for (let i = 1; i < poses.length; i++) assert.ok(Math.abs(poses[i].x - poses[i - 1].x) < stage.width * .03);
+  assert.ok(Array.from({ length: 101 }, (_, i) => between(from, to, i / 100, stage.width, 1, true)).every(p => Math.abs(p.yaw) < 1e-9 && p.lift === 0), 'stays flat with reduced motion');
+});
+
+test('the turning canvas and the close-up are not enlarged far beyond the pixels the artwork has', () => {
+  for (const stage of STAGES) for (const density of [1, 2, 3]) {
+    const turn = turnView(stage, 61, 91.4, 860, density), near = detailView(stage, 61, 91.4, 860, density);
+    assert.ok(91.4 * turn.scale * density <= 860 * 1.3 + 1e-6);
+    assert.ok(near.scale > turn.scale && near.scale <= turn.scale * 1.85 + 1e-9);
   }
 });

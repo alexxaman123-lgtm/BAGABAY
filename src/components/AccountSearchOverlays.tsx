@@ -1,4 +1,5 @@
 import { startingVariant } from '../catalog/canvasOptions';
+import { artworkAlt, displayName, editorial } from '../catalog/editorial';
 import { canvas3q } from '../utils/mockups';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowUpRight, Heart, Package, Plus, Search, Trash2, X } from 'lucide-react';
@@ -39,6 +40,8 @@ export function SearchOverlay({
     ? products.filter(
         (p) =>
           p.title.toLowerCase().includes(q) ||
+          displayName(p).toLowerCase().includes(q) ||
+          Boolean(editorial(p)?.seoTitle.toLowerCase().includes(q)) ||
           p.zodiacSign.toLowerCase().includes(q) ||
           p.category.toLowerCase().includes(q) ||
           p.subtitle.toLowerCase().includes(q)
@@ -111,7 +114,7 @@ export function SearchOverlay({
                       <div className="w-16 h-16 bg-transparent shrink-0 flex items-center justify-center">
                         <ArtworkImage
                           src={canvas3q(product.imageUrl)}
-                          alt={product.title}
+                          alt={displayName(product)}
                           category={product.category}
                           className="w-full h-full object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.55)]"
                         />
@@ -121,7 +124,7 @@ export function SearchOverlay({
                           {product.zodiacSign}
                         </p>
                         <p className="font-display font-bold text-base sm:text-lg text-[#F7F2E9] group-hover:text-[#D8BE91] truncate">
-                          {product.title}
+                          {displayName(product)}
                         </p>
                         <p className="text-xs font-bold text-[#F7F2E9]/75 tabular-nums">
                           {formatInr(startPrice)}
@@ -148,7 +151,7 @@ export function SearchOverlay({
                           onClose();
                           onSelectProduct(product);
                         }}
-                        aria-label={`View ${product.title}`}
+                        aria-label={`View ${displayName(product)}`}
                         className="w-9 h-9 rounded-lg border border-[#F7F2E9]/25 flex items-center justify-center text-[#F7F2E9] hover:border-[#D8BE91] hover:bg-[#D8BE91] hover:text-[#231F1C] transition-colors"
                       >
                         <ArrowUpRight className="w-4 h-4" />
@@ -331,7 +334,7 @@ export function AccountDrawer({
                       >
                         <ArtworkImage
                           src={canvas3q(product.imageUrl)}
-                          alt={product.title}
+                          alt={displayName(product)}
                           category={product.category}
                           className="w-full h-full object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.55)]"
                         />
@@ -340,7 +343,7 @@ export function AccountDrawer({
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="font-display font-bold text-base text-[#F7F2E9] truncate">
-                              {product.title}
+                              {displayName(product)}
                             </p>
                             <p className="text-xs font-bold text-[#D8BE91] tabular-nums">
                               {formatInr(startPrice)}
@@ -349,7 +352,7 @@ export function AccountDrawer({
                           <button
                             type="button"
                             onClick={() => onToggleWishlist(product.id)}
-                            aria-label={`Remove ${product.title} from wishlist`}
+                            aria-label={`Remove ${displayName(product)} from wishlist`}
                             className="p-1 text-[#F7F2E9]/55 hover:text-[#71342F]"
                           >
                             <Trash2 className="w-4 h-4" />
