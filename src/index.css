@@ -564,17 +564,6 @@ body { background:var(--paper); }
 .intro-hero.go .ib-back { animation:introBack 6.4s cubic-bezier(.4,0,.2,1) both; }
 .intro-hero.go .intro-copy { animation:introCopy 6.4s ease both; }
 @keyframes introIn { 0%{opacity:0;transform:translate3d(0,28px,0)} 8%,56%{opacity:1;transform:none} 74%,100%{opacity:0;transform:translate3d(0,34px,0)} }
-@keyframes introShut { 0%{opacity:0;transform:translate3d(0,28px,0)} 8%,13%{opacity:1;transform:none} 20%{opacity:0;transform:none} 100%{opacity:0;transform:none} }
-@keyframes introBack { 0%,13%{opacity:0;transform:none} 21%,56%{opacity:1;transform:none} 74%,100%{opacity:0;transform:translate3d(0,34px,0)} }
-@keyframes introArt {
-  0%,7%{visibility:hidden;transform:perspective(720px) translate3d(0,var(--dy),0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
-  8%,24%{visibility:visible;transform:perspective(720px) translate3d(0,var(--dy),0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
-  46%{transform:perspective(720px) translate3d(0,calc(var(--dy) - min(var(--rise),var(--dy))),0) translate3d(0,calc(var(--PH)/2),0) rotateY(-52deg) rotateX(4deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
-  62%{transform:perspective(720px) translate3d(0,calc(var(--dy) - min(var(--rise),var(--dy)) - 10px),0) translate3d(0,calc(var(--PH)/2),0) rotateY(-34deg) rotateX(3deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
-  82%{transform:perspective(720px) translate3d(0,0px,0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
-  90%{transform:perspective(720px) translate3d(0,0px,0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(1deg)}
-  96%{transform:perspective(720px) translate3d(0,0px,0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(-.6deg)}
-  100%{transform:perspective(720px) translate3d(0,0px,0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)} }
 .intro-nail { position:absolute; left:50%; top:calc(12.5% + 9px); width:8px; height:8px; margin-left:-4px; border-radius:50%; z-index:1; background:radial-gradient(circle at 35% 30%,#f3e2b6,#b88a3e 55%,#6f4a1a); box-shadow:0 2px 2px rgba(40,25,12,.45); }
 .intro-hero.go .intro-nail { animation:introNail 6.4s ease both; }
 @keyframes introNail { 0%,30%{opacity:0;transform:scale(.4)} 42%,100%{opacity:1;transform:none} }
@@ -618,7 +607,6 @@ body { background:var(--paper); }
 
 /* Desktop scene: the tabletop is 33.5% of the source image height from the bottom.
    Match the cover crop to locate the wall and the floor area below the tabletop. */
-.intro-desktop-pack { display:none; }
 @media (min-width:901px) {
   .intro-hero {
     --SH:clamp(600px,90vh,1000px);
@@ -645,50 +633,16 @@ body { background:var(--paper); }
   .intro-copy h1, .intro-copy .hero-offer { text-shadow:none; }
   .intro-copy a { margin-top:clamp(22px,2.1vw,34px); }
   .intro-hero.go .intro-copy { animation:none; }
-  .intro-hero.go .intro-art { animation:desktopArt 3.6s linear both; }
-  .intro-hero.go .intro-nail { animation:desktopNail 3.6s both; }
-  .intro-hero.go .ia-rest { animation:desktopContact 3.6s both; }
   .intro-hero .ia-rest { box-shadow:1px 2px 2px #3524194d, 7px 10px 17px -4px #49372859; }
-  .intro-desktop-pack { position:absolute; left:50%; top:var(--table-y); width:calc(var(--P)*1.15); height:0; }
-  .intro-hero.go .intro-desktop-pack { display:block; }
-  .idp-lid, .idp-front { position:absolute; display:block; width:100%; left:-50%; bottom:0; border-radius:2px; }
-  .idp-lid {
-    z-index:1; height:clamp(29px,calc(var(--P)*.34),85px); transform-origin:center bottom;
-    background:linear-gradient(170deg,#76513e,#4b3026); border:1px solid #8c6853;
-    animation:desktopLid 3.6s both;
-  }
-  .idp-front {
-    z-index:3; height:clamp(20px,calc(var(--P)*.14),34px); display:grid; place-items:center;
-    background:linear-gradient(175deg,#57382d,#3b261e); color:#f0d4ae;
-    font:600 8px/1 var(--font-sans); letter-spacing:.22em; text-transform:uppercase;
-    border:1px solid #785542; box-shadow:0 2px 8px #35241955; animation:desktopPackage 3.6s both;
-  }
   .storefront-shell.intro-home:not(.hero-solid) > header :is(nav,nav a,nav button,a.font-display,button) { color:#251a16; }
   .storefront-shell.intro-home:not(.hero-solid) > header :is(nav a,nav button):hover { color:#71342f; }
   .storefront-shell.intro-home:not(.hero-solid) > header a.font-display { text-shadow:none; }
   .storefront-shell.intro-home:not(.hero-solid) > header svg { filter:none; }
   @media (prefers-reduced-motion:reduce) {
     .intro-hero.go .intro-nail { animation:none; }
-    .intro-hero.go .intro-desktop-pack { display:none; }
   }
 }
 @supports (height:100svh) { @media (min-width:901px) { .intro-hero { --SH:clamp(600px,90svh,1000px); } } }
-/* A hinged lid opens, the canvas pivots up and lifts, then eases against the wall. */
-@keyframes desktopArt {
-  0%,16% { visibility:hidden; transform:translateY(var(--lift)) perspective(850px) rotateX(84deg); }
-  17% { visibility:visible; transform:translateY(var(--lift)) perspective(850px) rotateX(84deg); animation-timing-function:cubic-bezier(.32,.1,.25,1); }
-  44% { transform:translateY(calc(var(--lift)*.66)) perspective(850px) rotateX(8deg) rotateY(-21deg) rotateZ(-1.8deg); animation-timing-function:cubic-bezier(.28,.04,.18,1); }
-  77% { transform:translateY(-3px) perspective(850px) rotateX(1deg) rotateY(2deg) rotateZ(.45deg); animation-timing-function:ease-out; }
-  90%,100% { transform:none; }
-}
-@keyframes desktopLid {
-  0%,8% { opacity:1; transform:perspective(650px) rotateX(77deg); }
-  28%,69% { opacity:1; transform:perspective(650px) rotateX(16deg); }
-  88%,100% { opacity:0; transform:perspective(650px) rotateX(16deg); }
-}
-@keyframes desktopPackage { 0%,69% { opacity:1; } 88%,100% { opacity:0; } }
-@keyframes desktopNail { 0%,42% { opacity:0; } 60%,100% { opacity:1; } }
-@keyframes desktopContact { 0%,69% { opacity:0; } 90%,100% { opacity:1; } }
 
 /* Story stage 1: the artwork hung on the same wall as the hero. Soft shadow, thin visible sides, nail hidden behind the canvas. */
 .story-wall { display:block; background:#e9dfcb; }
@@ -860,13 +814,6 @@ body { background: var(--bb-shell); color: var(--bb-cream); }
   font: 500 13px var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--bb-muted-2);
 }
 .product-rail-all:hover { color: var(--bb-gold-2); }
-
-/* Bestseller cylinder: scoped color vars only (geometry/motion = PR #36) */
-.bb-cylinder {
-  --ink: var(--bb-cream); --muted: var(--bb-muted-2); --wine: var(--bb-gold-2);
-  background: var(--bb-shell);
-}
-.bb-cylinder .product-rail-all { font-size: 13px; letter-spacing: 0; text-transform: none; }
 
 /* --- Canvas story --- */
 .canvas-story { background: var(--bb-shell); border-top: 0; color: var(--bb-cream); }
@@ -1275,14 +1222,15 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 @keyframes introShut { 0%{opacity:0;transform:translate3d(0,28px,0)} 8%,12%{opacity:1;transform:none} 17%,100%{opacity:0;transform:none} }
 @keyframes introBack { 0%,12%{opacity:0;transform:none} 18%,56%{opacity:1;transform:none} 74%,100%{opacity:0;transform:translate3d(0,34px,0)} }
 @keyframes introArt {
-  0%,17%{visibility:hidden;transform:perspective(720px) translate3d(0,var(--dy),0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
-  18%,26%{visibility:visible;transform:perspective(720px) translate3d(0,var(--dy),0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
-  48%{transform:perspective(720px) translate3d(0,calc(var(--dy) - min(var(--rise),var(--dy))),0) translate3d(0,calc(var(--PH)/2),0) rotateY(-52deg) rotateX(4deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
-  63%{transform:perspective(720px) translate3d(0,calc(var(--dy) - min(var(--rise),var(--dy)) - 10px),0) translate3d(0,calc(var(--PH)/2),0) rotateY(-34deg) rotateX(3deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
-  82%{transform:perspective(720px) translate3d(0,0px,0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
-  90%{transform:perspective(720px) translate3d(0,0px,0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(1deg)}
-  96%{transform:perspective(720px) translate3d(0,0px,0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(-.6deg)}
-  100%{transform:perspective(720px) translate3d(0,0px,0) translate3d(0,calc(var(--PH)/2),0) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)} }
+  0%,17%{visibility:hidden;transform:perspective(var(--persp)) translate3d(0,var(--dy),0) translate3d(0,calc(var(--PH)/2),0) scale3d(var(--box-scale),var(--box-scale),var(--box-scale)) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
+  18%,26%{visibility:visible;transform:perspective(var(--persp)) translate3d(0,var(--dy),0) translate3d(0,calc(var(--PH)/2),0) scale3d(var(--box-scale),var(--box-scale),var(--box-scale)) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
+  48%{transform:perspective(var(--persp)) translate3d(0,calc(var(--dy) - min(var(--rise),var(--dy))),0) translate3d(0,calc(var(--PH)/2),0) scale3d(var(--box-scale),var(--box-scale),var(--box-scale)) rotateY(-52deg) rotateX(4deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
+  63%{transform:perspective(var(--persp)) translate3d(0,calc(var(--dy) - min(var(--rise),var(--dy)) - 10px),0) translate3d(0,calc(var(--PH)/2),0) scale3d(calc(.45*var(--box-scale) + .55),calc(.45*var(--box-scale) + .55),calc(.45*var(--box-scale) + .55)) rotateY(-34deg) rotateX(3deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
+  82%{transform:perspective(var(--persp)) translate3d(0,0px,0) translate3d(0,calc(var(--PH)/2),0) scale3d(1,1,1) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
+  90%{transform:perspective(var(--persp)) translate3d(0,0px,0) translate3d(0,calc(var(--PH)/2),0) scale3d(1,1,1) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(1deg)}
+  96%{transform:perspective(var(--persp)) translate3d(0,0px,0) translate3d(0,calc(var(--PH)/2),0) scale3d(1,1,1) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(-0.6deg)}
+  100%{transform:perspective(var(--persp)) translate3d(0,0px,0) translate3d(0,calc(var(--PH)/2),0) scale3d(1,1,1) rotateY(0deg) rotateX(0deg) translate3d(0,calc(var(--PH)/-2),0) rotate(0deg)}
+}
 .intro-boxbox { z-index: auto; }
 .ib-back { z-index: 1; } .intro-art { z-index: 2; } .ib-front { z-index: 3; } .ib-shut { z-index: 4; }
 
@@ -1328,15 +1276,61 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 .storefront-shell { --font-display: "Cormorant Garamond", Georgia, serif; }
 .storefront-shell :is(h1, h2) em { font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-weight: 500; }
 
-/* Desktop uses the same box artwork, lift, turn and settling sequence as mobile. */
+/* Homepage hero: one box-to-wall reveal for every width.
+   --box-scale is the canvas's size while it is in the box, relative to its size on the wall. */
+.intro-hero { --box-scale: 1; --persp: 720px; }
+.storefront-shell .intro-hero .intro-copy h1 { letter-spacing: -.025em; line-height: 1; }
+.storefront-shell .intro-hero .intro-copy .hero-offer { font: 500 16px/1.45 var(--font-sans); letter-spacing: 0; text-transform: none; color: #3d2d24; }
+.storefront-shell .intro-hero .premium-button { font: 600 15px var(--font-sans); letter-spacing: 0; text-transform: none; }
+@media (max-width: 900px) {
+  /* Headline under the artwork; supporting line and buttons on the clear wall below the table. */
+  .intro-art { top: 11.5%; } .intro-nail { top: calc(11.5% + 9px); }
+  .storefront-shell .intro-hero .intro-copy { padding-top: calc(var(--SH) * .402); padding-bottom: calc(var(--SH) * .15); }
+  .storefront-shell .intro-hero .intro-copy h1 { font-size: clamp(34px, calc(var(--SH) * .052), 48px); }
+  .storefront-shell .intro-hero .hero-offer { margin-top: auto; max-width: 270px; text-wrap: balance; }
+  .storefront-shell .intro-hero .intro-copy .hero-ctas { margin-top: 16px; }
+  .intro-hero.go .intro-copy { animation: introCopyPhone 6.4s ease both; }
+}
+@supports (height: 100svh) { @media (max-width: 700px) { .intro-hero { --SH: max(clamp(560px, calc(100svh - 36px), 900px), calc(100vw * 1.7778)); } } }
+/* Tablets: the portrait wall photo is narrower than the screen, so use the wide one with the phone's stacked layout. */
+@media (min-width: 701px) and (max-width: 900px) {
+  .intro-hero { --P: calc(var(--SH) * .27); }
+  .intro-scene-in { left: 0; width: 100%; margin-left: 0; }
+  .intro-wall { object-position: center bottom; }
+  .intro-art { top: 10.5%; } .intro-nail { top: calc(10.5% + 9px); }
+  .intro-boxbox { bottom: 3%; }
+  .storefront-shell .intro-hero .intro-copy { padding-top: calc(var(--SH) * .502); padding-bottom: calc(var(--SH) * .12); }
+}
+@keyframes introCopyPhone { 0%,74%{opacity:0;transform:translate3d(0,14px,0)} 88%,100%{opacity:1;transform:none} }
 @media (min-width: 901px) {
+  .intro-hero {
+    --SH: clamp(600px, calc(100vh - 36px), 1080px);
+    --photo-h: max(var(--SH), 56.28vw);
+    --table-y: calc(var(--SH) - .337 * var(--photo-h));
+    --art-top: clamp(64px, 9vh, 96px);
+    --floor-gap: clamp(12px, 2.5vh, 28px);
+    --PH: calc(var(--table-y) - var(--art-top) - clamp(34px, 5vh, 56px));
+    --P: calc(var(--PH) / 1.398);
+    --D: calc(var(--P) * .1);
+    --persp: calc(var(--P) * 4.4);
+    --box-scale: .68;
+    --BW: calc(var(--P) * var(--box-scale) / .7);
+  }
   .intro-boxbox { display: block; bottom: var(--floor-gap); }
   .intro-art { transform-origin: 50% 0; }
-  .intro-hero.go .intro-art { animation: introArt 6.4s cubic-bezier(.33,0,.2,1) both; }
-  .intro-hero.go .ia-rest { animation: introRest 6.4s both; }
-  .intro-hero.go .intro-nail { animation: introNail 6.4s ease both; }
-  .intro-hero.go .intro-copy { animation: introCopy 6.4s ease both; }
+  .intro-hero .ia-rest { box-shadow: 1px 2px 2px #3524194d, 6px 10px 16px -3px #49372859, 14px 30px 46px -10px #49372847; }
+  .storefront-shell .intro-hero .intro-copy {
+    width: calc(50vw - var(--P) / 2 - 24px); padding: 48px 0 calc(var(--SH) - var(--table-y)) clamp(40px, 6vw, 120px);
+  }
+  .storefront-shell .intro-hero .intro-copy h1 { font-size: clamp(42px, 4.9vw, 88px); margin: 0 0 20px -.08em; }
+  .storefront-shell .intro-hero .intro-copy .hero-offer { font-size: clamp(16px, 1.3vw, 20px); max-width: 20em; text-wrap: balance; }
+  .storefront-shell .intro-hero .intro-copy .hero-ctas { margin-top: 28px; }
+  /* The copy has its own space on desktop, so it can be read from the start. */
+  .intro-hero.go .intro-copy { animation: introCopyWide .9s .15s cubic-bezier(.2,.7,.2,1) both; }
 }
+@supports (height: 100svh) { @media (min-width: 901px) { .intro-hero { --SH: clamp(600px, calc(100svh - 36px), 1080px); } } }
+@keyframes introCopyWide { from { opacity: 0; transform: translate3d(0,14px,0); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .intro-boxbox { display: none; }
+  .intro-hero .intro-nail { animation: none; }
 }

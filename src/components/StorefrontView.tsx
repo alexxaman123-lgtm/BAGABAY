@@ -22,10 +22,8 @@ import { CatalogPage } from './CatalogPage';
 import { GalleryHero } from './GalleryHero';
 import { IntroHero, introEnabled } from './IntroHero';
 import { CategoryShowcase } from './CategoryShowcase';
-import { ProductRail } from './ProductRail';
-import { BestsellerCylinder } from './BestsellerCylinder';
+import { HomeShop } from './HomeShop';
 import { ReviewsMarquee } from './ReviewsMarquee';
-import { CanvasStory } from './CanvasStory';
 import { useHomeMotion } from './motion/useHomeMotion';
 import { CartCheckoutDrawer } from './CartCheckoutDrawer';
 import { AccountDrawer, SearchOverlay } from './AccountSearchOverlays';
@@ -438,16 +436,16 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
             <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); openShopAll(); }}>
               <span>Shop All Artworks</span><ArrowRight className="w-5 h-5" />
             </button>
-            <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); goToSection('#featured-artworks'); }}>
-              <span>Featured Canvases</span><ArrowRight className="w-5 h-5" />
+            <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); goToSection('#bestsellers'); }}>
+              <span>Bestsellers</span><ArrowRight className="w-5 h-5" />
             </button>
-            <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); goToSection('#room-gallery'); }}>
-              <span>Rooms</span><ArrowRight className="w-5 h-5" />
+            <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); goToSection('#on-your-wall'); }}>
+              <span>See It on Your Wall</span><ArrowRight className="w-5 h-5" />
             </button>
-            <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); goToSection('#mid-showcase'); }}>
-              <span>Showcase</span><ArrowRight className="w-5 h-5" />
+            <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); goToSection('#collections'); }}>
+              <span>Collections</span><ArrowRight className="w-5 h-5" />
             </button>
-            <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); goToSection('#about'); }}>
+            <button type="button" data-mobile-nav-item="true" onClick={() => { setMobileMenuOpen(false); onNavigatePage('about-us'); }}>
               <span>About BAGABAY</span><ArrowRight className="w-5 h-5" />
             </button>
           </nav>
@@ -477,27 +475,11 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
           ? <IntroHero products={activeProducts} onShopNow={onNavigateShop} onSelectProduct={openProduct} />
           : <GalleryHero products={activeProducts} onShopNow={onNavigateShop} onSelectProduct={openProduct} />}
 
-        <div id="featured-artworks">
-          {RAILS.slice(0, 2).map((rail) => {
-            return rail.key === 'bestsellers'
-              ? <BestsellerCylinder key={rail.key} id={`rail-${rail.key}`} title={rail.title} allLabel={rail.all} products={activeProducts.filter(rail.match)} onOpenProduct={openProduct} onViewAll={() => onNavigateShop(rail.key)} />
-              : <ProductRail key={rail.key} id={`rail-${rail.key}`} title={rail.title} allLabel={rail.all} products={activeProducts.filter(rail.match)} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onOpenProduct={openProduct} onAddToCart={handleAddToCart} onViewAll={() => onNavigateShop(rail.key)} />;
-          })}
-        </div>
-
-        <CanvasStory products={activeProducts} onShop={onNavigateShop} />
-
-        <div>
-          {RAILS.slice(2).map((rail) => (
-            <ProductRail key={rail.key} id={`rail-${rail.key}`} title={rail.title} allLabel={rail.all} products={activeProducts.filter(rail.match)} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onOpenProduct={openProduct} onAddToCart={handleAddToCart} onViewAll={() => onNavigateShop(rail.key)} />
-          ))}
-        </div>
+        <HomeShop products={activeProducts.filter((p) => p.isBestSeller)} onOpenProduct={openProduct} onAddToCart={handleAddToCart} onViewAll={() => onNavigateShop('bestsellers')} />
 
         <CategoryShowcase products={activeProducts} onShop={onNavigateShop} />
 
         <ReviewsMarquee />
-
-        <section id="about" aria-labelledby="cosmic-banner-heading" className="brand-statement"><h2 id="cosmic-banner-heading">Art that makes <em>a house a home.</em></h2><a href="/shop" className="premium-button" onClick={e => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); openShopAll(); } }}>Shop all <ArrowRight size={16} /></a></section>
         </>}
       </main>
 
@@ -532,10 +514,10 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
                     <li>
                       <button
                         type="button"
-                        onClick={() => goToSection('#featured-artworks')}
+                        onClick={() => goToSection('#bestsellers')}
                         className="hover:text-[#D8BE91] transition-colors cursor-pointer"
                       >
-                        Featured Canvases
+                        Bestsellers
                       </button>
                     </li>
                     <li>
