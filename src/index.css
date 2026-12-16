@@ -815,6 +815,13 @@ body { background: var(--bb-shell); color: var(--bb-cream); }
 }
 .product-rail-all:hover { color: var(--bb-gold-2); }
 
+/* Bestseller cylinder: scoped color vars only (geometry/motion = PR #36) */
+.bb-cylinder {
+  --ink: var(--bb-cream); --muted: var(--bb-muted-2); --wine: var(--bb-gold-2);
+  background: var(--bb-shell);
+}
+.bb-cylinder .product-rail-all { font-size: 13px; letter-spacing: 0; text-transform: none; }
+
 /* --- Canvas story --- */
 .canvas-story { background: var(--bb-shell); border-top: 0; color: var(--bb-cream); }
 .canvas-story-copy h2 { color: var(--bb-cream); }

@@ -5,7 +5,8 @@ import { formatInr } from '../utils/commerceRules';
 import { startingVariant } from '../catalog/canvasOptions';
 import './CollectionRows.css';
 import { productPath } from '../utils/seo';
-import { canvas3q } from '../utils/mockups';
+import { validateSafeImageUrl } from '../utils/sanitize';
+import { WallCanvas } from '../gallery/WallCanvas';
 import { ArtworkImage } from './ArtworkImage';
 
 interface CanvasProductCardProps {
@@ -30,7 +31,9 @@ export function CanvasProductCard({ product, isWishlisted = false, onToggleWishl
   return <article className="bb-card" data-artwork-card="true">
     <div className="bb-card-media">
       <a className="bb-card-preview" href={productPath(product)} onClick={open} aria-label={'View ' + product.title}>
-        <ArtworkImage src={canvas3q(product.imageUrl)} alt={product.title} category={product.category} className="bb-card-image"/>
+        {validateSafeImageUrl(product.imageUrl) && !/^(slot|svg):/.test(product.imageUrl)
+          ? <WallCanvas src={product.imageUrl} alt={product.title} family={product.canvasFamily}/>
+          : <ArtworkImage src={product.imageUrl} alt={product.title} category={product.category} className="bb-card-image"/>}
       </a>
       {badge && <span className="bb-card-badge">{badge}</span>}
       {onToggleWishlist && <button className="bb-card-save" type="button" aria-label={`${isWishlisted ? 'Remove' : 'Save'} ${product.title} ${isWishlisted ? 'from' : 'to'} wishlist`} aria-pressed={isWishlisted} onClick={() => onToggleWishlist(product.id)}><Heart size={14} fill={isWishlisted ? 'currentColor' : 'none'}/></button>}

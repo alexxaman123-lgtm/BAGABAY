@@ -28,7 +28,7 @@ export function useHomeMotion(active: boolean) {
       });
 
       // 3. Section titles rise with a clip reveal.
-      q<HTMLElement>('.reviews-section h2').forEach((h) => {
+      q<HTMLElement>('.product-rail-head h2, .reviews-section h2').forEach((h) => {
         gsap.fromTo(h, { clipPath: 'inset(0% 0% 100% 0%)', y: 34 }, { clipPath: 'inset(0% 0% -20% 0%)', y: 0, duration: 1, ease: OUT, scrollTrigger: { trigger: h, start: 'top 90%', once: true } });
       });
 

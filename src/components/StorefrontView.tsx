@@ -21,8 +21,11 @@ import { ProductPageView } from './ProductPageView';
 import { CatalogPage } from './CatalogPage';
 import { GalleryHero } from './GalleryHero';
 import { IntroHero, introEnabled } from './IntroHero';
-import { CategoryShowcase } from './CategoryShowcase';
-import { HomeShop } from './HomeShop';
+import { BestsellerCylinder } from './BestsellerCylinder';
+import { GalleryWall } from '../gallery/GalleryWall';
+import { RoomPreview } from '../gallery/RoomPreview';
+import { loadEngine, type StageHandle } from '../gallery/ProductStage';
+import { takeOrigin, trackArtworkClicks, type CanvasOrigin } from '../gallery/origin';
 import { ReviewsMarquee } from './ReviewsMarquee';
 import { useHomeMotion } from './motion/useHomeMotion';
 import { CartCheckoutDrawer } from './CartCheckoutDrawer';
@@ -41,6 +44,7 @@ interface StorefrontViewProps {
   onNavigateShop: (collection?: string) => void;
   shopKey?: string;
   onNavigateHome: () => void;
+  onCloseProduct: () => void;
   onNavigatePage: (slug: InfoPageSlug) => void;
 }
 
@@ -62,7 +66,7 @@ const TOP_PROMO_REPEATS = [
   'GET 15% OFF ON ORDERS ABOVE ₹2500',
 ];
 
-function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavigateProduct, onNavigateShop, onNavigateHome, onNavigatePage }: StorefrontViewProps) {
+function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavigateProduct, onNavigateShop, onNavigateHome, onCloseProduct, onNavigatePage }: StorefrontViewProps) {
   const { scrollToTarget } = useSmoothScroll();
   useHomeMotion(page === 'home');
 
@@ -92,9 +96,43 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
     return [];
   });
 
-  const openProduct = (product: Product) => { setSearchOpen(false); setAccountOpen(false); setShopModalOpen(false); onNavigateProduct(product); };
+  // Which canvas each product was opened from, so closing can return it to the same place on the wall.
+  const origins = useRef(new Map<string, CanvasOrigin>());
+  const arrival = useRef({ slug: '', time: -Infinity });
+  const openProduct = (product: Product) => {
+    const origin = takeOrigin();
+    if (origin) { origins.current.set(product.slug, origin); arrival.current = { slug: product.slug, time: performance.now() }; } else origins.current.delete(product.slug);
+    setSearchOpen(false); setAccountOpen(false); setShopModalOpen(false); onNavigateProduct(product);
+  };
+  const arriving = (slug: string, over: boolean) => arrival.current.slug === slug && performance.now() - arrival.current.time < 1500 ? (over ? 'open' as const : 'swap' as const) : undefined;
+  useEffect(() => {
+    // Fetch the 3D code and the clicked artwork's texture on hover, focus or touch, ahead of the click.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return trackArtworkClicks(() => {});
+    // Phones give no hover to go on, so the code is also fetched once the page has gone quiet.
+    const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    const idle = window.setTimeout(() => { if (!saving) void loadEngine().catch(() => {}); }, 4000);
+    const untrack = trackArtworkClicks(src => { void loadEngine().then(engine => /\/canvas-3q\//.test(src) ? undefined : engine.loadArtwork(new URL(src, location.href).pathname)).catch(() => {}); });
+    return () => { window.clearTimeout(idle); untrack(); };
+  }, []);
   const selectedProduct = products.find(p => p.slug === productSlug && p.status === 'active');
-  const goToSection = (target: string) => { if (page !== 'home') { onNavigateHome(); requestAnimationFrame(() => document.querySelector(target)?.scrollIntoView({ behavior: 'smooth' })); } else scrollToTarget(target); };
+  // A product opened over a page outlives its route by one animation: the canvas goes back to its place first.
+  const over = page !== 'product' ? selectedProduct : undefined;
+  const stage = useRef<StageHandle>(null);
+  const [held, setHeld] = useState<{ product: Product; turn: number; closing: boolean; origin: CanvasOrigin | null; arrive?: 'open' | 'swap' } | null>(null);
+  if (over && (!held || held.closing || held.product.id !== over.id)) setHeld({ product: over, turn: (held?.turn ?? 0) + 1, closing: false, origin: origins.current.get(over.slug) ?? null, arrive: arriving(over.slug, !held || held.closing) });
+  else if (!over && held && !held.closing) setHeld({ ...held, closing: true });
+  const closingTurn = held?.closing ? held.turn : 0;
+  useEffect(() => {
+    if (!closingTurn) return;
+    let current = true;
+    void (stage.current?.leave() ?? Promise.resolve()).then(() => {
+      if (!current) return;
+      setHeld(null);
+      if (held?.origin?.keyboard) held.origin.element.closest<HTMLElement>('a, button')?.focus({ preventScroll: true });
+    });
+    return () => { current = false; };
+  }, [closingTurn]);
+  const goToSection = (target: string) => { if (page !== 'home' || over) { onNavigateHome(); requestAnimationFrame(() => document.querySelector(target)?.scrollIntoView({ behavior: 'smooth' })); } else scrollToTarget(target); };
   const [cartOpen, setCartOpen] = useState(false);
   const [buyNowItem, setBuyNowItem] = useState<CartItem | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -104,7 +142,8 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
   const [openFooterGroup, setOpenFooterGroup] = useState<string | null>(null);
   const [headerScrolled, setHeaderScrolled] = useState(false);
   const [heroSolid, setHeroSolid] = useState(false); // header turns white once the intro hero has scrolled away
-  const introHome = page === 'home' && introEnabled();
+  const [intro] = useState(introEnabled); // decided once per visit: the address changes while a product is open over the page
+  const introHome = page === 'home' && intro;
 
   const mobileMenuRef = useRef<HTMLDivElement | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
@@ -174,7 +213,16 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
     return () => window.removeEventListener('keydown', onKey);
   }, [mobileMenuOpen]);
 
+  const closable = Boolean(over) && !cartOpen && !searchOpen && !accountOpen && !mobileMenuOpen;
+  useEffect(() => {
+    if (!closable) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCloseProduct(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [closable, onCloseProduct]);
+
   const activeProducts = products.filter((p) => p.status === 'active');
+  const hungElsewhere = new Set(activeProducts.filter((p) => p.isBestSeller).slice(0, 6).map((p) => p.id));
 
   // Showcase 8 primary stretched canvases on the homepage (2 rows of 4 desktop)
   const featuredCanvases = (() => {
@@ -468,23 +516,33 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
         </div>
       )}
 
-      <main>
-        {page === 'product' && selectedProduct ? <ProductPageView key={selectedProduct.id} product={selectedProduct} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onShop={onNavigateShop} onAddToCart={handleAddToCart} onBuyNow={handleBuyNow}/> : page === 'shop' ? <CatalogPage key={shopKey} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onAddToCart={handleAddToCart}/> : page === 'notFound' || page === 'product' ? <section className="not-found premium-content"><p className="eyebrow">BAGABAY</p><h1>Something moved.<br/><em>Beautiful art is still here.</em></h1><p>This page or artwork is no longer available.</p><a className="premium-button" href="/shop" onClick={e => { e.preventDefault(); onNavigateShop(); }}>Explore all canvases <ArrowRight size={16}/></a></section> : <>
+      <main inert={Boolean(over)}>
+        {page === 'product' && selectedProduct ? <ProductPageView key={selectedProduct.id} origin={origins.current.get(selectedProduct.slug) ?? null} arrive={arriving(selectedProduct.slug, false)} product={selectedProduct} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onShop={onNavigateShop} onAddToCart={handleAddToCart} onBuyNow={handleBuyNow}/> : page === 'shop' ? <CatalogPage key={shopKey} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onAddToCart={handleAddToCart}/> : page === 'notFound' || page === 'product' ? <section className="not-found premium-content"><p className="eyebrow">BAGABAY</p><h1>Something moved.<br/><em>Beautiful art is still here.</em></h1><p>This page or artwork is no longer available.</p><a className="premium-button" href="/shop" onClick={e => { e.preventDefault(); onNavigateShop(); }}>Explore all canvases <ArrowRight size={16}/></a></section> : <>
         {/* SECTION B — Full-Bleed Must-Be-Nuts-Layout Hero with B&W Woodcut Baga Lion & Floating Stretched Canvases */}
-        {introEnabled()
+        {intro
           ? <IntroHero products={activeProducts} onShopNow={onNavigateShop} onSelectProduct={openProduct} />
           : <GalleryHero products={activeProducts} onShopNow={onNavigateShop} onSelectProduct={openProduct} />}
 
-        <HomeShop products={activeProducts.filter((p) => p.isBestSeller)} onOpenProduct={openProduct} onAddToCart={handleAddToCart} onViewAll={() => onNavigateShop('bestsellers')} />
+        <div id="bestsellers">
+          <BestsellerCylinder id="rail-bestsellers" title="Best sellers" allLabel="All best sellers" products={activeProducts.filter((p) => p.isBestSeller)} onOpenProduct={openProduct} onViewAll={() => onNavigateShop('bestsellers')} />
+        </div>
 
-        <CategoryShowcase products={activeProducts} onShop={onNavigateShop} />
+        <div id="collections">
+          {RAILS.slice(1).map((rail) => (
+            <GalleryWall key={rail.key} id={rail.key} title={rail.title} products={activeProducts.filter(rail.match)} featuredElsewhere={hungElsewhere} onOpen={openProduct} onViewAll={() => onNavigateShop(rail.key)} />
+          ))}
+        </div>
+
+        <RoomPreview products={activeProducts} onOpen={openProduct} />
 
         <ReviewsMarquee />
         </>}
       </main>
 
+      {held && <ProductPageView key={held.turn} product={over ?? held.product} products={products} wishlistIds={wishlistIds} onToggleWishlist={toggleWishlist} onSelectProduct={openProduct} onShop={onNavigateShop} onAddToCart={handleAddToCart} onBuyNow={handleBuyNow} onClose={onCloseProduct} stage={stage} origin={held.origin} arrive={held.arrive} />}
+
       {/* SECTION H — Compact Black Footer (Collapsible on Mobile) */}
-      <footer className="site-footer bg-[#231F1C] text-[#F7F2E9] py-10 sm:py-14">
+      <footer inert={Boolean(over)} className="site-footer bg-[#231F1C] text-[#F7F2E9] py-10 sm:py-14">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-8 lg:px-12">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-8 border-b border-[#F7F2E9]/15">
             {/* Brand Column */}
