@@ -134,3 +134,26 @@ test('collections and journal are in the first HTML with their text, links and s
   for (const path of ['/collections/nothing','/journal/nothing','/collections']) assert.equal((await get(path)).status,404,path);
   const home=await (await get('/')).text(); assert.ok(home.includes('"@type":"WebSite"')&&home.includes('"@type":"Organization"'));
 });
+
+test('the storefront omits private variant fields from HTML and JSON, while the full catalog remains intact', async () => {
+  const { products, env, get } = await fixture();
+  const p = products[0];
+  Object.assign(p.variants['20x30'], { qikinkSku: 'v-PrivateFixture', supplierSku: 'PRIVATE', costInr: 100, minPriceInr: 300 });
+  await writeCatalogOverride(env.DB, p.id, p);
+  for (const path of ['/', productPath(p), '/api/products']) {
+    const text = await (await get(path)).text();
+    assert.doesNotMatch(text, /PrivateFixture|supplierSku|costInr|minPriceInr|qikinkSku|customPriceInr/);
+    assert.match(text, /priceInr/);
+  }
+  assert.equal((await readCatalog(env.DB))[0].variants['20x30'].qikinkSku, 'v-PrivateFixture');
+});
+
+test('CRM login has its own non-cacheable, non-frameable document and script policy', async () => {
+  const { get } = await fixture();
+  const headers = (await get('/admin')).headers;
+  assert.match(headers.get('cache-control'), /no-store/);
+  assert.equal(headers.get('x-frame-options'), 'DENY');
+  assert.match(headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.match(headers.get('content-security-policy'), /script-src 'self' 'nonce-/);
+  assert.notEqual(headers.get('content-security-policy'), (await get('/admin')).headers.get('content-security-policy'));
+});

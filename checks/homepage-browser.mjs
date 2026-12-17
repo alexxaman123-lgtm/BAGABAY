@@ -18,9 +18,15 @@ const same = (a, b) => lens.evaluate(async shots => {
 }, [a.toString('base64'), b.toString('base64')]);
 const show = async (page, selector) => { await page.evaluate(s => document.querySelector(s).scrollIntoView({ behavior: 'instant', block: 'center' }), selector); await page.waitForTimeout(500); };
 
-const SEEN = () => localStorage.setItem('bb_opening_seen', '1');
+// Home now replays on every entry. Use the real skip control before testing
+// gestures underneath it, including touch and the no-WebGL fallback.
+async function skipFilm(page) {
+  await page.locator('.film[data-playing]').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.film').waitFor({ state: 'detached' });
+}
 
-/** The opening film: full screen, under four seconds, ends exactly on the hero, once per visitor, and never holds anyone. */
+/** The opening film: full screen, under four seconds, ends exactly on the hero, replays on reload, and can be skipped. */
 async function checkHero(page, width) {
   await page.goto(base + '/');
   await page.locator('.film').waitFor();
@@ -51,7 +57,8 @@ async function checkHero(page, width) {
   if (width > 900) assert.ok(end.art.width >= width * .17, 'desktop artwork is prominent');
 
   await page.reload(); await page.locator('.hdr').waitFor(); await page.waitForTimeout(500);
-  assert.equal(await page.locator('.film').count(), 0, 'plays once per visitor');
+  assert.equal(await page.locator('.film').count(), 1, 'replays on reload');
+  await skipFilm(page);
   for (const leave of [() => page.getByRole('button', { name: 'Skip' }).click(), () => page.keyboard.press('Escape'), () => page.mouse.wheel(0, 300)]) {
     await page.goto(base + '/?intro=1'); await page.locator('.film').waitFor(); await page.mouse.move(width / 2, 400); await page.waitForTimeout(300);
     await leave(); await page.locator('.film').waitFor({ state: 'detached', timeout: 1200 });
@@ -61,6 +68,7 @@ async function checkHero(page, width) {
 /** Shapes hang in their own rows, the header never changes the layout, and pages open and return without visible scrolling. */
 async function checkOrder(page, width) {
   await page.goto(base + '/');
+  await skipFilm(page);
   await page.locator('.art-row').first().waitFor();
   const rows = await page.locator('.art-row').evaluateAll(list => list.map(row => ({ family: row.dataset.family, works: [...row.querySelectorAll('.art-card')].map(card => { const c = card.getBoundingClientRect(), a = card.querySelector('.wc').getBoundingClientRect(); return { top: Math.round(c.top), width: Math.round(a.width), ratio: a.width / a.height }; }) })));
   for (const { family, works } of rows) {
@@ -116,6 +124,7 @@ async function open(page, locator, name) {
 
 async function checkGallery(page, width, limit) {
   await page.goto(base + '/');
+  await skipFilm(page);
   await page.locator('.bb-cylinder-stage').waitFor();
   const times = {};
 
@@ -145,7 +154,10 @@ async function checkGallery(page, width, limit) {
     assert.match(await page.title(), / \| Baga Bay$/);
     assert.equal(await page.locator('.gv-dots [aria-current]').getAttribute('aria-label').then(t => /, 1 of 6$/.test(t)), true, 'opens in the first room');
     assert.ok(await noOverflow(page), 'no sideways page scroll');
-    if (name === 'wall') await page.goBack(); else if (name === 'room') await page.keyboard.press('Escape'); else await page.locator('button.gp-back').click();
+    // The in-page Back button is deliberately hidden below 760px.
+    if (name === 'room') await page.keyboard.press('Escape');
+    else if (name === 'wall' || width < 760) await page.goBack();
+    else await page.locator('button.gp-back').click();
     await page.locator('.gp').waitFor({ state: 'detached', timeout: 6000 });
     assert.equal(path(page), '/');
     assert.ok(Math.abs(await page.evaluate(() => scrollY) - y) < 2, name + ' returns to the same place');
@@ -170,7 +182,8 @@ async function checkGallery(page, width, limit) {
   await page.goForward();
   await page.waitForFunction(title => document.querySelector('.gp h1')?.textContent !== title, firstTitle);
   await page.waitForTimeout(300);
-  await page.locator('button.gp-back').click();
+  if (width < 760) await page.keyboard.press('Escape');
+  else await page.locator('button.gp-back').click();
   await page.locator('.gp').waitFor({ state: 'detached' });
   assert.equal(path(page), '/');
   return times;
@@ -203,6 +216,8 @@ async function checkViewer(page) {
   await dots.nth(1).focus(); await page.mouse.move(x, y); await page.mouse.wheel(0, 300); await page.waitForTimeout(700);
   assert.equal(await at(), 1, 'scrolling down does not move the gallery');
   assert.ok(await page.evaluate(() => Math.max(scrollY, document.querySelector('.gp').scrollTop)) > 100, 'scrolling down over the gallery scrolls the page');
+  // Finish the wheel animation before resetting, so the 3D drag lands on the canvas.
+  await page.waitForFunction(() => !document.documentElement.classList.contains('lenis-scrolling'));
   await page.evaluate(() => { scrollTo({ top: 0, behavior: 'instant' }); document.querySelector('.gp').scrollTop = 0; });
 
   // The turning canvas goes all the way round and comes back to the same picture.
@@ -330,14 +345,22 @@ try {
 
   // Touch: sideways moves between rooms or turns the canvas, up and down always scrolls the page.
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 });
-  await phone.addInitScript(SEEN);
   const page = await phone.newPage();
   await page.goto(base + '/');
+  await skipFilm(page);
   await show(page, '#gods .art-card-frame');
   await page.waitForTimeout(1500);
   await page.locator('#gods .art-card-frame').first().tap();
   await page.locator('.gp:not([data-arriving]) .gv[data-live]').waitFor({ timeout: 15000 });
   await page.waitForTimeout(600);
+  const blocked = await page.evaluate(() => {
+    const art = document.querySelector('.gp img');
+    const cancel = (target, name) => !target.dispatchEvent(new Event(name, { bubbles: true, cancelable: true }));
+    return [cancel(art, 'contextmenu'), cancel(art, 'dragstart'), cancel(document.body, 'copy'),
+      !art.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true })),
+      !art.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, bubbles: true, cancelable: true }))];
+  });
+  assert.ok(blocked.every(Boolean), 'storefront deters saving, copying and zooming');
   const touch = await phone.newCDPSession(page);
   const swipe = async (from, to) => {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
@@ -356,8 +379,9 @@ try {
   assert.equal(await page.locator('.gv-turn[data-turning]').count(), 1, 'sideways drag turns the canvas');
   await end();
   assert.ok(Math.abs(await place() - 2) < .01 && await scrolled() < 3);
-  // Past either side of the canvas, the same swipe changes the room instead.
-  for (const [from, to, next] of [[378, 180, 3], [60, 320, 2], [12, 210, 1], [320, 60, 2]]) {
+  // Use the same 260px swipe at both edges. A 198px drag only scrolls
+  // 183px after touch slop, so it can snap back on a slow browser.
+  for (const [from, to, next] of [[378, 118, 3], [60, 320, 2], [12, 272, 1], [320, 60, 2]]) {
     await swipe({ x: from, y: 300 }, { x: to, y: 304 }); await end(); await page.waitForTimeout(1400);
     assert.ok(Math.abs(await place() - next) < .01, 'from x ' + from + ' to room ' + next + ': ' + await place());
   }
@@ -374,14 +398,17 @@ try {
   await page.route('**/api/checkout/status', route => route.fulfill({ json: { enabled: true, mode: 'live' } }));
   await page.locator('.product-buy-now').click();
   await page.locator('#checkout-form').waitFor();
+  const editing = await page.locator('#checkout-form input[name="name"]').evaluate(field =>
+    ['copy', 'paste', 'contextmenu'].every(name => field.dispatchEvent(new Event(name, { bubbles: true, cancelable: true }))));
+  assert.ok(editing, 'checkout fields keep their normal editing controls');
   console.log('PASS touch: rooms, turn, scroll, sticky bar, buy now');
   await phone.close();
 
   // A slow phone still gets there in time.
   const slow = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
-  await slow.addInitScript(SEEN);
   const slowPage = await slow.newPage();
   await slowPage.goto(base + '/');
+  await skipFilm(slowPage);
   await show(slowPage, '#gods .art-card-frame');
   await slowPage.waitForTimeout(1800);
   await (await slow.newCDPSession(slowPage)).send('Emulation.setCPUThrottlingRate', { rate: 6 });
@@ -393,9 +420,9 @@ try {
 
   // Without WebGL the same page works with the flat artwork.
   const plain = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  await plain.addInitScript(SEEN);
   await plain.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return /webgl/.test(type) ? null : get.call(this, type, ...rest); }; });
   await plain.goto(base + '/');
+  await skipFilm(plain);
   await show(plain, '#gods .art-card-frame');
   await plain.waitForTimeout(1500);
   await plain.locator('#gods .art-card-frame').first().click();
@@ -422,7 +449,7 @@ try {
   await show(calm, '#gods .art-card-frame');
   await calm.locator('#gods .art-card-frame').first().click();
   await calm.locator('.gp:not([data-arriving]) .product-add').first().waitFor({ timeout: 1500 });
-  await calm.locator('button.gp-back').click();
+  await calm.goBack();
   await calm.locator('.gp').waitFor({ state: 'detached', timeout: 1500 });
   console.log('PASS reduced motion: opens and closes at once');
   await calm.close();

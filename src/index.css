@@ -1,5 +1,24 @@
 @import "tailwindcss";
 
+/* Applies to the server-rendered artwork, canvas views and overlays. */
+html[data-storefront] {
+  touch-action: pan-x pan-y;
+}
+html[data-storefront] body, html[data-storefront] body * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+html[data-storefront] :is(img, picture, canvas, svg, a) {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+html[data-storefront] :is(input, textarea, select, [contenteditable]:not([contenteditable="false"]), [contenteditable="true"] *) {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 @theme {
   --font-display: "Cormorant Garamond", Georgia, serif;
   --font-serif-italic: "Fraunces", Georgia, "Times New Roman", serif;

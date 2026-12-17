@@ -137,15 +137,20 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     assert.equal(order.razorpayPaymentId, paymentId);
     assert.equal(order.isTest, false);
     assert.equal(order.gateway, 'Prepaid');
-    assert.equal(order.items[1].fulfillmentProvider, 'supplier');
+    const storedOrder = JSON.parse(DB.db.prepare('SELECT payload FROM orders WHERE id = ?').get(order.id).payload);
+    assert.equal(storedOrder.items[1].fulfillmentProvider, 'supplier');
+    assert.equal(order.items[1].fulfillmentProvider, undefined);
+    assert.equal(order.items[0].sku, undefined);
+    assert.equal(order.items[0].internalSku, undefined);
+    assert.deepEqual(order.shippingAddress, { firstName: address.firstName });
     assert.equal(order.items[1].variantLabel, '36 × 36 in · Floater frame · Gold');
-    assert.equal(order.items[0].sku, 'v-ExactCaseSavedDesignABC123456789');
+    assert.equal(storedOrder.items[0].sku, 'v-ExactCaseSavedDesignABC123456789');
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM orders').get().n, 1);
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM notifications').get().n, 1);
     assert.equal((await hook()).status, 200);
     assert.equal((await verify()).status, 200);
     const replay = await (await request(env, '/api/orders', checkoutBody, headers)).json();
-    assert.equal(replay.order.id, order.id);
+    assert.deepEqual(replay.order, order);
     assert.equal(created, 1);
     assert.equal((await request(env, '/api/payments/razorpay/webhook', event, { 'X-Razorpay-Signature': '0'.repeat(64) })).status, 400);
 

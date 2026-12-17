@@ -15,8 +15,11 @@ async function fixture() {
   const env = { DB: binding(), ADMIN_PASSWORD: 'owner-password-1', ADMIN_STAFF_PASSWORD: 'staff-password-1', API_RATE_LIMIT: { limit: async () => ({ success: true }) },
     ASSETS: { fetch: async () => new Response(template) } };
   const call = (path, init = {}) => worker.fetch(new Request('https://bagabay.com' + path, init), env);
-  const login = async password => (await (await call('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) })).json()).token;
-  const as = token => (path, method = 'GET', body) => call(path, { method, headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const login = async password => {
+    const response = await call('/api/admin/login', { method: 'POST', headers: { Origin: 'https://bagabay.com', 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
+    return { Cookie: response.headers.get('set-cookie').split(';')[0], Authorization: 'Bearer ' + (await response.json()).token };
+  };
+  const as = auth => (path, method = 'GET', body) => call(path, { method, headers: { Origin: 'https://bagabay.com', ...auth, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
   return { env, call, owner: as(await login('owner-password-1')), staff: as(await login('staff-password-1')) };
 }
 

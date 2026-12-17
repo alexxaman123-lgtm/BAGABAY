@@ -28,12 +28,17 @@ export const FRAMES: CanvasFrame[] = ['stretched', 'box', 'floater'];
 /** Sizes made only as stretched canvas. */
 export const STRETCHED_ONLY: CanvasSize[] = ['8x12', '16x20'];
 
+// Vite strips internal cost defaults from the browser bundle. The CRM loads
+// them from the authenticated store endpoint. Worker and Node retain them.
+declare const __BAGABAY_CLIENT__: boolean;
+const client = typeof __BAGABAY_CLIENT__ !== 'undefined' && __BAGABAY_CLIENT__;
 export const DEFAULT_PRICING: PricingRules = {
   base: { '8x12': 999, '16x20': 1999, '18x18': 2858, '24x24': 4169, '36x36': 7194, '20x30': 4095, '24x36': 5244 },
   boxMultiplier: 1.45,
   floaterTargetMultiplier: 2,
   floaterPlannedDiscount: 0.3,
-  costs: {
+  costs: client ? Object.fromEntries(SIZES.map(size =>
+    [size, { stretched: 0, box: 0, floater: 0, delivery: 0 }])) as PricingRules['costs'] : {
     '8x12': { stretched: 0, box: 0, floater: 0, delivery: 0 },
     '16x20': { stretched: 0, box: 0, floater: 0, delivery: 0 },
     '18x18': { stretched: 350, box: 495, floater: 790, delivery: 500 },
@@ -43,8 +48,8 @@ export const DEFAULT_PRICING: PricingRules = {
     '24x36': { stretched: 960, box: 1320, floater: 2100, delivery: 600 },
   },
   packagingInr: 0,
-  paymentFeeRate: 0.0236,
-  minMarginRate: 0.25,
+  paymentFeeRate: client ? 0 : 0.0236,
+  minMarginRate: client ? 0 : 0.25,
 };
 
 const num = (value: unknown, fallback: number, min = 0, max = 1e7) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max ? value : fallback;

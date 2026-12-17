@@ -1,3 +1,4 @@
+import { publicReceipt } from '../server/publicData';
 import { Buffer } from 'node:buffer';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { CartItem, Order, ShippingAddress } from '../src/types/commerce';
@@ -98,7 +99,7 @@ async function checkoutResponse(env: PaymentEnv, row: CheckoutRow): Promise<Resp
   if (row.state === 'paid') {
     const saved = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(row.id).first<StoredOrder>();
     if (!saved) throw new ApiError(503, 'Payment confirmation is being saved. Please try again.');
-    return json({ paid: true, order: readOrder(saved) });
+    return json({ paid: true, order: publicReceipt(readOrder(saved)) });
   }
   if (row.state !== 'pending' || !row.razorpay_order_id) {
     throw new ApiError(409, 'This payment request needs review. Contact support before starting another payment.');
@@ -229,7 +230,7 @@ async function finalizePayment(env: PaymentEnv, row: CheckoutRow, payment: Provi
   if (!saved) throw new ApiError(503, 'Payment confirmation is being saved. Please try again.');
   const confirmed = readOrder(saved);
   if (confirmed.razorpayPaymentId !== payment.id) throw new ApiError(409, 'This order already has a different payment.');
-  return json({ paid: true, order: confirmed });
+  return json({ paid: true, order: publicReceipt(confirmed) });
 }
 
 export async function verifyPayment(env: PaymentEnv, request: Request): Promise<Response> {

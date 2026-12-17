@@ -88,3 +88,36 @@ test('http and www requests redirect to the canonical https://bagabay.com URL', 
   assert.equal(secureRedirectTarget(new URL('http://localhost:5173/'), 'GET'), null);
   assert.equal(secureRedirectTarget(new URL('http://bagabay.com/'), 'POST'), null);
 });
+
+test('only built assets and display images reach storage, never source files or maps', async () => {
+  const { get, env } = fixture();
+  env.ASSETS.fetch = async () => new Response('unexpected private file');
+  for (const path of ['/.env', '/.git/config', '/server.ts', '/worker/index.ts', '/src/main.tsx',
+    '/assets/app.js.map', '/assets/%41dminCrmView-123.js', '/src/assets/private.json', '/wrangler.jsonc']) {
+    assert.equal((await get(path)).status, 404, path);
+  }
+  assert.equal((await get('/assets/app.js', { method: 'POST' })).status, 405);
+});
+
+test('browser protections cover both static mockups and uploaded artwork before storage access', async () => {
+  const { get, env } = fixture();
+  let reads = 0;
+  env.ASSETS.fetch = async () => { reads++; return new Response('image', { headers: { 'Content-Type': 'image/webp' } }); };
+  env.ARTWORK_MEDIA = { get: async () => { reads++; return { size: 0, httpEtag: '"art"' }; } };
+  const paths = ['/assets/mockups/sample.webp', '/assets/rooms/living.avif', '/src/assets/images/hero.jpg',
+    '/uploads/artwork-0123456789abcdef0123456789abcdef.webp'];
+  for (const path of paths) {
+    for (const headers of [{}, { 'Sec-Fetch-Site': 'cross-site' }, { 'Sec-Fetch-Dest': 'document' },
+      { 'Sec-Fetch-Mode': 'navigate' }, { Referer: 'https://external.test/' }]) {
+      assert.equal((await get(path, { headers })).status, 404, path);
+    }
+  }
+  assert.equal(reads, 0);
+  for (const path of paths) {
+    const image = await get(path, { headers: { 'Sec-Fetch-Site': 'same-origin', 'Sec-Fetch-Dest': 'image' } });
+    assert.equal(image.status, 200, path);
+    assert.equal(image.headers.get('cross-origin-resource-policy'), 'same-origin');
+    assert.match(image.headers.get('vary'), /Sec-Fetch-Dest/);
+  }
+  assert.equal(reads, paths.length);
+});

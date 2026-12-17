@@ -76,6 +76,12 @@ export function AdminAuthGate({ onAuthenticated, onBackToStore }: AdminAuthGateP
         setError(data.error || 'Authentication failed.');
         return;
       }
+      // Check that the browser accepted the session before importing the private CRM bundle.
+      const check = await fetch('/api/admin/auth-status', { headers: { Authorization: 'Bearer ' + data.token } });
+      if (!check.ok || !(await check.json() as AuthStatusResponse).authenticated) {
+        setError('Could not start your session. Allow cookies for this site and sign in again.');
+        return;
+      }
       onAuthenticated(data.token);
     } catch {
       setError('Network error while signing in.');
