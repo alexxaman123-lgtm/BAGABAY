@@ -379,8 +379,9 @@ try {
   assert.equal(await page.locator('.gv-turn[data-turning]').count(), 1, 'sideways drag turns the canvas');
   await end();
   assert.ok(Math.abs(await place() - 2) < .01 && await scrolled() < 3);
-  // Past either side of the canvas, the same swipe changes the room instead.
-  for (const [from, to, next] of [[378, 180, 3], [60, 320, 2], [12, 210, 1], [320, 60, 2]]) {
+  // Use the same 260px swipe at both edges. A 198px drag only scrolls
+  // 183px after touch slop, so it can snap back on a slow browser.
+  for (const [from, to, next] of [[378, 118, 3], [60, 320, 2], [12, 272, 1], [320, 60, 2]]) {
     await swipe({ x: from, y: 300 }, { x: to, y: 304 }); await end(); await page.waitForTimeout(1400);
     assert.ok(Math.abs(await place() - next) < .01, 'from x ' + from + ' to room ' + next + ': ' + await place());
   }
