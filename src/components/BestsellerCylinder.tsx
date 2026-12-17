@@ -34,6 +34,10 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
   const loop = count > 1 ? [...featured, ...featured] : featured;
   const slots = loop.length;
 
+  /** Pointer events arrive unevenly, sometimes twice in one frame and sometimes not at all, so a drag is drawn once per frame. */
+  const pending = useRef(0);
+  const paintSoon = () => { if (!pending.current) pending.current = requestAnimationFrame(() => { pending.current = 0; paint(); }); };
+  useEffect(() => () => cancelAnimationFrame(pending.current), []);
   const paint = () => {
     if (!rotor.current) return;
     restingAngle = motion.current.angle;
@@ -155,8 +159,10 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
         }
       }}
       onFocusCapture={event => {
-        // Pointer focus must not snap the ring. Keyboard focus brings its artwork forward.
-        if (gesture.current) return;
+        // Pointer focus must not snap the ring: on a phone, focus arrives after the finger lifts, and turning the ring then
+        // moved the tapped canvas away before its click landed, so a canvas at the side needed two taps. Only keyboard focus
+        // brings its artwork forward; a tap or click opens the canvas where it is.
+        if (gesture.current || !(event.target as HTMLElement).matches(':focus-visible')) return;
         motion.current.focused = true;
         const item = (event.target as HTMLElement).closest<HTMLElement>('[data-cylinder-index]');
         if (item) { motion.current.angle = -Number(item.dataset.cylinderIndex) * 360 / slots; motion.current.velocity = 0; paint(); }
@@ -194,7 +200,7 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
         motion.current.angle = normalizeAngle(motion.current.angle + delta);
         motion.current.velocity = Math.max(-130, Math.min(130, motion.current.velocity * 0.35 + delta / seconds * 0.65));
         current.lastX = event.clientX; current.lastTime = now;
-        paint();
+        paintSoon();
       }}
       onPointerUp={event => finishGesture(event)}
       onPointerCancel={event => finishGesture(event, true)}

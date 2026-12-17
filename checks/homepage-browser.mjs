@@ -240,13 +240,13 @@ async function checkShopPage(page) {
   assert.ok((await page.locator('.gp-arrival').first().textContent()).includes('Estimated delivery: ' + day));
   await page.locator('.gp-buy .product-add').first().click();
   await bag(page).waitFor();
-  assert.ok((await bag(page).innerText()).includes('Estimated delivery: ' + day));
+  assert.ok((await bag(page).innerText()).includes('Delivery · by ' + day));
   assert.doesNotMatch(await bag(page).locator('> div').evaluate(e => getComputedStyle(e).backgroundColor), /rgba\(.*, 0\)|transparent/, 'the cart is opaque');
   const cart = await readCart(page);
   assert.deepEqual([cart.length, cart[0].quantity], [1, 1]);
-  await page.route('**/api/checkout/status', route => route.fulfill({ json: { enabled: true, mode: 'live' } }));
-  await page.getByRole('button', { name: 'Checkout', exact: true }).click();
-  await page.locator('#checkout-form').waitFor();
+  // The cart is the checkout: delivery details and the pay button are on the same screen.
+  await page.locator('#checkout-form input[name="name"]').waitFor();
+  assert.ok(await page.locator('.co-pay').isVisible(), 'pay button on the first screen');
 }
 
 /** Collections, journal, policies and the empty wall: no sideways scroll, no broken images, links that stay in the app. */

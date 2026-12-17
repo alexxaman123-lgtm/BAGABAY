@@ -163,9 +163,14 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
       if (from && origin) {
         flight.current = { start: () => from };
         s.flying = 0;
+        // The first frame uploads the artwork to the graphics card and can take a moment. It is drawn exactly over the
+        // clicked canvas, and the clock only starts two frames later, so that moment never shows up as a jump.
         paint();
         origin.element.style.visibility = 'hidden';
-        flight.current.timeline = gsap.timeline({ onUpdate: schedule, onComplete: () => { settle(); schedule(); } })
+        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        if (cancelled || !flight.current) return;
+        // Drawn in the same tick that moves the wall and the room, so the canvas and its surroundings never drift a frame apart.
+        flight.current.timeline = gsap.timeline({ onUpdate: () => paint(), onComplete: () => { settle(); schedule(); } })
           .to(s, { flying: 1, duration: TIMING.flight, ease: 'sine.inOut' }, 0)
           // The bare wall first, then the wall around the canvas, then the furniture and the light of the whole room.
           .to(wall, { opacity: 1, duration: .6, ease: 'power2.inOut' }, .04)
@@ -228,14 +233,14 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
       // In the first room the furniture goes before the wall; further along, the whole view fades as one.
       const first = Math.round(place()) === 0, near = region.current?.querySelector('.gv-near') ?? null, whole = region.current?.querySelector('.gv-whole') ?? null;
       if (first) gsap.set(near, { opacity: 1 });
-      const back = gsap.timeline({ onUpdate: schedule, onComplete: () => { if (origin) origin.element.style.visibility = ''; resolve(); } })
+      const back = gsap.timeline({ onUpdate: () => paint(), onComplete: () => { if (origin) origin.element.style.visibility = ''; resolve(); } })
         .to(details ?? [], { opacity: 0, duration: .22 }, 0)
         .to(s, { flying: 0, yaw: 0, pitch: 0, duration: TIMING.close, ease: 'sine.inOut' }, 0)
         .to(wall, { opacity: 0, duration: .55, ease: 'power1.inOut' }, TIMING.close - .6);
       if (first) back.to(whole, { opacity: 0, duration: .45, ease: 'sine.inOut' }, .04).to(near, { opacity: 0, duration: .5, ease: 'sine.inOut' }, .28);
       else back.to(region.current, { opacity: 0, duration: .5, ease: 'sine.inOut' }, .12);
     }),
-  }), [origin, schedule, startPose, layout]);
+  }), [origin, paint, startPose, layout]);
 
   /* ---- Moving between rooms ---- */
   const go = useCallback((next: number, speed = 1) => {

@@ -7,6 +7,9 @@ import type Lenis from 'lenis';
 let smooth: Lenis | null = null;
 export function setSmoothing(lenis: Lenis | null) { smooth = lenis; }
 
+/** Ends a wheel glide where it is, so a page that something is about to open over holds perfectly still beneath it. */
+export function holdStill(): void { smooth?.scrollTo(window.scrollY, { immediate: true, force: true }); }
+
 export type ScrollPlace = { y: number } | { target: string };
 /** Space kept above a section for the header. */
 export const HEADER_SPACE = 84;

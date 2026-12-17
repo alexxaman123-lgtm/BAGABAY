@@ -30,6 +30,7 @@ import { SiteHeader } from './SiteHeader';
 import { ReviewsMarquee } from './ReviewsMarquee';
 import { useHomeMotion } from './motion/useHomeMotion';
 import { CartCheckoutDrawer } from './CartCheckoutDrawer';
+import { holdStill } from '../utils/scrollPosition';
 import { AccountDrawer, SearchOverlay } from './AccountSearchOverlays';
 import { ShopCatalogModal } from './ShopCatalogModal';
 import { INFO_PAGES, type InfoPageSlug } from '../data/legalPages';
@@ -109,6 +110,8 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
   const arrival = useRef({ slug: '', time: -Infinity });
   const openProduct = (product: Product) => {
     const origin = takeOrigin();
+    // The page under the chosen canvas stops gliding at once, so the canvas leaves from a wall that is not moving.
+    holdStill();
     if (origin) { origins.current.set(product.slug, origin); arrival.current = { slug: product.slug, time: performance.now() }; } else origins.current.delete(product.slug);
     setSearchOpen(false); setAccountOpen(false); setShopModalOpen(false); onNavigateProduct(product);
   };

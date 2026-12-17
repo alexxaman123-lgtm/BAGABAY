@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Ref } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { ArrowLeft, ArrowRight, Check, Heart, Minus, Plus, ShoppingBag } from 'lucide-react';
 import type { CanvasFrame, CanvasSize, FrameColour, PrintSizeKey, Product } from '../types/commerce';
 import { formatInr, getActiveDiscountTier } from '../utils/commerceRules';
@@ -49,6 +49,8 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
   const [added, setAdded] = useState(false);
   useEffect(() => { if (!added) return; const timer = window.setTimeout(() => setAdded(false), 1400); return () => window.clearTimeout(timer); }, [added]);
   useEffect(() => { if (arrive) root.current?.focus({ preventScroll: true }); }, []);
+  // Over a page, the product's wall starts exactly where the page's wall is, so the two read as one surface.
+  useLayoutEffect(() => { if (onClose) root.current?.style.setProperty('--wall-y', `${Math.round(document.body.getBoundingClientRect().top)}px`); }, []);
   // The bar at the foot of a phone screen appears once the main button has scrolled away.
   const [barOn, setBarOn] = useState(false);
   useEffect(() => {

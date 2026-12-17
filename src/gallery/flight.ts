@@ -26,9 +26,11 @@ const swell = (from: number, to: number, value: number) => Math.sin(Math.PI * cl
 /**
  * `progress` 0 is the artwork where it was clicked; 1 is mounted on the wall.
  * The canvas lifts forward, turns far enough to show its wrapped edge, squares up, then closes the last gap to the wall.
+ * The timeline already eases `progress`, so travel and growth follow it directly: easing twice made the middle of the move
+ * fast and its ends slow, which read as a jerk. The turn is one swing out and back, with no counter-swing to wobble.
  */
 export function flightPose(progress: number, start: Pose, end: Pose, viewport: { width: number; height: number }): Pose {
-  const t = clamp(progress), travel = smooth(.06, .86, t);
+  const t = clamp(progress), travel = t;
   const side = end.x >= start.x ? 1 : -1;
   // Quadratic curve whose control point sits above the straight line, so the canvas sweeps rather than slides.
   const bendX = (start.x + end.x) / 2 - side * viewport.width * .04;
@@ -39,11 +41,11 @@ export function flightPose(progress: number, start: Pose, end: Pose, viewport: {
   return {
     x: along(start.x, bendX, end.x),
     y: along(start.y, bendY, end.y),
-    scale: start.scale * (end.scale / start.scale) ** smooth(.08, .84, t),
+    scale: start.scale * (end.scale / start.scale) ** t,
     lift: start.lift + (end.lift - start.lift) * t + forward * smooth(0, .3, t) * (1 - smooth(.6, 1, t)),
-    yaw: start.yaw * (1 - smooth(0, .34, t)) + end.yaw * smooth(.7, 1, t) + side * (-50 * swell(.08, .66, t) + 17 * swell(.5, .96, t)),
-    pitch: start.pitch * (1 - t) + end.pitch * t + 8 * swell(.1, .8, t),
-    roll: start.roll * (1 - t) + end.roll * t - side * 2.2 * swell(.12, .74, t),
+    yaw: start.yaw * (1 - smooth(0, .45, t)) + end.yaw * smooth(.7, 1, t) - side * 34 * swell(.04, .92, t),
+    pitch: start.pitch * (1 - t) + end.pitch * t + 4 * swell(.08, .9, t),
+    roll: start.roll * (1 - t) + end.roll * t - side * swell(.1, .85, t),
     shadow: smooth(.1, .42, t),
   };
 }
