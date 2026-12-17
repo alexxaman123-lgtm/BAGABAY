@@ -44,6 +44,8 @@ export interface Product {
   canvasFamily?: CanvasFamily;
   variants: Record<string, SizeVariant>;
   createdAt: string;
+  /** Set when the product is saved in admin; the sitemap's lastmod for its page. */
+  updatedAt?: string;
 }
 
 export interface CartItem {

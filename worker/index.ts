@@ -1,7 +1,7 @@
 import { ApiError, json, readBody } from './http';
 import { htmlRedirectTarget, isAssetPath, secureRedirectTarget } from './canonical';
 import { renderSeoHtml } from './seo';
-import { buildSitemap, pageSeo, SITE_URL } from '../src/utils/seo';
+import { buildLlmsTxt, buildSitemap, pageSeo, SITE_URL } from '../src/utils/seo';
 import { checkoutStatus, createPaymentCheckout, paymentWebhook, verifyPayment, type PaymentEnv } from './payments';
 import { Buffer } from 'node:buffer';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -312,8 +312,9 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
     }
     const product = parseProductBody(await readBody<Record<string, unknown>>(request), existing);
     if ('error' in product) throw new ApiError(400, product.error);
-    await writeCatalogOverride(db, product.id, product);
-    return json({ product }, method === 'POST' ? 201 : 200);
+    const saved = { ...product, updatedAt: new Date().toISOString() };
+    await writeCatalogOverride(db, saved.id, saved);
+    return json({ product: saved }, method === 'POST' ? 201 : 200);
   }
 
   const orderPath = path.match(/^\/api\/admin\/orders\/([a-z0-9-]+)\/(status|qikink-sync|qikink-payload|operations)$/i);
@@ -373,74 +374,92 @@ async function runOperations(env: Env): Promise<void> {
   }
 }
 
+// Sent with every response. No includeSubDomains: HSTS on subdomains that are not served over HTTPS would lock visitors out.
+const SECURITY_HEADERS: Record<string, string> = {
+  'Strict-Transport-Security': 'max-age=31536000',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'SAMEORIGIN',
+};
+function withSecurityHeaders(response: Response): Response {
+  if (response.status === 101) return response;
+  const out = new Response(response.body, response);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(name)) out.headers.set(name, value);
+  return out;
+}
+
 export default {
   async scheduled(_event: unknown, env: Env): Promise<void> { await runOperations(env); },
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    const path = url.pathname;
-    const secure = secureRedirectTarget(url, request.method);
-    if (secure) return Response.redirect(secure, 301);
-    const artwork = /^\/uploads\/(artwork-[a-f0-9]{32}\.(png|jpg|webp))$/.exec(path);
-    try {
-      if (artwork) {
-        return await serveArtwork(request.method, artwork[1], artwork[2] as keyof typeof IMAGE_CONTENT_TYPES, env.ARTWORK_MEDIA);
-      }
-      if (path !== '/api' && !path.startsWith('/api/')) {
-        if (!['GET','HEAD'].includes(request.method)) return env.ASSETS.fetch(request);
-        // /admin is deliberately not disallowed. Every admin page already sends noindex (meta tag and
-        // X-Robots-Tag), but a robots.txt block stops Google from ever seeing that noindex, so an admin
-        // URL that was crawled earlier stays indexed. Crawlable + noindex is what removes it.
-        if (path === '/robots.txt') return new Response(request.method === 'HEAD' ? null : 'User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ' + SITE_URL + '/sitemap.xml\n', { headers: { 'Content-Type':'text/plain; charset=utf-8', 'Cache-Control':'public, max-age=300' } });
-        if (path === '/sitemap.xml') {
-          await initializeDatabase(env.DB);
-          return new Response(request.method === 'HEAD' ? null : buildSitemap(await readCatalog(env.DB)), { headers: { 'Content-Type':'application/xml; charset=utf-8', 'Cache-Control':'public, max-age=300' } });
-        }
-        const legacyHtml = htmlRedirectTarget(path);
-        if (legacyHtml) return Response.redirect(new URL(legacyHtml + url.search, url.origin).href, 301);
-        if (isAssetPath(path)) {
-          const asset = await env.ASSETS.fetch(request);
-          if (asset.ok && (asset.headers.get('content-type') ?? '').includes('text/html')) return notFoundResponse(request.method);
-          return asset;
-        }
+  async fetch(request: Request, env: Env): Promise<Response> { return withSecurityHeaders(await handle(request, env)); },
+};
+
+async function handle(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const secure = secureRedirectTarget(url, request.method);
+  if (secure) return Response.redirect(secure, 301);
+  const artwork = /^\/uploads\/(artwork-[a-f0-9]{32}\.(png|jpg|webp))$/.exec(path);
+  try {
+    if (artwork) {
+      return await serveArtwork(request.method, artwork[1], artwork[2] as keyof typeof IMAGE_CONTENT_TYPES, env.ARTWORK_MEDIA);
+    }
+    if (path !== '/api' && !path.startsWith('/api/')) {
+      if (!['GET','HEAD'].includes(request.method)) return env.ASSETS.fetch(request);
+      // /admin is deliberately not disallowed. Every admin page already sends noindex (meta tag and
+      // X-Robots-Tag), but a robots.txt block stops Google from ever seeing that noindex, so an admin
+      // URL that was crawled earlier stays indexed. Crawlable + noindex is what removes it.
+      if (path === '/robots.txt') return new Response(request.method === 'HEAD' ? null : 'User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ' + SITE_URL + '/sitemap.xml\n', { headers: { 'Content-Type':'text/plain; charset=utf-8', 'Cache-Control':'public, max-age=300' } });
+      if (path === '/sitemap.xml' || path === '/llms.txt') {
         await initializeDatabase(env.DB);
-        const products=(await readCatalog(env.DB)).filter(p => p.status === 'active');
-        const seo=pageSeo(path,products);
-        if (!seo.notFound && path !== seo.canonicalPath && !seo.noindex) return Response.redirect(new URL(seo.canonicalPath + url.search,url.origin).href,301);
-        const asset=await env.ASSETS.fetch(new Request(new URL('/index.html',url),{method:'GET'}));
-        if (!asset.ok) return asset;
-        const rendered=renderSeoHtml(await asset.text(),path,products);
-        return new Response(request.method === 'HEAD' ? null : rendered.html,{status:rendered.status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache',...(seo.noindex ? {'X-Robots-Tag':'noindex, follow'} : {})}});
+        const products = await readCatalog(env.DB);
+        const [body, type] = path === '/llms.txt' ? [buildLlmsTxt(products), 'text/plain'] : [buildSitemap(products), 'application/xml'];
+        return new Response(request.method === 'HEAD' ? null : body, { headers: { 'Content-Type':type + '; charset=utf-8', 'Cache-Control':'public, max-age=300' } });
       }
-      const origin = request.headers.get('Origin');
-      if (origin && origin !== url.origin) throw new ApiError(403, 'Cross-origin requests are blocked.');
-      if (request.method === 'GET' && path === '/api/analytics/config') return json(publicAnalytics(env));
-      if (request.method === 'GET' && path === '/api/checkout/status') {
-        return json(checkoutStatus(env));
-      }
-      if (request.method === 'POST' && ['/api/orders', '/api/orders/lookup', '/api/admin/login', '/api/payments/verify'].includes(path)) {
-        const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
-        const limit = await env.API_RATE_LIMIT.limit({ key: `${path}:${ip}` });
-        if (!limit.success) return json({ error: 'Too many requests. Try again in a minute.' }, 429, { 'Retry-After': '60' });
+      const legacyHtml = htmlRedirectTarget(path);
+      if (legacyHtml) return Response.redirect(new URL(legacyHtml + url.search, url.origin).href, 301);
+      if (isAssetPath(path)) {
+        const asset = await env.ASSETS.fetch(request);
+        if (asset.ok && (asset.headers.get('content-type') ?? '').includes('text/html')) return notFoundResponse(request.method);
+        return asset;
       }
       await initializeDatabase(env.DB);
-      if (request.method === 'POST' && path === '/api/payments/razorpay/webhook') return await paymentWebhook(env, request);
-      if (request.method === 'POST' && path === '/api/payments/verify') return await verifyPayment(env, request);
-      if (request.method === 'GET' && path === '/api/products') {
-        return json({ products: (await readCatalog(env.DB)).filter((p) => p.status === 'active') });
-      }
-      if (request.method === 'POST' && path === '/api/orders/lookup') return await lookupOrder(env.DB, request);
-      if (request.method === 'POST' && path === '/api/orders') {
-        if (env.CHECKOUT_ENABLED !== 'true') throw new ApiError(503, 'Online ordering is temporarily unavailable.');
-        const payload = await readBody<{ items: CartItem[]; shippingAddress?: Partial<ShippingAddress>; gateway?: string }>(request);
-        if (payload.gateway !== 'Prepaid') throw new ApiError(400, 'Please pay online to complete your order.');
-        return await createPaymentCheckout(env, request, payload.items, normalizeAddress(payload.shippingAddress));
-      }
-      if (path.startsWith('/api/admin/')) return await handleAdminApi(request, path, env);
-      throw new ApiError(404, 'API route not found.');
-    } catch (error) {
-      if (error instanceof ApiError) return json({ ok: false, error: error.message, message: error.message }, error.status);
-      console.error('BagaBay API request failed', { method: request.method, name: error instanceof Error ? error.name : 'UnknownError' });
-      return json({ ok: false, error: 'BagaBay is temporarily unavailable. Please try again.', message: 'BagaBay is temporarily unavailable. Please try again.' }, 503);
+      const products=(await readCatalog(env.DB)).filter(p => p.status === 'active');
+      const seo=pageSeo(path,products);
+      if (!seo.notFound && path !== seo.canonicalPath && !seo.noindex) return Response.redirect(new URL(seo.canonicalPath + url.search,url.origin).href,301);
+      const asset=await env.ASSETS.fetch(new Request(new URL('/index.html',url),{method:'GET'}));
+      if (!asset.ok) return asset;
+      const rendered=renderSeoHtml(await asset.text(),path,products);
+      return new Response(request.method === 'HEAD' ? null : rendered.html,{status:rendered.status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache',...(seo.noindex ? {'X-Robots-Tag':'noindex, follow'} : {})}});
     }
-  },
-};
+    const origin = request.headers.get('Origin');
+    if (origin && origin !== url.origin) throw new ApiError(403, 'Cross-origin requests are blocked.');
+    if (request.method === 'GET' && path === '/api/analytics/config') return json(publicAnalytics(env));
+    if (request.method === 'GET' && path === '/api/checkout/status') {
+      return json(checkoutStatus(env));
+    }
+    if (request.method === 'POST' && ['/api/orders', '/api/orders/lookup', '/api/admin/login', '/api/payments/verify'].includes(path)) {
+      const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
+      const limit = await env.API_RATE_LIMIT.limit({ key: `${path}:${ip}` });
+      if (!limit.success) return json({ error: 'Too many requests. Try again in a minute.' }, 429, { 'Retry-After': '60' });
+    }
+    await initializeDatabase(env.DB);
+    if (request.method === 'POST' && path === '/api/payments/razorpay/webhook') return await paymentWebhook(env, request);
+    if (request.method === 'POST' && path === '/api/payments/verify') return await verifyPayment(env, request);
+    if (request.method === 'GET' && path === '/api/products') {
+      return json({ products: (await readCatalog(env.DB)).filter((p) => p.status === 'active') });
+    }
+    if (request.method === 'POST' && path === '/api/orders/lookup') return await lookupOrder(env.DB, request);
+    if (request.method === 'POST' && path === '/api/orders') {
+      if (env.CHECKOUT_ENABLED !== 'true') throw new ApiError(503, 'Online ordering is temporarily unavailable.');
+      const payload = await readBody<{ items: CartItem[]; shippingAddress?: Partial<ShippingAddress>; gateway?: string }>(request);
+      if (payload.gateway !== 'Prepaid') throw new ApiError(400, 'Please pay online to complete your order.');
+      return await createPaymentCheckout(env, request, payload.items, normalizeAddress(payload.shippingAddress));
+    }
+    if (path.startsWith('/api/admin/')) return await handleAdminApi(request, path, env);
+    throw new ApiError(404, 'API route not found.');
+  } catch (error) {
+    if (error instanceof ApiError) return json({ ok: false, error: error.message, message: error.message }, error.status);
+    console.error('BagaBay API request failed', { method: request.method, name: error instanceof Error ? error.name : 'UnknownError' });
+    return json({ ok: false, error: 'BagaBay is temporarily unavailable. Please try again.', message: 'BagaBay is temporarily unavailable. Please try again.' }, 503);
+  }
+}

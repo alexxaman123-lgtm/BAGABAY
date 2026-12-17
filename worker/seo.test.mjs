@@ -36,6 +36,7 @@ test('sitemap follows live active products, includes policies, and excludes priv
   assert.ok(!xml.includes(productPath(products[0])+'<'));
   for (const page of Object.values(INFO_PAGES)) assert.ok(xml.includes('https://bagabay.com'+page.path));
   assert.ok(!xml.includes('/admin')); assert.ok(!xml.includes('/api/'));
+  assert.equal((xml.match(/<lastmod>/g)||[]).length,(xml.match(/<loc>/g)||[]).length);
 });
 test('product direct links return current D1 price, content, canonical, JSON-LD and image previews before JavaScript',async () => {
   const {env,products,get}=await fixture(); const p=structuredClone(products[0]); p.variants['20x30'].priceInr=1575;
@@ -63,6 +64,18 @@ test('HTML and inline data safely escape catalog text and do not execute script 
   assert.ok(html.includes('Art &lt;script&gt;')); assert.ok(!html.includes('<script>alert(1)'));
   assert.ok(!scriptJson(p).includes('</script>'));
   assert.ok(html.includes('$&'));
+});
+test('llms.txt lists live canvases with prices, and every response carries security headers',async () => {
+  const {env,products,get}=await fixture();
+  await writeCatalogOverride(env.DB,products[1].id,{...products[1],status:'draft'});
+  const response=await get('/llms.txt'); const text=await response.text();
+  assert.equal(response.status,200); assert.match(response.headers.get('content-type'),/text\/plain/);
+  assert.ok(text.startsWith('# Baga Bay')); assert.ok(text.includes('https://bagabay.com'+productPath(products[0])+'): from ₹'));
+  assert.ok(!text.includes(productPath(products[1])+')'));
+  for (const path of ['/','/sitemap.xml','/robots.txt','/missing-page','/assets/app.js','/PRIVACY/']) {
+    const headers=(await get(path)).headers;
+    assert.equal(headers.get('x-content-type-options'),'nosniff',path); assert.match(headers.get('strict-transport-security'),/max-age=31536000/,path);
+  }
 });
 test('robots publishes sitemap, HEAD has no body, and static files are not rewritten as pages',async () => {
   const {get}=await fixture(); const robots=await (await get('/robots.txt')).text();

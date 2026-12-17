@@ -48,6 +48,8 @@ export const STORE_LEGAL_ENTITY = {
 };
 
 const POLICY_EFFECTIVE_DATE = '6 December 2026';
+/** The same date for machines (sitemap lastmod). Change both together. */
+export const POLICY_EFFECTIVE_ISO = '2026-12-06';
 
 export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
   'privacy-policy': {
