@@ -2,7 +2,9 @@ import { Buffer } from 'node:buffer';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { CartItem, Order, ShippingAddress } from '../src/types/commerce';
 import { calculateOrderTotals } from '../src/utils/commerceRules';
+import { normaliseCode } from '../src/catalog/coupons';
 import { readCatalog, readOrder, type Database, type StoredOrder } from './database';
+import { findCoupon, readPricing, readSite, redemptionStatement } from './store';
 import { ApiError, json, readBody, readText } from './http';
 
 export interface PaymentEnv {
@@ -111,12 +113,13 @@ async function checkoutResponse(env: PaymentEnv, row: CheckoutRow): Promise<Resp
 }
 
 export async function createPaymentCheckout(
-  env: PaymentEnv, request: Request, cart: CartItem[], address: ShippingAddress,
+  env: PaymentEnv, request: Request, cart: CartItem[], address: ShippingAddress, couponCode?: unknown,
 ): Promise<Response> {
   const settings = requireSettings(env);
   if (env.CHECKOUT_ENABLED !== 'true') throw new ApiError(503, 'Online ordering is temporarily unavailable.');
   const key = requestKey(request, settings);
-  const requestHash = hash(JSON.stringify([cart, address]));
+  const code = normaliseCode(couponCode);
+  const requestHash = hash(JSON.stringify(code ? [cart, address, code] : [cart, address]));
   const find = () => env.DB.prepare('SELECT * FROM payment_checkouts WHERE request_key = ?').bind(key).first<CheckoutRow>();
   const previous = await find();
   if (previous) {
@@ -126,7 +129,10 @@ export async function createPaymentCheckout(
 
   let pricing: ReturnType<typeof calculateOrderTotals>;
   try {
-    pricing = calculateOrderTotals(cart, await readCatalog(env.DB));
+    const coupon = code ? await findCoupon(env.DB, code) : null;
+    if (code && !coupon) throw new Error('The code ' + code + ' is not valid.');
+    const [products, rules, site] = await Promise.all([readCatalog(env.DB), readPricing(env.DB), readSite(env.DB)]);
+    pricing = calculateOrderTotals(cart, products, { rules, coupon, shipping: site.shipping });
   } catch (error) {
     throw new ApiError(400, error instanceof Error ? error.message : 'Check the products in your bag.');
   }
@@ -140,6 +146,7 @@ export async function createPaymentCheckout(
     gateway: 'Prepaid', status: 'pending', isTest: false,
     items: pricing.items, subtotalInr: pricing.subtotalInr, discountInr: pricing.discountInr,
     shippingInr: pricing.shippingInr, totalInr: pricing.totalInr, shippingAddress: address,
+    ...(pricing.couponCode ? { couponCode: pricing.couponCode } : {}),
     qikinkSyncState: 'not_synced', paymentProvider: 'razorpay', paymentStatus: 'pending',
   };
   const inserted = await env.DB.prepare('INSERT OR IGNORE INTO payment_checkouts '
@@ -216,6 +223,7 @@ async function finalizePayment(env: PaymentEnv, row: CheckoutRow, payment: Provi
     env.DB.prepare('INSERT OR IGNORE INTO notifications (id, created_at, payload) '
       + "SELECT ?, ?, ? FROM orders WHERE id = ? AND json_extract(payload, '$.razorpayPaymentId') = ?")
       .bind(notice.id, notice.createdAt, JSON.stringify(notice), row.id, payment.id),
+    redemptionStatement(env.DB, paid.id, payment.id),
   ]);
   const saved = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(paid.id).first<StoredOrder>();
   if (!saved) throw new ApiError(503, 'Payment confirmation is being saved. Please try again.');

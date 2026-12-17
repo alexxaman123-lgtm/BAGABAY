@@ -21,14 +21,14 @@ const block = (b: Block): string => typeof b === 'string' ? '<p>' + linked(b) + 
 
 // The initial HTML carries crawlable content and metadata. React replaces the
 // first render once its bundle loads, using the same active catalog snapshot.
-export function renderSeoHtml(template: string, pathname: string, products: Product[]) {
+export function renderSeoHtml(template: string, pathname: string, products: Product[], shared?: { site: unknown; offers: unknown }) {
   const seo = pageSeo(pathname,products);
   const active = products.filter(p => p.status === 'active');
   const collections = list(publishedCollections(active).map(c => link(collectionPath(c.slug), c.name)));
   let body = '';
   if (seo.product) {
     const p=seo.product, others=active.filter(x => x !== p && x.category === p.category);
-    body=roomPicture(p) + crumbs(['/shop', 'All canvases']) + '<h1>' + e(displayName(p)) + '</h1><p>' + e(p.title) + '</p><img src="' + e(p.imageUrl) + '" alt="' + e(artworkAlt(p)) + '" width="500" style="max-width:100%;height:auto">' + list(Object.values(p.variants).map(v => e(v.label) + ', ₹' + v.priceInr + ', ' + (v.inStock ? 'in stock' : 'out of stock'))) + '<p>' + e(p.description) + '</p><p>' + e(p.paperSpec) + '</p><h2>More canvases</h2>' + works(others.length ? others : active) + '<h2>Collections</h2>' + list(collectionsWith(p).map(c => link(collectionPath(c.slug), c.name)));
+    body=roomPicture(p) + crumbs(['/shop', 'All canvases']) + '<h1>' + e(displayName(p)) + '</h1><p>' + e(p.subtitle) + '</p><img src="' + e(p.imageUrl) + '" alt="' + e(artworkAlt(p)) + '" width="500" style="max-width:100%;height:auto">' + list(Object.values(p.variants).map(v => e(v.label) + ', ₹' + v.priceInr + ', ' + (v.inStock ? 'in stock' : 'out of stock'))) + '<p>' + e(p.description) + '</p><p>' + e(p.paperSpec) + '</p><h2>More canvases</h2>' + works(others.length ? others : active) + '<h2>Collections</h2>' + list(collectionsWith(p).map(c => link(collectionPath(c.slug), c.name)));
   } else if (seo.collection) {
     const c=seo.collection;
     body=crumbs(['/shop', 'All canvases']) + '<h1>' + e(c.h1) + '</h1><p>' + e(c.intro) + '</p>' + works(worksIn(c, active)) + c.sections.map(s => '<section><h2>' + e(s.heading) + '</h2>' + s.paragraphs.map(x => '<p>' + e(x) + '</p>').join('') + '</section>').join('') + '<h2>Questions</h2>' + c.questions.map(q => '<h3>' + e(q.question) + '</h3><p>' + e(q.answer) + '</p>').join('') + '<h2>From the Journal</h2>' + articles(c.journal) + '<h2>Collections</h2>' + collections;
@@ -56,5 +56,5 @@ export function renderSeoHtml(template: string, pathname: string, products: Prod
     '<script id="bb-structured-data" type="application/ld+json">' + scriptJson(seo.schema) + '</script>'
   ].join('');
   const clean=(seo.path === '/' ? template : template.replace(/<link\b[^>]*href="\/assets\/intro\/[^>]*>/g,'')).replace(/<title\b[^>]*>[\s\S]*?<\/title>/gi,'').replace(/<meta\b[^>]*(?:name\s*=\s*["'](?:description|robots|twitter:[^"']+)["']|property\s*=\s*["']og:[^"']+["'])[^>]*>/gi,'').replace(/<link\b[^>]*rel=["']canonical["'][^>]*>/gi,'');
-  return { status:seo.notFound ? 404:200, html:clean.replace('</head>',() => tags + '</head>').replace('<div id="root"></div>',() => '<div id="root">' + (body ? '<main class="seo-first-render' + (seo.product ? ' seo-product' : seo.article ? ' seo-article' : '') + '"><a href="/">Baga Bay</a>' + body + '<footer>' + [link('/shop','All canvases'), link(JOURNAL.path,'Journal'), ...Object.values(INFO_PAGES).map(p => link(p.path,p.navLabel))].join(' · ') + '</footer></main>' : '') + '</div><script id="bb-catalog" type="application/json">' + scriptJson(active) + '</script>') };
+  return { status:seo.notFound ? 404:200, html:clean.replace('</head>',() => tags + '</head>').replace('<div id="root"></div>',() => '<div id="root">' + (body ? '<main class="seo-first-render' + (seo.product ? ' seo-product' : seo.article ? ' seo-article' : '') + '"><a href="/">Baga Bay</a>' + body + '<footer>' + [link('/shop','All canvases'), link(JOURNAL.path,'Journal'), ...Object.values(INFO_PAGES).map(p => link(p.path,p.navLabel))].join(' · ') + '</footer></main>' : '') + '</div><script id="bb-catalog" type="application/json">' + scriptJson(active) + '</script>' + (shared ? '<script id="bb-site" type="application/json">' + scriptJson(shared) + '</script>' : '')) };
 }

@@ -16,7 +16,8 @@ test('every product has its own name, address, title, description and alt text',
     const e = editorial(p);
     assert.ok(e, p.slug);
     assert.match(e.path, /^[a-z0-9-]+$/);
-    assert.ok(displayName(p).length <= 18, 'short name ' + p.slug);
+    // Premium names: at most four words, short enough to sit on one or two lines of a card.
+    assert.ok(displayName(p).split(/\s+/).length <= 4 && displayName(p).length <= 28, 'short name ' + p.slug);
     assert.ok(e.seoTitle.length <= 68, 'title length ' + p.slug + ' ' + e.seoTitle.length);
     assert.ok(e.seoDescription.length >= 90 && e.seoDescription.length <= 165, 'description length ' + p.slug + ' ' + e.seoDescription.length);
     assert.ok(artworkAlt(p).length > 20);

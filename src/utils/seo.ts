@@ -1,9 +1,10 @@
 import type { Product } from '../types/commerce';
 import { INFO_PAGES, POLICY_EFFECTIVE_ISO, resolveInfoPageFromPath, STORE_LEGAL_ENTITY } from '../data/legalPages';
 import { validateSafeImageUrl } from './sanitize';
-import { artworkAlt, editorial, findBySlug, publicSlug } from '../catalog/editorial';
+import { displayName, artworkAlt, editorial, findBySlug, publicSlug } from '../catalog/editorial';
 import { collectionPath, publishedCollections, worksIn } from '../data/collections';
 import { ARTICLES, articlePath, JOURNAL } from '../data/journal';
+import { seoOverrides } from '../data/applySite';
 export const SITE_URL = 'https://bagabay.com';
 /**
  * The day the site's own copy (catalogue, collections, about, FAQ) last changed. The sitemap
@@ -36,7 +37,7 @@ export function publicImage(src?: string): string | undefined {
   return new URL(src, SITE_URL).href;
 }
 const crumbs = (...steps: [string, string][]) => ({ '@context':'https://schema.org', '@type':'BreadcrumbList', itemListElement: [['Home', '/'], ...steps].map(([name, path], i) => ({ '@type':'ListItem', position:i + 1, name, item:SITE_URL + path })) });
-const listOf = (products: Product[]) => ({ '@context':'https://schema.org', '@type':'ItemList', itemListElement: products.map((p,i) => ({ '@type':'ListItem', position:i+1, name:p.title, url:SITE_URL + productPath(p) })) });
+const listOf = (products: Product[]) => ({ '@context':'https://schema.org', '@type':'ItemList', itemListElement: products.map((p,i) => ({ '@type':'ListItem', position:i+1, name:displayName(p), url:SITE_URL + productPath(p) })) });
 // Taken from the published shipping policy: no separate charge, dispatch within 2 business days (Sundays excluded), 3 to 10 in transit.
 // Made to order: no returns for a change of mind; damage and defects are replaced or refunded (the refund policy page).
 const RETURNS = { '@type':'MerchantReturnPolicy', applicableCountry:'IN', returnPolicyCountry:'IN', returnPolicyCategory:'https://schema.org/MerchantReturnNotPermitted', merchantReturnLink:SITE_URL + '/refund-policy' };
@@ -58,8 +59,8 @@ export function pageSeo(pathname: string, products: Product[]) {
   const canonicalPath = product ? productPath(product) : info?.path ?? path;
   const url = SITE_URL + canonicalPath;
   const written = product && editorial(product);
-  const title = product ? written?.seoTitle ?? product.title + ' | ' + BRAND : info ? info.title + ' | ' + BRAND : collection?.seoTitle ?? article?.seoTitle ?? (journal ? JOURNAL.seoTitle : admin ? 'Admin CRM | ' + BRAND : notFound ? 'Page not found | ' + BRAND : path === '/shop' ? 'Canvas Wall Art for Home, Shop All Designs | ' + BRAND : 'Baga Bay | Indian Canvas Wall Art for Beautiful Homes');
-  const description = product ? written?.seoDescription ?? snippet(product.description) : info?.subtitle ?? collection?.seoDescription ?? article?.description ?? (journal ? JOURNAL.description : path === '/shop' ? SHOP_DESCRIPTION : HOME_DESCRIPTION);
+  const title = seoOverrides[canonicalPath]?.title ?? (product ? written?.seoTitle ?? product.title + ' | ' + BRAND : info ? info.title + ' | ' + BRAND : collection?.seoTitle ?? article?.seoTitle ?? (journal ? JOURNAL.seoTitle : admin ? 'Admin CRM | ' + BRAND : notFound ? 'Page not found | ' + BRAND : path === '/shop' ? 'Canvas Wall Art for Home, Shop All Designs | ' + BRAND : 'Baga Bay | Indian Canvas Wall Art for Beautiful Homes'));
+  const description = seoOverrides[canonicalPath]?.description ?? (product ? written?.seoDescription ?? snippet(product.description) : info?.subtitle ?? collection?.seoDescription ?? article?.description ?? (journal ? JOURNAL.description : path === '/shop' ? SHOP_DESCRIPTION : HOME_DESCRIPTION));
   const lead = collection && worksIn(collection, active)[0];
   const image = publicImage(article?.cover ?? (product?.roomMockupUrl || product?.imageUrl || lead?.roomMockupUrl || active[0]?.roomMockupUrl || active[0]?.imageUrl));
   const imageAlt = article?.coverAlt ?? (product ? artworkAlt(product) : lead ? artworkAlt(lead) : 'Canvas wall art from Baga Bay');
@@ -68,11 +69,11 @@ export function pageSeo(pathname: string, products: Product[]) {
     contactPoint:{ '@type':'ContactPoint', contactType:'customer support', email:STORE_LEGAL_ENTITY.supportEmail, areaServed:'IN', availableLanguage:'en' }, hasMerchantReturnPolicy:RETURNS };
   if (product) {
     const variants = Object.values(product.variants);
-    schema.push({ '@context': 'https://schema.org', '@type': 'Product', '@id': url + '#product', name: product.title, description: product.description, url, image: [product.roomMockupUrl,product.imageUrl,product.studioAngleUrl].map(publicImage).filter(Boolean), productID: product.id, sku: product.id, brand: { '@type':'Brand', name:BRAND }, category: product.category, material: product.paperSpec.split(' · ')[0],
+    schema.push({ '@context': 'https://schema.org', '@type': 'Product', '@id': url + '#product', name: displayName(product), description: product.description, url, image: [product.roomMockupUrl,product.imageUrl,product.studioAngleUrl].map(publicImage).filter(Boolean), productID: product.id, sku: product.id, brand: { '@type':'Brand', name:BRAND }, category: product.category, material: product.paperSpec.split(' · ')[0],
       // One Offer per size. Google's merchant listings read Offer, not AggregateOffer.
       offers: variants.map(v => ({ '@type':'Offer', name:v.label, sku:product.id + '-' + v.size, url, priceCurrency:'INR', price:v.priceInr, availability: 'https://schema.org/' + (v.inStock ? 'InStock' : 'OutOfStock'), itemCondition:'https://schema.org/NewCondition', seller:{ '@id':SITE_URL + '/#organization' }, shippingDetails:SHIPPING, hasMerchantReturnPolicy:RETURNS }))
     });
-    schema.push(crumbs(['All canvases', '/shop'], [product.title, canonicalPath]));
+    schema.push(crumbs(['All canvases', '/shop'], [displayName(product), canonicalPath]));
   } else if (collection) {
     schema.push(crumbs(['All canvases', '/shop'], [collection.name, canonicalPath]), listOf(worksIn(collection, active)));
   } else if (article) {
@@ -124,7 +125,7 @@ export function buildLlmsTxt(products: Product[]) {
     '> ' + HOME_DESCRIPTION, '',
     'Baga Bay designs devotional, Vastu, Indian folk and modern canvas art in its own studio and prints each piece to order on 380 GSM canvas, hand-stretched over pinewood and ready to hang. Prices are in Indian rupees and include delivery within India. Orders are paid online; there are no returns for a change of mind, and damaged or defective canvases are replaced or refunded.', '',
     '## Shop', item('All canvases', '/shop', 'every design, size and price'), ...publishedCollections(active).map(c => item(c.name, collectionPath(c.slug), c.seoDescription)), '',
-    '## Canvases', ...active.map(p => item(p.title, productPath(p), price(p))), '',
+    '## Canvases', ...active.map(p => item(displayName(p), productPath(p), price(p))), '',
     '## Journal', item(JOURNAL.name, JOURNAL.path, JOURNAL.description), ...ARTICLES.map(a => item(a.title, articlePath(a.slug), a.description)), '',
     '## Help and policies', ...Object.values(INFO_PAGES).map(p => item(p.title, p.path, p.subtitle)), '',
     '## Contact', '- Email: ' + STORE_LEGAL_ENTITY.supportEmail, '- Instagram: ' + STORE_LEGAL_ENTITY.instagramUrl, ''].join('\n');

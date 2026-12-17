@@ -11,7 +11,7 @@ export interface Dashboard {
   qikink: QikinkStatusSummary; paymentsLive: boolean; openPayments?: OpenPayment[];
   metrics: { unreadNotifications: number };
 }
-export type Section = 'overview' | 'orders' | 'products' | 'collections' | 'customers' | 'fulfilment' | 'payments' | 'analytics' | 'content' | 'seo' | 'media' | 'settings';
+export type Section = 'overview' | 'orders' | 'products' | 'collections' | 'customers' | 'fulfilment' | 'payments' | 'analytics' | 'content' | 'seo' | 'media' | 'settings' | 'pricing' | 'coupons' | 'website' | 'history';
 /** What every section can ask the shell to do. */
 export interface Desk {
   data: Dashboard;

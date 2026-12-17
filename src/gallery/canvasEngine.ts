@@ -5,6 +5,7 @@ import {
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Pose } from './flight';
 import { makeRear } from './rear';
+import { forgetFrameMaterials, makeFrame, type BuiltFrame, type Finish } from './frames';
 
 /** 0.75 inch pinewood sides, from the product specification. */
 export const CANVAS_DEPTH_CM = 1.905;
@@ -139,6 +140,8 @@ export class CanvasStage {
   private piece = new Group();
   private canvas: Mesh<RoundedBoxGeometry, MeshLambertMaterial>;
   private rear: ReturnType<typeof makeRear> | null = null;
+  private finish: Finish = 'stretched';
+  private built: BuiltFrame | null = null;
   private contact = new Mesh(sharedSurfaces().plane, sharedSurfaces().contact);
   private cast = new Mesh(sharedSurfaces().plane, sharedSurfaces().cast);
   private light = new DirectionalLight(0xfffaf2, 1);
@@ -203,6 +206,19 @@ export class CanvasStage {
     this.size = { width, height };
     this.setWeave(width, height);
     this.dropRear();
+    this.buildFrame();
+  }
+  /** Shows the canvas stretched, or in a black or gold box or floater frame. */
+  setFinish(finish: Finish) {
+    if (finish === this.finish) return;
+    this.finish = finish;
+    this.buildFrame();
+  }
+  private buildFrame() {
+    if (this.built) { this.piece.remove(this.built.group); this.built.dispose(); this.built = null; }
+    if (this.finish === 'stretched') return;
+    this.built = makeFrame(this.gl, this.size.width, this.size.height, CANVAS_DEPTH_CM, this.finish);
+    this.piece.add(this.built.group);
   }
   private addRear() { this.rear = makeRear(this.size.width, this.size.height, CANVAS_DEPTH_CM, weaveTexture()); this.piece.add(this.rear.group); }
   private dropRear() { if (this.rear) { this.piece.remove(this.rear.group); this.rear.dispose(); this.rear = null; } }
@@ -216,7 +232,8 @@ export class CanvasStage {
     const { width, height } = this.frame.stage, radians = Math.PI / 180;
     const resize = currentHeight / this.size.height, scale = pose.scale * resize;
     const yaw = pose.yaw * radians, pitch = pose.pitch * radians, thick = CANVAS_DEPTH_CM * pose.scale;
-    const w = this.size.width * scale, h = this.size.height * scale;
+    const margin = (this.built?.margin ?? 0) * 2;
+    const w = (this.size.width + margin) * scale, h = (this.size.height + margin) * scale;
     if (!this.rear && Math.cos(yaw) < .45) this.addRear();
     if (this.rear) this.rear.group.visible = Math.cos(yaw) < .45;
     this.material.normalScale.setScalar(.22 + .3 * close);
@@ -256,7 +273,10 @@ export class CanvasStage {
   /** Compiles everything a product page draws, including the back, off to one side. */
   async compile() {
     this.addRear();
-    await this.gl.compileAsync(this.scene, this.camera);
+    // Both frame finishes too, so the first change of finish does not wait for a shader.
+    const black = makeFrame(this.gl, this.size.width, this.size.height, CANVAS_DEPTH_CM, 'floater-black'), gold = makeFrame(this.gl, this.size.width, this.size.height, CANVAS_DEPTH_CM, 'box-gold');
+    this.piece.add(black.group, gold.group);
+    try { await this.gl.compileAsync(this.scene, this.camera); } finally { this.piece.remove(black.group, gold.group); black.dispose(); gold.dispose(); }
     // Its materials stay, so the first turn to the back finds its shaders ready.
     this.piece.remove(this.rear!.group); spareRear = this.rear; this.rear = null;
   }
@@ -266,8 +286,9 @@ export class CanvasStage {
     this.gl.domElement.removeEventListener('webglcontextlost', this.lost);
     if (this.gl.domElement.parentElement === this.host) this.gl.domElement.remove();
     this.dropRear();
+    if (this.built) { this.built.dispose(); this.built = null; }
     this.canvas.geometry.dispose();
     this.light.dispose();
-    if (this.gl.getContext().isContextLost()) { renderer = null; textures.clear(); weave = null; surfaces = null; spareRear = null; }
+    if (this.gl.getContext().isContextLost()) { renderer = null; textures.clear(); weave = null; surfaces = null; spareRear = null; forgetFrameMaterials(); }
   }
 }

@@ -2,24 +2,20 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { Product } from '../types/commerce';
 import { productPath } from '../utils/seo';
 import { filmWanted, OpeningFilm } from './OpeningFilm';
+import { useSite } from '../data/siteClient';
 
 export function introEnabled(): boolean {
   try { return new URLSearchParams(window.location.search).get('intro') !== '0'; } catch { return true; }
 }
 
-/** In memory only: the film belongs to the first page a visitor lands on, never to a return from inside the site. */
-let landed = false;
-const landing = () => {
-  const entry = performance.getEntriesByType('navigation')[0]?.name, first = !landed && (!entry || new URL(entry).pathname === '/');
-  landed = true;
-  return first;
-};
 
 /** The canvas on its wall, with the headline. New visitors see it arrive: see OpeningFilm. */
 export function IntroHero({ products, onShopNow, onSelectProduct }: { products: Product[]; onShopNow: () => void; onSelectProduct: (p: Product) => void }) {
   const p = products.find((x) => x.slug === 'mahadev-dhyana-stretched-canvas') ?? products.find((x) => /^\/assets\/designs\//.test(x.imageUrl));
   const sec = useRef<HTMLElement | null>(null);
-  const [film, setFilm] = useState(() => landing() && Boolean(p) && filmWanted());
+  // Every time the home page is entered. Closing a product keeps this hero mounted underneath, so that never replays it.
+  const [film, setFilm] = useState(() => Boolean(p) && filmWanted());
+  const { hero } = useSite();
   useLayoutEffect(() => {
     // Hold the copy and painting until the wall picture is ready, so no text shows on a blank background.
     const s0 = sec.current;
@@ -52,11 +48,11 @@ export function IntroHero({ products, onShopNow, onSelectProduct }: { products: 
         </div>
       </div>
       <div className="gallery-hero-copy intro-copy">
-        <h1><span className="ln"><span>Sacred art.</span></span><span className="ln"><span><em>Beautiful spaces.</em></span></span></h1>
-        <p className="hero-offer">Vastu-inspired canvas art, ready to hang on your wall.</p>
+        <h1><span className="ln"><span>{hero.line1}</span></span>{hero.line2 && <span className="ln"><span><em>{hero.line2}</em></span></span>}</h1>
+        {hero.subline && <p className="hero-offer">{hero.subline}</p>}
         <div className="hero-ctas">
-          <a href="#bestsellers" className="premium-button">Shop bestsellers</a>
-          <a href="/shop" className="premium-button hero-cta-secondary" onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); onShopNow(); } }}>View all art</a>
+          <a href="#bestsellers" className="premium-button">{hero.primaryCta}</a>
+          <a href="/shop" className="premium-button hero-cta-secondary" onClick={(e) => { if (!e.metaKey && !e.ctrlKey) { e.preventDefault(); onShopNow(); } }}>{hero.secondaryCta}</a>
         </div>
       </div>
       {film && p && <OpeningFilm imageUrl={p.imageUrl} hero={() => sec.current} onDone={() => setFilm(false)} />}

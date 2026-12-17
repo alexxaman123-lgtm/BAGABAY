@@ -39,7 +39,7 @@ test('sitemap follows live active products, includes policies, and excludes priv
   assert.equal((xml.match(/<lastmod>/g)||[]).length,(xml.match(/<loc>/g)||[]).length);
 });
 test('product direct links return current D1 price, content, canonical, JSON-LD and image previews before JavaScript',async () => {
-  const {env,products,get}=await fixture(); const p=structuredClone(products[0]); p.variants['20x30'].priceInr=1575;
+  const {env,products,get}=await fixture(); const p=structuredClone(products[0]); p.variants['20x30'].customPriceInr=1575;
   await writeCatalogOverride(env.DB,p.id,p);
   const response=await get(productPath(p)+'?utm_source=test'); const html=await response.text();
   assert.equal(response.status,200); assert.match(html,new RegExp('<h1>'+displayName(p)+'</h1>'));
@@ -106,7 +106,7 @@ test('one-time copy refresh brings seed copy in a catalog override up to date an
   const stale=structuredClone(seed);
   stale.description=COPY_REFRESH[seed.id].description+' and the rest of the previous paragraph.';
   stale.subtitle=COPY_REFRESH[seed.id].subtitle;
-  stale.variants['20x30'].priceInr=1575;
+  stale.variants['20x30'].customPriceInr=1575;
   await writeCatalogOverride(db,seed.id,stale);
   assert.equal(await refreshOverrideCopy(db),1);
   const after=(await readCatalog(db)).find(p => p.id===seed.id);

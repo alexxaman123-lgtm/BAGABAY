@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, CreditCard, ExternalLink, FileText, Image, Layers, LayoutDashboard, LogOut, Menu, Package, PanelLeft, Plus, RefreshCw, Search, Settings as Gear, ShoppingCart, Truck, Users } from 'lucide-react';
+import { BarChart3, CreditCard, ExternalLink, FileText, History as Clock, Image, IndianRupee, Layers, LayoutDashboard, LogOut, Menu, Monitor, Package, PanelLeft, Plus, RefreshCw, Search, Settings as Gear, ShoppingCart, Ticket, Truck, Users } from 'lucide-react';
 import type { Product } from '../types/commerce';
 import { Fulfilment } from '../admin/Fulfilment';
 import { Customers, Orders, OrderSheet, Payments } from '../admin/Orders';
 import { Analytics, firstPeriod, Overview } from '../admin/Overview';
 import { Collections, Products } from '../admin/Products';
 import { Content, Media, Seo, Settings } from '../admin/Site';
+import { Coupons, History, Pricing, Website } from '../admin/Store';
 import type { Dashboard, Desk, Section } from '../admin/types';
 import { AdminProductModal } from './AdminProductModal';
 import '../admin/admin.css';
@@ -13,8 +14,8 @@ import '../admin/admin.css';
 const SECTIONS: { id: Section; label: string; icon: typeof Menu; group: string }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, group: '' },
   { id: 'orders', label: 'Orders', icon: ShoppingCart, group: 'Sell' }, { id: 'fulfilment', label: 'Fulfilment', icon: Truck, group: 'Sell' }, { id: 'payments', label: 'Payments', icon: CreditCard, group: 'Sell' }, { id: 'customers', label: 'Customers', icon: Users, group: 'Sell' }, { id: 'analytics', label: 'Analytics', icon: BarChart3, group: 'Sell' },
-  { id: 'products', label: 'Products', icon: Package, group: 'Store' }, { id: 'collections', label: 'Collections', icon: Layers, group: 'Store' }, { id: 'media', label: 'Media library', icon: Image, group: 'Store' }, { id: 'content', label: 'Content and journal', icon: FileText, group: 'Store' }, { id: 'seo', label: 'SEO', icon: Search, group: 'Store' },
-  { id: 'settings', label: 'Settings', icon: Gear, group: '' },
+  { id: 'products', label: 'Products', icon: Package, group: 'Store' }, { id: 'pricing', label: 'Prices and margins', icon: IndianRupee, group: 'Store' }, { id: 'coupons', label: 'Coupons', icon: Ticket, group: 'Store' }, { id: 'website', label: 'Website', icon: Monitor, group: 'Store' }, { id: 'collections', label: 'Collections', icon: Layers, group: 'Store' }, { id: 'media', label: 'Media library', icon: Image, group: 'Store' }, { id: 'content', label: 'Content and journal', icon: FileText, group: 'Store' }, { id: 'seo', label: 'SEO', icon: Search, group: 'Store' },
+  { id: 'history', label: 'History and backups', icon: Clock, group: '' }, { id: 'settings', label: 'Settings', icon: Gear, group: '' },
 ];
 const fromAddress = (): Section => SECTIONS.find(s => '#' + s.id === window.location.hash)?.id ?? 'overview';
 const NARROW = 'bb_admin_narrow';
@@ -75,6 +76,7 @@ export function AdminCrmView({ token, onLogout, onOpenStorefront, onCatalogMutat
         {!desk ? <div className="adm-wait" role="status" aria-label="Loading"><i /><i /><i /><i /></div>
           : section === 'overview' ? <Overview desk={desk} period={period} onPeriod={setPeriod} /> : section === 'orders' ? <Orders desk={desk} start={start} /> : section === 'fulfilment' ? <Fulfilment desk={desk} /> : section === 'payments' ? <Payments desk={desk} />
           : section === 'customers' ? <Customers desk={desk} /> : section === 'analytics' ? <Analytics desk={desk} period={period} onPeriod={setPeriod} /> : section === 'products' ? <Products desk={desk} onRemoved={onCatalogMutated} /> : section === 'collections' ? <Collections desk={desk} />
+          : section === 'pricing' ? <Pricing desk={desk} /> : section === 'coupons' ? <Coupons desk={desk} /> : section === 'website' ? <Website desk={desk} /> : section === 'history' ? <History desk={desk} />
           : section === 'media' ? <Media desk={desk} /> : section === 'content' ? <Content /> : section === 'seo' ? <Seo desk={desk} /> : <Settings desk={desk} />}
       </main>
     </div>

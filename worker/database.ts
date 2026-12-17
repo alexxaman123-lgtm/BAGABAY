@@ -1,6 +1,8 @@
 import { upgradeCanvas } from '../src/catalog/canvasOptions';
 import { INITIAL_PRODUCTS } from '../src/catalog/products';
 import type { AdminNotification, Order, Product } from '../src/types/commerce';
+import { applyPricing } from '../src/catalog/pricing';
+import { readPricing, seedCoupons, STORE_SCHEMA } from './store';
 
 type SqlValue = string | number | null;
 
@@ -141,9 +143,19 @@ export async function initializeDatabase(db: Database): Promise<void> {
     await refreshOverrideCopy(db);
     await db.prepare('INSERT OR IGNORE INTO bagabay_schema (version) VALUES (3)').run();
   }
+  const store = await db.prepare('SELECT version FROM bagabay_schema WHERE version = 4').first();
+  if (!store) {
+    await db.batch([...STORE_SCHEMA.map(sql => db.prepare(sql)), ...seedCoupons(db), db.prepare('INSERT OR IGNORE INTO bagabay_schema (version) VALUES (4)')]);
+  }
 }
 
+/** The catalogue as the store shows it: seed products, admin changes, and the live price list applied. */
 export async function readCatalog(db: Database): Promise<Product[]> {
+  const rules = await readPricing(db);
+  return (await readRawCatalog(db)).map(product => applyPricing(product, rules));
+}
+/** The catalogue as stored, before the price list is applied. */
+export async function readRawCatalog(db: Database): Promise<Product[]> {
   const { results } = await db.prepare('SELECT id, payload FROM catalog_overrides').all<{
     id: string;
     payload: string | null;

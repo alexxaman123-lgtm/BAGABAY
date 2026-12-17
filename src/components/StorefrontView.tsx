@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useSite } from '../data/siteClient';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -67,13 +68,12 @@ const RAILS: { key: string; title: string; all: string; match: (p: Product) => b
 
 const HEADER_LINKS = [{ label: 'Shop all', path: '/shop' }, ...RAILS.slice(1).map(rail => ({ label: rail.title, path: `/shop?c=${rail.key}` })), { label: 'Journal', path: JOURNAL.path }];
 
-const TOP_PROMO_REPEATS = [
-  'Get 15% off on orders above ₹2500',
-  'Delivery included on every order',
-  'Get 15% off on orders above ₹2500',
-  'Ready-to-hang stretched canvases',
-  'Get 15% off on orders above ₹2500',
-];
+/** Admin's order first, then everything else as the catalogue has it. */
+const ordered = (products: Product[], order: string[]) => {
+  if (!order.length) return products;
+  const rank = new Map(order.map((id, i) => [id, i]));
+  return products.map((p, i) => ({ p, i })).sort((a, b) => (rank.get(a.p.id) ?? order.length + a.i) - (rank.get(b.p.id) ?? order.length + b.i)).map(x => x.p);
+};
 
 function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavigateProduct, onNavigateShop, onNavigateHome, onCloseProduct, onNavigatePage, onNavigatePath, content }: StorefrontViewProps) {
   const { scrollToTarget } = useSmoothScroll();
@@ -224,7 +224,12 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
     return () => window.removeEventListener('keydown', onKey);
   }, [closable, onCloseProduct]);
 
-  const activeProducts = products.filter((p) => p.status === 'active');
+  const site = useSite();
+  const activeProducts = ordered(products.filter((p) => p.status === 'active'), site.productOrder);
+  const railTitle = (key: string, fallback: string) => site.home.rails[key] || fallback;
+  const headerLinks = site.navigation.length ? site.navigation : HEADER_LINKS;
+  const promo = site.announcement.active && site.announcement.messages.length ? site.announcement.messages : [];
+  const instagramHandle = '@' + site.contact.instagram.replace(/\/$/, '').split('/').pop();
   const hungElsewhere = new Set(activeProducts.filter((p) => p.isBestSeller).slice(0, 6).map((p) => p.id));
 
   // Showcase 8 primary stretched canvases on the homepage (2 rows of 4 desktop)
@@ -413,19 +418,19 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
   return (
     <div id="top" className={`storefront-shell premium-theme min-h-screen bg-[#231F1C] text-[#F7F2E9] ${page !== 'home' ? 'inner-page' : ''} ${introHome ? 'intro-home' : ''}`}>
       {/* SECTION A — Continuous Repeating Top Promo Bar (matches Must Be Nuts layout) */}
-      <div className="promo-bar" aria-label="Store offers">
+      {promo.length > 0 && <div className="promo-bar" aria-label="Store offers">
         <div className="promo-track">
           {[0, 1].map((copy) => (
             <span key={copy} className="promo-copy" aria-hidden={copy === 1 || undefined}>
-              {TOP_PROMO_REPEATS.map((message, i) => (
+              {(promo.length < 4 ? [...promo, ...promo, ...promo].slice(0, Math.max(4, promo.length)) : promo).map((message, i) => (
                 <span key={i} className="promo-item">{message}<i aria-hidden="true">·</i></span>
               ))}
             </span>
           ))}
         </div>
-      </div>
+      </div>}
 
-      <SiteHeader links={HEADER_LINKS} onNavigatePath={onNavigatePath} onHome={() => { setMobileMenuOpen(false); onNavigateHome(); }}
+      <SiteHeader links={headerLinks} onNavigatePath={onNavigatePath} onHome={() => { setMobileMenuOpen(false); onNavigateHome(); }}
         menuOpen={mobileMenuOpen} onMenu={() => setMobileMenuOpen(v => !v)} onSearch={() => { setMobileMenuOpen(false); setSearchOpen(true); }} onAccount={() => { setMobileMenuOpen(false); setAccountOpen(true); }}
         onCart={() => { setMobileMenuOpen(false); setBuyNowItem(null); setCartOpen(true); }} savedCount={wishlistIds.length} cartCount={cartCount} badge={cartBadgeRef} />
 
@@ -482,18 +487,18 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
           : <GalleryHero products={activeProducts} onShopNow={onNavigateShop} onSelectProduct={openProduct} />}
 
         <div id="bestsellers">
-          <BestsellerCylinder id="rail-bestsellers" title="Best sellers" allLabel="All best sellers" products={activeProducts.filter((p) => p.isBestSeller).map((p) => ({ ...p, title: displayName(p) }))} onOpenProduct={openProduct} onViewAll={() => onNavigateShop('bestsellers')} paused={Boolean(held)} />
+          <BestsellerCylinder id="rail-bestsellers" title={site.home.bestsellersTitle} allLabel="All best sellers" products={activeProducts.filter((p) => p.isBestSeller).map((p) => ({ ...p, title: displayName(p) }))} onOpenProduct={openProduct} onViewAll={() => onNavigateShop('bestsellers')} paused={Boolean(held)} />
         </div>
 
-        <div id="collections">
+        {site.home.showRails && <div id="collections">
           {RAILS.slice(1).map((rail) => (
-            <GalleryWall key={rail.key} id={rail.key} title={rail.title} products={activeProducts.filter(rail.match)} featuredElsewhere={hungElsewhere} onOpen={openProduct} onViewAll={() => onNavigateShop(rail.key)} />
+            <GalleryWall key={rail.key} id={rail.key} title={railTitle(rail.key, rail.title)} products={activeProducts.filter(rail.match)} featuredElsewhere={hungElsewhere} onOpen={openProduct} onViewAll={() => onNavigateShop(rail.key)} />
           ))}
-        </div>
+        </div>}
 
-        <ParallaxRoom products={activeProducts} onOpen={openProduct} onExplore={onNavigateShop} />
+        {site.home.showRoom && <ParallaxRoom products={activeProducts} onOpen={openProduct} onExplore={onNavigateShop} />}
 
-        <ReviewsMarquee />
+        {site.home.showReviews && <ReviewsMarquee />}
         </>}
       </main>
 
@@ -633,25 +638,25 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
                     </li>
                     <li>
                       <a
-                        href="mailto:hello@bagabay.in"
+                        href={'mailto:' + site.contact.email}
                         className="hover:text-[#D8BE91] transition-colors"
                       >
-                        hello@bagabay.in
+                        {site.contact.email}
                       </a>
                     </li>
                     <li>
                       <a
-                        href="https://instagram.com/bagabay.in"
+                        href={site.contact.instagram}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-2 hover:text-[#D8BE91] transition-colors"
                       >
                         <Instagram className="w-4 h-4 text-[#71342F]" />
-                        <span>@bagabay.in</span>
+                        <span>{instagramHandle}</span>
                       </a>
                     </li>
                     <li className="pt-1 text-xs text-[#F7F2E9]/55 leading-relaxed">
-                      Delivery included across India · 48-hr dispatch · 7-day replacement
+                      {site.footer.note || 'Delivery included across India · 48-hr dispatch · 7-day replacement'}
                     </li>
                   </ul>
                 ),

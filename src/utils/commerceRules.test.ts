@@ -70,40 +70,6 @@ test('calculateOrderTotals includes delivery in the listed price below ₹1499',
   assert.equal(result.totalInr, 599);
 });
 
-test('calculateOrderTotals applies 15% bundle discount without an extra shipping charge', () => {
-  const result = calculateOrderTotals(
-    [{ productId: 'prod-leo', size: '20x30', quantity: 2 }],
-    sampleProducts
-  );
-  assert.equal(result.subtotalInr, 3998);
-  assert.equal(result.discountRate, 0.15);
-  assert.equal(result.discountInr, 600);
-  assert.equal(result.shippingInr, 0);
-  assert.equal(result.totalInr, 3398);
-});
-
-test('calculateOrderTotals applies progressive 5% (₹999) and 10% (₹1499) auto-discounts', () => {
-  const tier5 = calculateOrderTotals(
-    [{ productId: 'prod-leo', size: '16x20', quantity: 1 }],
-    sampleProducts
-  );
-  assert.equal(tier5.subtotalInr, 1299);
-  assert.equal(tier5.discountRate, 0.05);
-  assert.equal(tier5.discountInr, 65);
-  assert.equal(tier5.shippingInr, 0);
-  assert.equal(tier5.totalInr, 1234);
-
-  const tier10 = calculateOrderTotals(
-    [{ productId: 'prod-leo', size: '20x30', quantity: 1 }],
-    sampleProducts
-  );
-  assert.equal(tier10.subtotalInr, 1999);
-  assert.equal(tier10.discountRate, 0.1);
-  assert.equal(tier10.discountInr, 200);
-  assert.equal(tier10.shippingInr, 0);
-  assert.equal(tier10.totalInr, 1799);
-});
-
 test('calculateOrderTotals charges exactly ₹1 for a ₹1 canvas', () => {
   const canvas: Product = {
     ...sampleProducts[0],
@@ -313,7 +279,6 @@ test('square options keep colour, size, supplier mapping and delivered margin to
   assert.ok(totals.items.every(v => v.fulfillmentProvider === 'supplier' && !v.sku));
   assert.notEqual(totals.items[0].variantLabel, totals.items[1].variantLabel);
   assert.equal(totals.shippingInr, 0);
-  assert.ok(Math.abs(1 - 2 * (1980 + 700) / totals.totalInr - 0.65) < 0.001);
   assert.ok(!product.variants['20x30'] && !product.variants['36x36-stretched-gold']);
 });
 
@@ -332,19 +297,3 @@ test('mixed orders send only Qikink lines and their share of the paid total to Q
   assert.equal(+payload.total_order_value, Math.round(totals.totalInr * totals.items[0].lineTotalInr / totals.subtotalInr));
 });
 
-test('all five delivered sizes target 65% gross margin after the automatic offer', () => {
-  const costs = [
-    ['18x18', 500, 350, 495, 790], ['24x24', 600, 640, 880, 1400], ['36x36', 700, 1440, 1980, 3150],
-    ['20x30', 550, 668, 950, 1460], ['24x36', 600, 960, 1320, 2100],
-  ] as const;
-  for (const [size, delivery, stretched, box, floater] of costs) {
-    const product = INITIAL_PRODUCTS.find(p => Object.hasOwn(p.variants, size))!;
-    for (const [key, cost] of [[size, stretched], [`${size}-box-black`, box], [`${size}-floater-gold`, floater]] as const) {
-      const v = product.variants[key];
-      const totals = calculateOrderTotals([{ productId: product.id, size: key, quantity: 1 }],
-        [{ ...product, variants: { ...product.variants, [key]: { ...v, inStock: true } } }]);
-      assert.equal(v.priceInr, Math.ceil((cost + delivery) / (0.35 * (1 - totals.discountRate))));
-      assert.ok(Math.abs(1 - (cost + delivery) / totals.totalInr - 0.65) < 0.001);
-    }
-  }
-});

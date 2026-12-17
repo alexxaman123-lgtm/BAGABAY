@@ -2,6 +2,11 @@ import { ApiError, json, readBody } from './http';
 import { htmlRedirectTarget, isAssetPath, secureRedirectTarget } from './canonical';
 import { renderSeoHtml } from './seo';
 import { buildLlmsTxt, buildSitemap, pageSeo, SITE_URL } from '../src/utils/seo';
+import { quote } from './checkout';
+import { codeClash, saveProduct, storeAdmin } from './admin';
+import { dailyBackup, publicOffers, type Actor } from './store';
+import { readSite } from './store';
+import { applySiteContent } from '../src/data/applySite';
 import { checkoutStatus, createPaymentCheckout, paymentWebhook, verifyPayment, type PaymentEnv } from './payments';
 import { Buffer } from 'node:buffer';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -11,7 +16,7 @@ import { sanitizeEmail, sanitizePhone, sanitizePinCode, sanitizeText } from '../
 import { parseProductBody } from '../server/product';
 import { dispatchOrderToQikink, getQikinkStatusSummary, testQikinkConnection } from '../server/qikink';
 import { verifyImageMagicBytes, verifyOrderOwnership } from '../server/security';
-import { initializeDatabase, notificationStatement, readCatalog, readOrder, writeCatalogOverride, type Database, type StoredOrder } from './database';
+import { initializeDatabase, notificationStatement, readCatalog, readOrder, readRawCatalog, type Database, type StoredOrder } from './database';
 
 interface StoredArtwork {
   body?: ReadableStream;
@@ -33,6 +38,7 @@ interface Env extends PaymentEnv, OperationsEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
   API_RATE_LIMIT: { limit(options: { key: string }): Promise<{ success: boolean }> };
   ADMIN_PASSWORD?: string;
+  ADMIN_STAFF_PASSWORD?: string;
   CHECKOUT_ENABLED?: string;
   QIKINK_LIVE_CLIENT_ID?: string;
   QIKINK_LIVE_CLIENT_SECRET?: string;
@@ -72,6 +78,14 @@ function sessionKey(request: Request, password: string): string | null {
 async function hasSession(db: Database, key: string | null): Promise<boolean> {
   return Boolean(key && await db.prepare('SELECT 1 FROM admin_sessions WHERE token_hash = ? AND expires_at > ?')
     .bind(key, Date.now()).first());
+}
+/** The signed-in account: the owner (ADMIN_PASSWORD) or staff (ADMIN_STAFF_PASSWORD), who can run orders but not change the store. */
+async function sessionActor(db: Database, request: Request, env: Env): Promise<Actor | null> {
+  for (const [role, secret] of [['owner', env.ADMIN_PASSWORD], ['staff', env.ADMIN_STAFF_PASSWORD]] as const) {
+    const key = sessionKey(request, secret?.trim() ?? '');
+    if (key && await hasSession(db, key)) return { role, name: role === 'owner' ? 'Owner' : 'Staff' };
+  }
+  return null;
 }
 
 function notification(order: Order, type: AdminNotification['type'], title: string, message: string): AdminNotification {
@@ -260,30 +274,39 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
   const password = env.ADMIN_PASSWORD?.trim() ?? '';
   const key = sessionKey(request, password);
   if (method === 'GET' && path === '/api/admin/auth-status') {
-    return json({ authenticated: await hasSession(db, key), needsBootstrap: false, envManaged: true, adminDomain: ADMIN_DOMAIN });
+    const actor = await sessionActor(db, request, env);
+    return json({ authenticated: Boolean(actor), role: actor?.role ?? null, needsBootstrap: false, envManaged: true, adminDomain: ADMIN_DOMAIN });
   }
   if (method === 'POST' && path === '/api/admin/login') {
     if (password.length < 10) throw new ApiError(503, 'Set a private ADMIN_PASSWORD in Cloudflare before signing in.');
     const input = (await readBody<{ password?: unknown }>(request)).password;
-    if (typeof input !== 'string' || input.length > 128 || !timingSafeEqual(digest(input), digest(password))) {
+    const staffPassword = env.ADMIN_STAFF_PASSWORD?.trim() ?? '';
+    const ownerMatch = typeof input === 'string' && input.length <= 128 && timingSafeEqual(digest(input), digest(password));
+    const staffMatch = !ownerMatch && staffPassword.length >= 10 && typeof input === 'string' && input.length <= 128 && timingSafeEqual(digest(input), digest(staffPassword));
+    if (!ownerMatch && !staffMatch) {
       throw new ApiError(401, 'Incorrect admin password.');
     }
+    const signedWith = ownerMatch ? password : staffPassword;
     const token = randomBytes(32).toString('hex');
     const expires = Date.now() + SESSION_DURATION_MS;
     await db.batch([
       db.prepare('DELETE FROM admin_sessions WHERE expires_at <= ?').bind(Date.now()),
-      db.prepare('INSERT INTO admin_sessions (token_hash, expires_at) VALUES (?, ?)')
-        .bind(digest(`${token}:${password}`).toString('hex'), expires),
+      db.prepare('INSERT INTO admin_sessions (token_hash, expires_at, role) VALUES (?, ?, ?)')
+        .bind(digest(`${token}:${signedWith}`).toString('hex'), expires, ownerMatch ? 'owner' : 'staff'),
     ]);
-    return json({ token, expiresAt: new Date(expires).toISOString(), adminDomain: ADMIN_DOMAIN });
+    return json({ token, role: ownerMatch ? 'owner' : 'staff', expiresAt: new Date(expires).toISOString(), adminDomain: ADMIN_DOMAIN });
   }
   if (method === 'POST' && path === '/api/admin/logout') {
-    if (key) await db.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').bind(key).run();
+    const staffKey = sessionKey(request, env.ADMIN_STAFF_PASSWORD?.trim() ?? '');
+    for (const k of [key, staffKey]) if (k) await db.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').bind(k).run();
     return json({ ok: true });
   }
-  if (!await hasSession(db, key)) throw new ApiError(401, 'Sign in to the BagaBay Admin CRM.');
+  const actor = await sessionActor(db, request, env);
+  if (!actor) throw new ApiError(401, 'Sign in to the BagaBay Admin CRM.');
   if (method === 'GET' && path === '/api/admin/dashboard') return dashboard(env);
-  if (method === 'POST' && path === '/api/admin/upload') return uploadArtwork(request, env);
+  const store = await storeAdmin(request, path, db, actor);
+  if (store) return store;
+  if (method === 'POST' && path === '/api/admin/upload') { if (actor.role !== 'owner') throw new ApiError(403, 'Only the owner account can upload images.'); return uploadArtwork(request, env); }
   if (method === 'POST' && path === '/api/admin/qikink/test') {
     const { environment } = await readBody<{ environment?: unknown }>(request);
     if (environment !== undefined && environment !== 'live') {
@@ -302,18 +325,22 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
 
   const productPath = path.match(/^\/api\/admin\/products(?:\/([a-z0-9-]+))?$/i);
   if (productPath && ['POST', 'PUT', 'DELETE'].includes(method)) {
+    if (actor.role !== 'owner') throw new ApiError(403, 'Only the owner account can change artworks.');
     const id = productPath[1];
     if ((method === 'POST') === Boolean(id)) throw new ApiError(405, 'This product method is unavailable.');
-    const existing = id ? (await readCatalog(db)).find((product) => product.id === id) : undefined;
+    const catalog = await readRawCatalog(db);
+    const existing = id ? catalog.find((product) => product.id === id) : undefined;
     if (id && !existing) throw new ApiError(404, 'Product not found.');
     if (method === 'DELETE') {
-      await writeCatalogOverride(db, id, null);
+      await saveProduct(db, null, id, actor, 'Deleted ' + existing!.title);
       return json({ ok: true });
     }
-    const product = parseProductBody(await readBody<Record<string, unknown>>(request), existing);
+    const product = parseProductBody(await readBody<Record<string, unknown>>(request, 200 * 1024), existing);
     if ('error' in product) throw new ApiError(400, product.error);
+    const clash = codeClash(product, catalog);
+    if (clash) throw new ApiError(409, clash);
     const saved = { ...product, updatedAt: new Date().toISOString() };
-    await writeCatalogOverride(db, saved.id, saved);
+    await saveProduct(db, saved, saved.id, actor, (existing ? 'Changed ' : 'Added ') + saved.title);
     return json({ product: saved }, method === 'POST' ? 201 : 200);
   }
 
@@ -355,6 +382,7 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
 
 async function runOperations(env: Env): Promise<void> {
   await initializeDatabase(env.DB);
+  await dailyBackup(env.DB).catch(() => console.error('Daily backup failed'));
   const since = activationDate(env.QIKINK_AUTO_DISPATCH_AFTER);
   if (since && env.RAZORPAY_MODE === 'live' && qikinkSummary(env).configured) {
     // Preserve the six-hour cancellation window. Existing orders before activation are excluded.
@@ -411,6 +439,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       if (path === '/robots.txt') return new Response(request.method === 'HEAD' ? null : 'User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ' + SITE_URL + '/sitemap.xml\n', { headers: { 'Content-Type':'text/plain; charset=utf-8', 'Cache-Control':'public, max-age=300' } });
       if (path === '/sitemap.xml' || path === '/llms.txt') {
         await initializeDatabase(env.DB);
+        applySiteContent(await readSite(env.DB));
         const products = await readCatalog(env.DB);
         const [body, type] = path === '/llms.txt' ? [buildLlmsTxt(products), 'text/plain'] : [buildSitemap(products), 'application/xml'];
         return new Response(request.method === 'HEAD' ? null : body, { headers: { 'Content-Type':type + '; charset=utf-8', 'Cache-Control':'public, max-age=300' } });
@@ -423,12 +452,14 @@ async function handle(request: Request, env: Env): Promise<Response> {
         return asset;
       }
       await initializeDatabase(env.DB);
+      const [site, offers] = await Promise.all([readSite(env.DB), publicOffers(env.DB)]);
+      applySiteContent(site);
       const products=(await readCatalog(env.DB)).filter(p => p.status === 'active');
       const seo=pageSeo(path,products);
       if (!seo.notFound && path !== seo.canonicalPath && !seo.noindex) return Response.redirect(new URL(seo.canonicalPath + url.search,url.origin).href,301);
       const asset=await env.ASSETS.fetch(new Request(new URL('/index.html',url),{method:'GET'}));
       if (!asset.ok) return asset;
-      const rendered=renderSeoHtml(await asset.text(),path,products);
+      const rendered=renderSeoHtml(await asset.text(),path,products,{ site, offers });
       return new Response(request.method === 'HEAD' ? null : rendered.html,{status:rendered.status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache',...(seo.noindex ? {'X-Robots-Tag':'noindex, follow'} : {})}});
     }
     const origin = request.headers.get('Origin');
@@ -445,15 +476,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
     await initializeDatabase(env.DB);
     if (request.method === 'POST' && path === '/api/payments/razorpay/webhook') return await paymentWebhook(env, request);
     if (request.method === 'POST' && path === '/api/payments/verify') return await verifyPayment(env, request);
+    if (request.method === 'POST' && path === '/api/checkout/quote') return await quote(env.DB, request);
+    if (request.method === 'GET' && path === '/api/site') return json({ site: await readSite(env.DB), offers: await publicOffers(env.DB) });
     if (request.method === 'GET' && path === '/api/products') {
       return json({ products: (await readCatalog(env.DB)).filter((p) => p.status === 'active') });
     }
     if (request.method === 'POST' && path === '/api/orders/lookup') return await lookupOrder(env.DB, request);
     if (request.method === 'POST' && path === '/api/orders') {
       if (env.CHECKOUT_ENABLED !== 'true') throw new ApiError(503, 'Online ordering is temporarily unavailable.');
-      const payload = await readBody<{ items: CartItem[]; shippingAddress?: Partial<ShippingAddress>; gateway?: string }>(request);
+      const payload = await readBody<{ items: CartItem[]; shippingAddress?: Partial<ShippingAddress>; gateway?: string; couponCode?: unknown }>(request);
       if (payload.gateway !== 'Prepaid') throw new ApiError(400, 'Please pay online to complete your order.');
-      return await createPaymentCheckout(env, request, payload.items, normalizeAddress(payload.shippingAddress));
+      return await createPaymentCheckout(env, request, payload.items, normalizeAddress(payload.shippingAddress), payload.couponCode);
     }
     if (path.startsWith('/api/admin/')) return await handleAdminApi(request, path, env);
     throw new ApiError(404, 'API route not found.');

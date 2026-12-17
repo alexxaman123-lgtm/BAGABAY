@@ -97,7 +97,8 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     const result = await request(env, '/api/orders', checkoutBody, headers);
     assert.equal(result.status, 200);
     const { checkout } = await result.json();
-    assert.equal(checkout.amount, 1448100);
+    // 20 × 30 stretched (₹4,095) and a 36 × 36 gold floater (₹29,803, the list price that 30% off brings to ₹20,862).
+    assert.equal(checkout.amount, 3389800);
     assert.equal(checkout.mode, 'live');
     assert.equal(DB.db.prepare('SELECT COUNT(*) AS n FROM orders').get().n, 0);
     assert.equal(JSON.stringify(checkout).includes(secret), false);

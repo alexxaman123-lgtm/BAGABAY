@@ -1,6 +1,6 @@
 import { makeCanvasVariants } from '../src/catalog/canvasOptions';
 import crypto from 'node:crypto';
-import type { PrintSizeKey, Product, ZodiacCategory } from '../src/types/commerce';
+import type { GalleryImage, PrintSizeKey, Product, ZodiacCategory } from '../src/types/commerce';
 import { PRINT_SIZE_SPECS, validateSafeImageUrl } from '../src/utils/commerceRules';
 import { sanitizeMultilineText, sanitizeSku, sanitizeText } from '../src/utils/sanitize';
 
@@ -33,9 +33,9 @@ export function parseProductBody(
   const category = VALID_CATEGORIES.includes(body.category as ZodiacCategory)
     ? (body.category as ZodiacCategory)
     : 'Astrological Artworks';
-  const status = body.status === 'draft' ? 'draft' : 'active';
+  const status = body.status === 'draft' ? 'draft' : body.status === 'archived' ? 'archived' : 'active';
   const isInHouseExclusive = body.isInHouseExclusive !== false;
-  const isFeatured = Boolean(body.isFeatured ?? true);
+  const isFeatured = Boolean(body.isFeatured ?? existing?.isFeatured ?? true);
   const isBestSeller = Boolean(body.isBestSeller);
   const isHotSelling = Boolean(body.isHotSelling);
 
@@ -51,16 +51,65 @@ export function parseProductBody(
 
   const rawVariants = (body.variants || {}) as Record<
     string,
-    { priceInr?: unknown; qikinkSku?: unknown; inStock?: unknown }
+    { priceInr?: unknown; qikinkSku?: unknown; inStock?: unknown; customPriceInr?: unknown; minPriceInr?: unknown; costInr?: unknown; sku?: unknown; supplierSku?: unknown; fulfillmentProvider?: unknown }
   >;
+  const images: Record<string, string | undefined> = {};
+  for (const key of ['studioAngleUrl', 'studioCloseupUrl', 'roomMockupUrl', 'roomMockup2Url'] as const) {
+    if (!(key in body)) { images[key] = existing?.[key]; continue; }
+    const url = typeof body[key] === 'string' ? (body[key] as string).trim() : '';
+    if (url && !validateSafeImageUrl(url)) return { error: 'One of the extra images has an address that cannot be used.' };
+    images[key] = url || undefined;
+  }
+  let gallery = existing?.gallery;
+  if (Array.isArray(body.gallery)) {
+    gallery = [];
+    for (const item of body.gallery.slice(0, 24) as { url?: unknown; finish?: unknown; label?: unknown }[]) {
+      const url = typeof item?.url === 'string' ? item.url.trim() : '';
+      if (!url || !validateSafeImageUrl(url)) return { error: 'One of the gallery images has an address that cannot be used.' };
+      const finish = typeof item.finish === 'string' && /^(stretched|box-black|box-gold|floater-black|floater-gold)$/.test(item.finish) ? item.finish as GalleryImage['finish'] : undefined;
+      gallery.push({ url, ...(finish && { finish }), ...(typeof item.label === 'string' && item.label.trim() && { label: sanitizeText(item.label, 60) }) });
+    }
+  }
   const family = existing?.canvasFamily ?? (['square', 'portrait', 'landscape'].includes(String(body.canvasFamily)) ? body.canvasFamily as Product['canvasFamily'] : undefined);
   const canvasVariants = family ? makeCanvasVariants(family) : undefined;
   const specs = canvasVariants ?? PRINT_SIZE_SPECS;
   const sizes = Object.keys(specs) as PrintSizeKey[];
   const variants = {} as Product['variants'];
 
+  const rupees = (value: unknown, label: string, what: string): number | undefined | { error: string } => {
+    if (value === undefined || value === null || value === '') return undefined;
+    const n = Number(value);
+    return Number.isInteger(n) && n >= 1 && n <= 999999 ? n : { error: what + ' for ' + label + ' must be a whole rupee amount between ₹1 and ₹9,99,999.' };
+  };
   for (const size of sizes) {
     const incoming = rawVariants[size] || {};
+    const before = existing?.variants[size];
+    if (family) {
+      // Canvas options take their price from the price list. A price of their own, a floor and a cost are optional.
+      const label = canvasVariants![size].label;
+      const custom = 'customPriceInr' in incoming ? rupees(incoming.customPriceInr, label, 'The price') : before?.customPriceInr;
+      const floor = 'minPriceInr' in incoming ? rupees(incoming.minPriceInr, label, 'The minimum price') : before?.minPriceInr;
+      const cost = 'costInr' in incoming ? rupees(incoming.costInr, label, 'The making cost') : before?.costInr;
+      for (const v of [custom, floor, cost]) if (v && typeof v === 'object') return v;
+      const provider = incoming.fulfillmentProvider === 'qikink' || incoming.fulfillmentProvider === 'supplier' ? incoming.fulfillmentProvider : before?.fulfillmentProvider ?? canvasVariants![size].fulfillmentProvider ?? 'qikink';
+      const qikink = provider === 'qikink' ? sanitizeSku('qikinkSku' in incoming ? incoming.qikinkSku : before?.qikinkSku) : '';
+      if (provider === 'qikink' && qikink && !/^v-[A-Za-z0-9_-]{1,126}$/.test(qikink)) return { error: 'Use the exact Qikink Store SKU beginning with v- for ' + label + '.' };
+      if (qikink && Object.values(variants).some(v => v.qikinkSku === qikink)) return { error: 'Each option needs its own Qikink SKU. ' + qikink + ' is used twice.' };
+      const own = typeof incoming.sku === 'string' ? incoming.sku.trim().toUpperCase() : before?.sku ?? '';
+      if (own && !/^[A-Z0-9][A-Z0-9_-]{1,63}$/.test(own)) return { error: 'Product codes use letters, numbers, - and _ only (' + label + ').' };
+      if (own && Object.values(variants).some(v => v.sku === own)) return { error: 'Each option needs its own product code. ' + own + ' is used twice.' };
+      const supplierSku = typeof incoming.supplierSku === 'string' ? sanitizeText(incoming.supplierSku, 80) : before?.supplierSku;
+      const wanted = 'inStock' in incoming ? incoming.inStock !== false : before?.inStock ?? true;
+      variants[size] = {
+        size, label, dimensionsCm: canvasVariants![size].dimensionsCm,
+        priceInr: (custom as number | undefined) ?? canvasVariants![size].priceInr,
+        qikinkSku: qikink, fulfillmentProvider: provider,
+        inStock: wanted && (provider === 'supplier' || Boolean(qikink)),
+        ...(own && { sku: own }), ...(custom !== undefined && { customPriceInr: custom as number }), ...(floor !== undefined && { minPriceInr: floor as number }),
+        ...(cost !== undefined && { costInr: cost as number }), ...(supplierSku && { supplierSku }),
+      };
+      continue;
+    }
     const priceNum = Number(incoming.priceInr);
     if (!Number.isInteger(priceNum) || priceNum < 1 || priceNum > 99999) {
       return { error: `Price for ${specs[size].label} must be a whole rupee amount between ₹1 and ₹99,999.` };
@@ -99,10 +148,11 @@ export function parseProductBody(
       'Exclusive in-house artwork designed by the BagaBay studio and printed on gallery-wrapped stretched canvas.',
     paperSpec,
     imageUrl,
-    studioAngleUrl: existing?.studioAngleUrl,
-    studioCloseupUrl: existing?.studioCloseupUrl,
-    roomMockupUrl: existing?.roomMockupUrl,
-    roomMockup2Url: existing?.roomMockup2Url,
+    studioAngleUrl: images.studioAngleUrl,
+    studioCloseupUrl: images.studioCloseupUrl,
+    roomMockupUrl: images.roomMockupUrl,
+    roomMockup2Url: images.roomMockup2Url,
+    ...(gallery && gallery.length ? { gallery } : {}),
     isInHouseExclusive,
     isFeatured,
     isBestSeller,

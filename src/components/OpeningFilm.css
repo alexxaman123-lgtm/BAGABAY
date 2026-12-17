@@ -7,11 +7,15 @@
 /* A plain wall in front of the furniture, which stays hidden until it fades, last. */
 .film-bare { background: linear-gradient(#e1d5c100 34%, #dfd2bd 58%, #d9cab3); }
 .film-top { position: absolute; top: 0; left: 0; right: 0; height: 36px; overflow: hidden; background: #dccfba; }
-.film-top img { position: absolute; left: 0; bottom: 0; width: 100%; height: calc(100svh - 36px); max-width: none; object-fit: cover; object-position: center bottom; transform: scaleY(-1); }
-.film-stage { position: absolute; inset: 0; transform-style: preserve-3d; }
-.film-floor { position: absolute; width: calc(var(--w) * 1.5); height: calc(var(--w) * .17); border-radius: 50%; background: radial-gradient(closest-side, #2a180e73, #2a180e2e 55%, transparent); transform: translate(-50%, -50%); }
+.film-top img { position: absolute; left: 0; bottom: 0; width: 100%; height: calc(100vh - 36px); height: calc(100svh - 36px); max-width: none; object-fit: cover; object-position: center bottom; transform: scaleY(-1); }
+.film-stage { position: absolute; inset: 0; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; }
+/* Nothing is placed until the pictures are in, so the box never shows a frame in the wrong place. */
+.film:not([data-playing]) :is(.film-stage, .film-floor) { visibility: hidden; }
+/* The box's shadow on the floor: a tight dark contact line inside a wide soft one. */
+.film-floor { position: absolute; width: calc(var(--w) * 1.6); height: calc(var(--w) * .2); border-radius: 50%; background: radial-gradient(closest-side, #22120a80, #22120a3d 45%, #22120a14 75%, transparent); transform: translate(-50%, -50%); }
+.film-floor::after { content: ""; position: absolute; left: 18%; right: 18%; top: 38%; height: 24%; border-radius: 50%; background: radial-gradient(closest-side, #1a0c068c, transparent); }
 
-.film-box { position: absolute; width: var(--w); height: var(--h); transform-style: preserve-3d; }
+.film-box { position: absolute; width: var(--w); height: var(--h); transform-style: preserve-3d; -webkit-transform-style: preserve-3d; will-change: transform; }
 .film-box i { position: absolute; }
 .film-in, .film-bed, .film-lid-in { background: url("/assets/intro/box-lining.webp") 0 0 / 180px; }
 .film-out, .film-lid-out, .film-lid-edge, .film-lid-top { background: url("/assets/intro/box-paper.webp") 0 0 / 190px; }
@@ -30,7 +34,7 @@
 .film-out-b { bottom: 0; transform-origin: 50% 100%; transform: translateZ(calc(var(--d) / 2)) rotateX(90deg); box-shadow: inset 0 0 0 999px #14050580; }
 .film-rim { inset: 0; border: var(--rim) solid #532422; transform: translateZ(calc(var(--d) / 2)); box-shadow: inset 0 0 1px 1px #1c090866; }
 
-.film-lid { position: absolute; inset: 0; transform-style: preserve-3d; transform-origin: 0 50%; --t: calc(var(--rim) * .8); }
+.film-lid { position: absolute; inset: 0; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transform-origin: 0 50%; --t: calc(var(--rim) * .8); }
 .film-lid-out { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; backface-visibility: hidden; transform: translateZ(var(--t)); box-shadow: inset 1px 1px 0 #ffdfc026, inset -1px -1px 0 #14050566, inset 0 0 calc(var(--w) * .22) #14050559; }
 .film-lid-in { inset: 0; backface-visibility: hidden; transform: rotateY(180deg); border: calc(var(--rim) * .9) solid #532422; box-shadow: inset 0 0 calc(var(--w) * .2) #3a221259; }
 .film-lid-edge { top: 0; bottom: 0; right: 0; width: var(--t); transform-origin: 100% 50%; transform: translateZ(var(--t)) rotateY(-90deg); box-shadow: inset 0 0 0 999px #14050533; }
@@ -39,7 +43,7 @@
 .film-lid-out span { padding-left: .34em; font: 600 calc(var(--w) * .086)/1 "Cormorant Garamond", Georgia, serif; letter-spacing: .34em; color: transparent; background: linear-gradient(168deg, #f7e6bd 12%, #c99f5c 44%, #f0d9a5 58%, #a97c3d 88%); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 -1px 0 #1c090899); }
 .film-glare { inset: -10% 0; background: linear-gradient(104deg, transparent 32%, #ffe9d02e 48%, #ffe9d014 56%, transparent 70%); }
 
-.film-art.intro-art { margin: 0; width: var(--art-w); height: var(--art-h); transform-origin: 50% 50%; visibility: hidden; --P: var(--art-w); --PH: var(--art-h); --D: calc(var(--art-w) * .1); }
+.film-art.intro-art { will-change: transform; margin: 0; width: var(--art-w); height: var(--art-h); transform-origin: 50% 50%; visibility: hidden; --P: var(--art-w); --PH: var(--art-h); --D: calc(var(--art-w) * .1); }
 .film-art .film-cast { opacity: 0; }
 .film-shade { position: absolute; inset: 0; background: linear-gradient(115deg, #1a0d06 10%, #1a0d06c0); }
 

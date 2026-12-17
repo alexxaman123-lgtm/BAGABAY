@@ -4,9 +4,9 @@ import { estimatedDelivery } from '../utils/delivery';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
-import { CheckCircle2, Lock, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import { Check, CheckCircle2, Lock, Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import type { CartItem, Order, PrintSizeKey, Product, ShippingAddress } from '../types/commerce';
-import { calculateOrderTotals, DISCOUNT_TIERS, formatInr, PRINT_SIZE_SPECS, validateShippingAddress } from '../utils/commerceRules';
+import { calculateOrderTotals, formatInr, PRINT_SIZE_SPECS, validateShippingAddress } from '../utils/commerceRules';
 import { sanitizeEmail, sanitizePhone, sanitizePinCode, sanitizeText } from '../utils/sanitize';
 import { analyticsPurchase } from '../utils/analytics';
 import { payWithRazorpay, type RazorpayCheckout } from '../utils/razorpay';
@@ -24,6 +24,15 @@ interface CartCheckoutDrawerProps {
   onRemoveItem: (productId: string, size: PrintSizeKey) => void;
   onOrderPlaced: (order: Order) => void;
 }
+
+/** The bag priced by the server, with every listed offer and what it would save. */
+interface Quote {
+  subtotalInr: number; discountInr: number; shippingInr: number; totalInr: number; couponCode: string | null;
+  lines: { discountInr: number }[]; options: { code: string; title: string; ok: boolean; discountInr: number; reason: string | null }[];
+  best: string | null; problem: string | null;
+}
+/** Which offer the customer wants: the best one (the default), one they picked or typed, or none. */
+type Choice = { mode: 'best' } | { mode: 'code'; code: string } | { mode: 'none' };
 
 interface Details { name: string; phone: string; email: string; address: string; city: string; state: string; zip: string }
 const EMPTY: Details = { name: '', phone: '', email: '', address: '', city: '', state: '', zip: '' };
@@ -56,6 +65,23 @@ export function CartCheckoutDrawer({ open, startAtCheckout = false, cart, produc
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
   const [available, setAvailable] = useState<boolean | null>(null);
   const requestRef = useRef<{ body: string; key: string } | null>(null);
+  const [choice, setChoice] = useState<Choice>({ mode: 'best' });
+  const [quoted, setQuoted] = useState<{ key: string; quote: Quote | null } | null>(null);
+  const [typed, setTyped] = useState('');
+  const [codeOpen, setCodeOpen] = useState(false);
+  const cartKey = JSON.stringify(cart);
+  // The server prices the bag and every offer. A quote for an older bag is never shown against a newer one.
+  useEffect(() => {
+    if (!open || !cart.length) { setQuoted(null); return; }
+    let current = true;
+    const key = cartKey + JSON.stringify(choice);
+    const timer = window.setTimeout(() => {
+      fetch('/api/checkout/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: cart, ...(choice.mode === 'code' ? { couponCode: choice.code } : choice.mode === 'none' ? { none: true } : {}) }) })
+        .then(async response => { const data = await response.json() as Quote & { error?: string }; if (current) setQuoted({ key, quote: response.ok && Array.isArray(data.options) ? data : null }); })
+        .catch(() => { if (current) setQuoted({ key, quote: null }); });
+    }, 120);
+    return () => { current = false; window.clearTimeout(timer); };
+  }, [open, cartKey, choice]);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const firstField = useRef<HTMLInputElement | null>(null);
 
@@ -99,8 +125,15 @@ export function CartCheckoutDrawer({ open, startAtCheckout = false, cart, produc
   }
   const totalUnits = cart.reduce((sum, item) => sum + item.quantity, 0);
   const productMap = new Map(products.map((p) => [p.id, p]));
-  const subtotal = breakdown?.subtotalInr ?? 0;
-  const nextTier = DISCOUNT_TIERS.find((t) => subtotal < t.thresholdInr) ?? null;
+  // Figures shown are the server's when it has answered for this bag, otherwise list prices with no offer.
+  const fresh = quoted?.key === cartKey + JSON.stringify(choice);
+  const quote = quoted?.quote ?? null;
+  const priced = fresh && quote && breakdown && quote.lines.length === breakdown.items.length ? quote : null;
+  // Paying waits for the server's figure for this exact bag, so the amount on the button is the amount charged.
+  const settling = Boolean(breakdown) && !fresh;
+  const shown = { subtotal: priced?.subtotalInr ?? breakdown?.subtotalInr ?? 0, discount: priced?.discountInr ?? 0, shipping: priced?.shippingInr ?? breakdown?.shippingInr ?? 0, total: priced?.totalInr ?? breakdown?.totalInr ?? 0 };
+  const applied = priced?.couponCode ?? null;
+  const applyTyped = () => { const code = typed.trim().toUpperCase(); if (code) setChoice({ mode: 'code', code }); };
   const set = (key: keyof Details) => (e: { target: { value: string } }) => setDetails(d => ({ ...d, [key]: e.target.value }));
 
   const handlePlaceOrder = async (e: FormEvent) => {
@@ -126,7 +159,7 @@ export function CartCheckoutDrawer({ open, startAtCheckout = false, cart, produc
     const invalid = validateShippingAddress(shippingAddress);
     if (invalid) { setError(invalid); return; }
 
-    const body = JSON.stringify({ items: cart, shippingAddress, gateway: 'Prepaid' });
+    const body = JSON.stringify({ items: cart, shippingAddress, gateway: 'Prepaid', ...(applied ? { couponCode: applied } : {}) });
     if (requestRef.current?.body !== body) requestRef.current = { body, key: crypto.randomUUID() };
     const requestKey = requestRef.current.key;
     setSubmitting(true);
@@ -185,16 +218,16 @@ export function CartCheckoutDrawer({ open, startAtCheckout = false, cart, produc
           <>
             <form id="checkout-form" className="co-body" autoComplete="on" onSubmit={handlePlaceOrder} noValidate>
               <ul className="co-items">
-                {breakdown.items.map((item) => {
+                {breakdown.items.map((item, index) => {
                   const prod = productMap.get(item.productId);
-                  const discounted = Math.round(item.lineTotalInr * (1 - breakdown.discountRate));
+                  const saving = priced?.lines[index]?.discountInr ?? 0, discounted = item.lineTotalInr - saving;
                   return (
                     <li key={`${item.productId}-${item.size}`}>
                       <ArtworkImage src={canvas3q(item.imageUrl)} alt={item.title} category={prod?.category} className="co-thumb" />
                       <div className="co-item">
                         <div className="co-item-top">
                           <div><h3>{prod ? displayName(prod) : item.title}</h3><p>{variantOf(item)}</p></div>
-                          <p className="co-price">{formatInr(breakdown.discountRate > 0 ? discounted : item.lineTotalInr)}{breakdown.discountRate > 0 && <s>{formatInr(item.lineTotalInr)}</s>}</p>
+                          <p className="co-price">{formatInr(discounted)}{saving > 0 && <s>{formatInr(item.lineTotalInr)}</s>}</p>
                         </div>
                         <div className="co-qty">
                           <span role="group" aria-label={`Quantity of ${item.title}`}>
@@ -209,7 +242,30 @@ export function CartCheckoutDrawer({ open, startAtCheckout = false, cart, produc
                   );
                 })}
               </ul>
-              {nextTier && <p className="co-hint">Add {formatInr(nextTier.thresholdInr - subtotal)} more for {nextTier.label}, applied on its own.</p>}
+              {quote && (quote.options.length > 0 || applied) && (
+                <section className="co-offers" aria-labelledby="co-offers-title">
+                  <h3 id="co-offers-title"><Tag size={14} aria-hidden="true" /> Offers</h3>
+                  <div role="radiogroup" aria-labelledby="co-offers-title" className="co-offer-list">
+                    {quote.options.map(option => {
+                      const on = applied === option.code;
+                      return (
+                        <button key={option.code} type="button" role="radio" aria-checked={on} disabled={!option.ok} className="co-offer"
+                          onClick={() => setChoice(on ? { mode: 'none' } : { mode: 'code', code: option.code })}>
+                          <span className="co-offer-mark" aria-hidden="true">{on && <Check size={12} strokeWidth={3} />}</span>
+                          <span className="co-offer-text"><b>{option.code}</b>{option.code === quote.best && <em>Best offer</em>}<small>{option.ok ? option.title : option.reason}</small></span>
+                          {option.ok && <span className="co-offer-save">−{formatInr(option.discountInr)}</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {applied && !quote.options.some(o => o.code === applied) && <p className="co-applied"><Check size={13} aria-hidden="true" /> {applied} applied, −{formatInr(shown.discount)} <button type="button" onClick={() => setChoice({ mode: 'none' })}>Remove</button></p>}
+                  {applied && quote.options.some(o => o.code === applied) && <p className="co-applied-note">One offer per order. Tap it again to remove it.</p>}
+                  {quote.problem && <p className="co-offer-problem" role="status">{quote.problem}</p>}
+                  {codeOpen
+                    ? <div className="co-code"><label className="sr-only" htmlFor="co-code-input">Offer code</label><input id="co-code-input" value={typed} onChange={e => setTyped(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); applyTyped(); } }} placeholder="Enter a code" autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={32} /><button type="button" onClick={applyTyped} disabled={!typed.trim()}>Apply</button></div>
+                    : <button type="button" className="co-code-open" onClick={() => setCodeOpen(true)}>Have a code?</button>}
+                </section>
+              )}
 
               <fieldset className="co-fields">
                 <legend>Delivery details</legend>
@@ -225,14 +281,14 @@ export function CartCheckoutDrawer({ open, startAtCheckout = false, cart, produc
 
             <footer className="co-foot">
               <dl className="co-totals">
-                <div><dt>Subtotal</dt><dd>{formatInr(breakdown.subtotalInr)}</dd></div>
-                {breakdown.discountInr > 0 && <div><dt>Discount ({breakdown.discountTierLabel})</dt><dd>−{formatInr(breakdown.discountInr)}</dd></div>}
-                <div><dt>Delivery · by {estimatedDelivery().label}</dt><dd>Included</dd></div>
-                <div className="co-total"><dt>Total</dt><dd>{formatInr(breakdown.totalInr)}</dd></div>
+                <div><dt>Subtotal</dt><dd>{formatInr(shown.subtotal)}</dd></div>
+                {shown.discount > 0 && <div className="co-saving"><dt>Offer{applied ? ' (' + applied + ')' : ''}</dt><dd>−{formatInr(shown.discount)}</dd></div>}
+                <div><dt>Delivery · by {estimatedDelivery().label}</dt><dd>{shown.shipping > 0 ? formatInr(shown.shipping) : 'Included'}</dd></div>
+                <div className="co-total"><dt>Total</dt><dd>{formatInr(shown.total)}</dd></div>
               </dl>
               {(error || available === false) && <p role="alert" className="co-error">{error ?? 'Online ordering is temporarily unavailable.'}</p>}
-              <button type="submit" form="checkout-form" className="co-pay" disabled={submitting || available === false}>
-                <span>{submitting ? 'Processing payment…' : `Pay ${formatInr(breakdown.totalInr)}`}</span>
+              <button type="submit" form="checkout-form" className="co-pay" disabled={submitting || settling || available === false} aria-busy={settling || undefined}>
+                <span>{submitting ? 'Processing payment…' : `Pay ${formatInr(shown.total)}`}</span>
                 <PaymentMethodBadges />
               </button>
               <p className="co-secure"><Lock size={12} aria-hidden="true" /> Secure payment by Razorpay · UPI, cards, net banking</p>

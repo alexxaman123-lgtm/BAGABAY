@@ -14,6 +14,8 @@ import {
   sanitizeText,
   validateSafeImageUrl as validateSafeImageUrlStrict,
 } from './sanitize';
+import { DEFAULT_PRICING, defaultSku, type PricingRules } from '../catalog/pricing';
+import { evaluateCoupon, type Coupon, type CouponLine } from '../catalog/coupons';
 
 export const PRINT_SIZE_SPECS: Record<
   string,
@@ -48,39 +50,33 @@ export const PRINT_SIZE_SPECS: Record<
   },
 };
 
-export interface DiscountTier {
-  thresholdInr: number;
-  rate: number;
-  label: string;
+export interface ShippingRules {
+  /** Charge per order, rupees. 0 means delivery is always included in the price. */
+  chargeInr: number;
+  /** Orders at or above this (after discount) ship free. 0 means no threshold. */
+  freeAboveInr: number;
 }
-
-export const DISCOUNT_TIERS: DiscountTier[] = [
-  { thresholdInr: 999, rate: 0.05, label: '5% OFF' },
-  { thresholdInr: 1499, rate: 0.1, label: '10% OFF' },
-  { thresholdInr: 2500, rate: 0.15, label: '15% OFF' },
-];
-
-export const BUNDLE_DISCOUNT_THRESHOLD_INR = 2500;
-export const BUNDLE_DISCOUNT_RATE = 0.15;
-
-export function getActiveDiscountTier(subtotalInr: number): DiscountTier | null {
-  let active: DiscountTier | null = null;
-  for (const tier of DISCOUNT_TIERS) {
-    if (subtotalInr >= tier.thresholdInr) {
-      active = tier;
-    }
-  }
-  return active;
+export const DEFAULT_SHIPPING: ShippingRules = { chargeInr: 0, freeAboveInr: 0 };
+export function shippingFor(rules: ShippingRules, payableInr: number): number {
+  if (rules.chargeInr <= 0) return 0;
+  return rules.freeAboveInr > 0 && payableInr >= rules.freeAboveInr ? 0 : rules.chargeInr;
 }
 
 export interface OrderPricingBreakdown {
   items: OrderLineItem[];
   subtotalInr: number;
-  discountRate: number;
-  discountTierLabel: string | null;
   discountInr: number;
+  couponCode?: string;
   shippingInr: number;
   totalInr: number;
+}
+
+export interface PricingContext {
+  rules?: PricingRules;
+  /** The coupon the customer chose, already looked up. Invalid for this bag means an error. */
+  coupon?: Coupon | null;
+  shipping?: ShippingRules;
+  now?: Date;
 }
 
 export function formatInr(amount: number): string {
@@ -90,21 +86,16 @@ export function formatInr(amount: number): string {
 export const MAX_CART_LINE_ITEMS = 25;
 export const MAX_ITEM_QUANTITY = 20;
 
-export function calculateOrderTotals(
-  cartItems: CartItem[],
-  products: Product[]
-): OrderPricingBreakdown {
+/** Reads a bag against the live catalogue. Throws, in words a customer can act on, for anything that cannot be bought. */
+export function cartLines(cartItems: CartItem[], products: Product[]): CouponLine[] {
   if (!Array.isArray(cartItems) || cartItems.length === 0) {
     throw new Error('Order must include at least one artwork');
   }
   if (cartItems.length > MAX_CART_LINE_ITEMS) {
     throw new Error(`Orders are limited to ${MAX_CART_LINE_ITEMS} line items per checkout.`);
   }
-
   const productMap = new Map(products.map((p) => [p.id, p]));
-  const items: OrderLineItem[] = [];
-
-  for (const entry of cartItems) {
+  return cartItems.map(entry => {
     if (
       !entry ||
       typeof entry.productId !== 'string' ||
@@ -122,41 +113,46 @@ export function calculateOrderTotals(
     if (!variant || !variant.inStock) {
       throw new Error(`Size ${entry.size} is unavailable for ${product.title}`);
     }
-    const lineTotalInr = variant.priceInr * entry.quantity;
-    items.push({
+    return { product, key: entry.size, unitPriceInr: variant.priceInr, quantity: entry.quantity };
+  });
+}
+
+export function calculateOrderTotals(
+  cartItems: CartItem[],
+  products: Product[],
+  context: PricingContext = {}
+): OrderPricingBreakdown {
+  const lines = cartLines(cartItems, products);
+  const rules = context.rules ?? DEFAULT_PRICING;
+  const result = context.coupon ? evaluateCoupon(context.coupon, lines, rules, context.now) : null;
+  if (result && !result.ok) throw new Error(result.reason || 'This code cannot be used on this order.');
+  const items: OrderLineItem[] = lines.map(({ product, key, unitPriceInr, quantity }, i) => {
+    const variant = product.variants[key];
+    return {
       productId: product.id,
       title: product.title,
-      size: entry.size,
+      size: key as OrderLineItem['size'],
       sku: variant.qikinkSku,
+      internalSku: variant.sku || defaultSku(product.id, key),
       variantLabel: variant.label,
       fulfillmentProvider: variant.fulfillmentProvider ?? 'qikink',
-      unitPriceInr: variant.priceInr,
-      quantity: entry.quantity,
-      lineTotalInr,
+      unitPriceInr,
+      quantity,
+      lineTotalInr: unitPriceInr * quantity,
+      discountInr: result?.perLine[i] ?? 0,
       imageUrl: product.imageUrl,
-    });
-  }
-
-  if (items.length === 0) {
-    throw new Error('Order must include at least one artwork');
-  }
-
+    };
+  });
   const subtotalInr = items.reduce((sum, item) => sum + item.lineTotalInr, 0);
-  const activeTier = getActiveDiscountTier(subtotalInr);
-  const discountRate = activeTier ? activeTier.rate : 0;
-  const discountInr = activeTier ? Math.round(subtotalInr * activeTier.rate) : 0;
-  // Listed product prices include delivery; never add a separate shipping charge.
-  const shippingInr = 0;
-  const totalInr = subtotalInr - discountInr;
-
+  const discountInr = result?.discountInr ?? 0;
+  const shippingInr = shippingFor(context.shipping ?? DEFAULT_SHIPPING, subtotalInr - discountInr);
   return {
     items,
     subtotalInr,
-    discountRate,
-    discountTierLabel: activeTier ? activeTier.label : null,
     discountInr,
+    couponCode: result ? context.coupon!.code : undefined,
     shippingInr,
-    totalInr,
+    totalInr: subtotalInr - discountInr + shippingInr,
   };
 }
 

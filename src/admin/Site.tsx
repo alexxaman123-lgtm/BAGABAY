@@ -4,7 +4,7 @@ import { collectionPath, publishedCollections } from '../data/collections';
 import { ARTICLES, articlePath, JOURNAL } from '../data/journal';
 import { INFO_PAGES } from '../data/legalPages';
 import { USING_PLACEHOLDER_REVIEWS } from '../data/reviews';
-import { DISCOUNT_TIERS, formatInr } from '../utils/commerceRules';
+import { useOffersSummary } from './Store';
 import { pageSeo, productPath, SITE_URL } from '../utils/seo';
 import type { Desk } from './types';
 import { Card, Chip, day, Empty, Facts, Finder, plural, Tabs, Thumb } from './ui';
@@ -13,7 +13,7 @@ const Out = ({ href, children }: { href: string; children: string }) => <a class
 
 export function Content() {
   return <>
-    <p className="adm-lead">What visitors can read on the store. These pages are part of the website’s code, so changes to the text are made there.</p>
+    <p className="adm-lead">The journal and the store’s pages. Policy pages, the FAQ, contact details and collection pages are edited under Website.</p>
     {USING_PLACEHOLDER_REVIEWS && <p className="adm-notice" data-bad role="status">The customer reviews on the home page are sample text, not real reviews. Replace them with real ones before relying on them.</p>}
     <Card title="Journal" flush aside={<Out href={JOURNAL.path}>See the journal</Out>}>
       <ul className="adm-list adm-list-media">{ARTICLES.map(article => <li key={article.slug}><img src={article.cover} alt="" loading="lazy" /><span><b>{article.title}</b><small>{article.description}</small></span><small className="adm-nowrap">{day(article.date)}</small><Out href={articlePath(article.slug)}>Read</Out></li>)}</ul>
@@ -73,13 +73,14 @@ export function Media({ desk }: { desk: Desk }) {
 }
 
 export function Settings({ desk }: { desk: Desk }) {
+  const offers = useOffersSummary(desk);
   const { data, go } = desk, on = (yes: boolean, good: string, bad: string) => yes ? <Chip tone="delivered">{good}</Chip> : <Chip tone="pending">{bad}</Chip>;
   return <>
     <p className="adm-lead">How the store is set up right now. Keys, passwords and these switches are kept in Cloudflare and cannot be seen or changed from here.</p>
     <div className="adm-grid-2">
       <Card title="Payments"><Facts rows={[['Razorpay', on(data.paymentsLive, 'Live', 'Not live')], ['Ways to pay', 'Online, before printing'], ['Records', <button type="button" className="adm-link" onClick={() => go('payments')}>See payments</button>]]} /></Card>
       <Card title="Print fulfilment"><Facts rows={[['Qikink', on(data.qikink.configured, 'Connected', 'Not connected')], ['Sends paid orders by itself', on(data.qikink.autoSyncEnabled, 'On', 'Off')], ['Test and codes', <button type="button" className="adm-link" onClick={() => go('fulfilment')}>See fulfilment</button>]]} /></Card>
-      <Card title="Offers in the cart"><Facts rows={DISCOUNT_TIERS.map(tier => ['Orders from ' + formatInr(tier.thresholdInr), Math.round(tier.rate * 100) + '% off'] as [string, string])} /></Card>
+      <Card title="Coupons on now" aside={<button type="button" className="adm-link" onClick={() => go('coupons')}>Manage coupons</button>}>{offers.length ? <Facts rows={offers} /> : <p className="adm-note">No coupon is on.</p>}</Card>
       <Card title="Catalogue"><Facts rows={[['On sale', plural(data.products.filter(p => p.status === 'active').length, 'artwork')], ['Draft', plural(data.products.filter(p => p.status === 'draft').length, 'artwork')], ['Address', <Out href={SITE_URL}>{SITE_URL.replace('https://', '')}</Out>]]} /></Card>
     </div>
   </>;

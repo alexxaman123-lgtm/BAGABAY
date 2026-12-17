@@ -27,7 +27,7 @@ export function createInitialProducts(): Product[] {
     {
       id: 'prod-mahadev-dhyana-canvas',
       slug: 'mahadev-dhyana-stretched-canvas',
-      title: 'Mahadev Dhyana Stretched Canvas',
+      title: 'Mahadev in Dhyana',
       subtitle: 'Kailash Contemplation Edition',
       zodiacSign: 'Lord Shiva',
       category: 'God Artworks',
@@ -47,7 +47,7 @@ export function createInitialProducts(): Product[] {
     {
       id: 'prod-seven-horses-sunset-canvas',
       slug: 'seven-white-horses-golden-sunset-canvas',
-      title: 'Seven White Horses Golden Sunset Canvas',
+      title: 'Saptashva at Golden Dusk',
       subtitle: 'Auspicious Vastu Momentum & Solar Horizon',
       zodiacSign: 'Vastu 7 Horses',
       category: 'Astrological Artworks',
@@ -67,7 +67,7 @@ export function createInitialProducts(): Product[] {
     {
       id: 'prod-shri-ganesha-floral-canvas',
       slug: 'shri-siddhivinayak-floral-canvas',
-      title: 'Shri Siddhivinayak Floral Canvas',
+      title: 'Shri Ganesh Anugraha',
       subtitle: 'Auspicious Vighnaharta Entrance Edition',
       zodiacSign: 'Lord Ganesha',
       category: 'God Artworks',
@@ -87,7 +87,7 @@ export function createInitialProducts(): Product[] {
     {
       id: 'prod-shri-krishna-lotus-canvas',
       slug: 'shri-krishna-makhan-lotus-canvas',
-      title: 'Shri Krishna Makhan & Lotus Canvas',
+      title: 'Krishna\'s Makhan Reverie',
       subtitle: 'Vrindavan Serenity & Blooming Pink Lotuses',
       zodiacSign: 'Lord Krishna',
       category: 'God Artworks',
@@ -107,7 +107,7 @@ export function createInitialProducts(): Product[] {
     {
       id: 'prod-sacred-kashi-ghats-canvas',
       slug: 'sacred-kashi-ghats-sunrise-canvas',
-      title: 'Sacred Kashi Ghats Sunrise Canvas',
+      title: 'Eternal Ghats of Kashi',
       subtitle: 'Varanasi Temple Spires & Ganga Reflections',
       zodiacSign: 'Varanasi',
       category: 'Religious Artworks',
@@ -127,7 +127,7 @@ export function createInitialProducts(): Product[] {
     {
       id: 'prod-marble-buddha-mandala-canvas',
       slug: 'serene-marble-buddha-mandala-canvas',
-      title: 'Serene Marble Buddha Mandala Canvas',
+      title: 'Buddha in Golden Stillness',
       subtitle: 'Zen Stillness & Sacred Halo Relief',
       zodiacSign: 'Zen Meditation',
       category: 'Religious Artworks',
@@ -147,7 +147,7 @@ export function createInitialProducts(): Product[] {
     {
       id: 'prod-surya-dev-madhubani-canvas',
       slug: 'surya-dev-madhubani-chariot-canvas',
-      title: 'Surya Dev Madhubani Chariot Canvas',
+      title: 'Surya Prabha',
       subtitle: 'East-Wall Solar Vitality in Mithila Folk Art',
       zodiacSign: 'Surya Sun',
       category: 'Astrological Artworks',
@@ -167,7 +167,7 @@ export function createInitialProducts(): Product[] {
     {
       id: 'prod-seven-horses-crimson-canvas',
       slug: 'seven-galloping-horses-crimson-sun-canvas',
-      title: 'Seven Galloping Horses Crimson Sun Canvas',
+      title: 'Saptashva Under Crimson Sun',
       subtitle: 'High-Energy Vastu Momentum Statement',
       zodiacSign: 'Vastu 7 Horses',
       category: 'Astrological Artworks',
@@ -187,7 +187,7 @@ export function createInitialProducts(): Product[] {
     {
       id: 'prod-seven-horses-ocean-canvas',
       slug: 'seven-horses-ocean-dawn-canvas',
-      title: 'Seven Horses Ocean Dawn Canvas',
+      title: 'Saptashva at Ocean Dawn',
       subtitle: 'Coastal Vastu Flow & Prosperity',
       zodiacSign: 'Vastu 7 Horses',
       category: 'Astrological Artworks',
@@ -207,7 +207,7 @@ export function createInitialProducts(): Product[] {
     {
       id: 'prod-gaja-lakshmi-canvas',
       slug: 'gaja-lakshmi-royal-abundance-canvas',
-      title: 'Gaja Lakshmi Royal Abundance Canvas',
+      title: 'Gaja Lakshmi Abhishekam',
       subtitle: 'Sacred Elephants & Golden Prosperity Blessing',
       zodiacSign: 'Maa Lakshmi',
       category: 'God Artworks',
@@ -227,7 +227,7 @@ export function createInitialProducts(): Product[] {
     {
       id: 'prod-maa-saraswati-canvas',
       slug: 'maa-saraswati-veena-swan-canvas',
-      title: 'Maa Saraswati Veena & Swan Canvas',
+      title: 'Saraswati\'s Sacred Veena',
       subtitle: 'Wisdom, Music & Pure Lotus Waters',
       zodiacSign: 'Maa Saraswati',
       category: 'God Artworks',
@@ -247,7 +247,7 @@ export function createInitialProducts(): Product[] {
     {
       id: 'prod-sacred-lotus-river-canvas',
       slug: 'sacred-lotus-river-yantra-rays-canvas',
-      title: 'Sacred Lotus River & Yantra Rays Canvas',
+      title: 'Lotus Tirtha at Dawn',
       subtitle: 'Radiant Serenity & Cosmic Horizon',
       zodiacSign: 'Sacred Geometry',
       category: 'Religious Artworks',
@@ -267,7 +267,7 @@ export function createInitialProducts(): Product[] {
     {
       id: 'prod-neem-karoli-baba-canvas',
       slug: 'neem-karoli-baba-kainchi-dham-canvas',
-      title: 'Neem Karoli Baba Kainchi Dham Canvas',
+      title: 'Maharaj-ji at Kainchi Dham',
       subtitle: 'Devotional Maharaj Ji Grace Edition',
       zodiacSign: 'Bhakti',
       category: 'Religious Artworks',
@@ -287,7 +287,7 @@ export function createInitialProducts(): Product[] {
     {
       id: 'prod-pichwai-kamdhenu-canvas',
       slug: 'pichwai-kamdhenu-cow-lotus-canvas',
-      title: 'Pichwai Kamdhenu Cow & Lotus Canvas',
+      title: 'Kamdhenu Vatsalya',
       subtitle: 'Nathdwara Heritage & Sacred Abundance',
       zodiacSign: 'Pichwai Vastu',
       category: 'Religious Artworks',
@@ -307,7 +307,7 @@ export function createInitialProducts(): Product[] {
     {
       id: 'prod-royal-folk-elephant-canvas',
       slug: 'royal-folk-red-elephant-trees-canvas',
-      title: 'Royal Folk Red Elephant & Trees Canvas',
+      title: 'Gajraj in the Grove',
       subtitle: 'Auspicious Vastu Strength & Heritage Motif',
       zodiacSign: 'Vastu Elephant',
       category: 'Astrological Artworks',
@@ -327,7 +327,7 @@ export function createInitialProducts(): Product[] {
     {
       id: 'prod-madhubani-twin-peacocks-canvas',
       slug: 'madhubani-twin-peacocks-lotus-canvas',
-      title: 'Madhubani Twin Peacocks & Lotus Canvas',
+      title: 'Madhubani Mayur Yugal',
       subtitle: 'Symmetrical Harmony & Folk Art Joy',
       zodiacSign: 'Madhubani Art',
       category: 'Astrological Artworks',
@@ -347,7 +347,7 @@ export function createInitialProducts(): Product[] {
     {
       id: 'prod-kundalini-ink-meditation-canvas',
       slug: 'kundalini-awakening-ink-meditation-canvas',
-      title: 'Kundalini Awakening Ink Meditation Canvas',
+      title: 'Kundalini Jagran',
       subtitle: 'Monochrome Cosmic Flow & Inner Stillness',
       zodiacSign: 'Meditation',
       category: 'Astrological Artworks',
@@ -367,7 +367,7 @@ export function createInitialProducts(): Product[] {
     {
       id: 'prod-dual-reflections-cubist-canvas',
       slug: 'dual-reflections-cubist-portrait-canvas',
-      title: 'Dual Reflections Cubist Portrait Canvas',
+      title: 'Dvaita Reflections',
       subtitle: 'Expressive Polarity & Contemporary Art',
       zodiacSign: 'Contemporary Art',
       category: 'Astrological Artworks',

@@ -1,17 +1,8 @@
 import type { CanvasFamily, CanvasFrame, CanvasSize, FrameColour, PrintSizeKey, Product, SizeVariant } from '../types/commerce';
+import { DEFAULT_PRICING, listedPrice, STRETCHED_ONLY } from './pricing';
 
-// Delivery-inclusive list prices. The pricing tests verify the supplier costs,
-// delivery allowances and margin after the automatic checkout offer.
-const prices: Record<CanvasSize, Record<CanvasFrame, number>> = {
-  // Vertical (portrait) designs only, per Aman 2026-12-13. Stretched canvas only.
-  '8x12': { stretched: 999, box: 999, floater: 999 },
-  '16x20': { stretched: 1999, box: 1999, floater: 1999 },
-  '18x18': { stretched: 2858, box: 3345, floater: 4337 },
-  '24x24': { stretched: 4169, box: 4975, floater: 6723 },
-  '36x36': { stretched: 7194, box: 9009, floater: 12942 },
-  '20x30': { stretched: 4095, box: 5043, floater: 6757 },
-  '24x36': { stretched: 5244, box: 6454, floater: 9076 },
-};
+// Seed prices come from the default price list. The live price list is in the database and is applied when the
+// catalogue is read (see applyPricing), so a price change in admin needs no deploy.
 
 export const frameNames = { stretched: 'Stretched canvas', box: 'Box frame', floater: 'Floater frame' };
 export const colourNames = { black: 'Black', gold: 'Gold' };
@@ -34,8 +25,8 @@ export function makeCanvasVariants(family: CanvasFamily, previous: Product['vari
   const variants: Product['variants'] = {};
   for (const size of canvasSizes(family)) {
     const dim = dimensions(size, family);
-    for (const frame of (size === '8x12' || size === '16x20' ? ['stretched'] : Object.keys(frameNames)) as CanvasFrame[]) {
-      const priceInr = prices[size][frame];
+    for (const frame of (STRETCHED_ONLY.includes(size) ? ['stretched'] : Object.keys(frameNames)) as CanvasFrame[]) {
+      const priceInr = listedPrice(DEFAULT_PRICING, optionKey(size, frame, 'black'));
       for (const colour of (frame === 'stretched' ? ['black'] : ['black', 'gold']) as FrameColour[]) {
         const key = optionKey(size, frame, colour);
         const supplier = frame !== 'stretched' || size !== '20x30';

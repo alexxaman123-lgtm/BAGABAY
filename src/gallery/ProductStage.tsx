@@ -5,6 +5,7 @@ import type { CanvasStage } from './canvasEngine';
 import { flightPose, printedSize, TILT, TIMING, type Pose, type Region } from './flight';
 import { between, detailView, hangIn, roomImage, slidesFor, turnView } from './rooms';
 import { measureOrigin, type CanvasOrigin } from './origin';
+import { frameMargin, type Finish } from './finish';
 
 export interface StageHandle { leave: () => Promise<void> }
 
@@ -23,6 +24,8 @@ interface ProductStageProps {
   origin: CanvasOrigin | null;
   /** 'open' flies in over the page behind; 'swap' flies in from another product; undefined is a direct visit. */
   arrive?: 'open' | 'swap';
+  /** The finish chosen: stretched, or a black or gold box or floater frame. Drawn in every room. */
+  finish?: Finish;
 }
 
 export const loadEngine = () => import('./canvasEngine');
@@ -40,7 +43,9 @@ const turnsAway = (yaw: number) => ((yaw + 180) % 360 + 360) % 360 - 180;
  * scroll position, so touch, trackpad, mouse, keyboard and buttons all drive the same movement. Without WebGL each room
  * shows the flat artwork and the two 3D views fall back to photographs.
  */
-export function ProductStage({ handle, imageUrl, title, family, category, nominal, reference, angleUrl, closeupUrl, origin, arrive }: ProductStageProps) {
+export function ProductStage({ handle, imageUrl, title, family, category, nominal, reference, angleUrl, closeupUrl, origin, arrive, finish = 'stretched' }: ProductStageProps) {
+  const finishNow = useRef(finish);
+  finishNow.current = finish;
   const [slides] = useState(() => slidesFor(category));
   const layer = useRef<HTMLDivElement>(null);
   const region = useRef<HTMLDivElement>(null);
@@ -112,7 +117,12 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
         const full = fullHeight() * pose.scale, at = `${(pose.x - image.left).toFixed(0)}px ${(pose.y - image.top - full * .06).toFixed(0)}px`;
         near.style.maskImage = near.style.webkitMaskImage = `radial-gradient(ellipse ${(full * 1.5).toFixed(0)}px ${(full * .7).toFixed(0)}px at ${at}, #000, #000b 45%, #0004 75%, transparent)`;
       }
-      if (flat) Object.assign(flat.style, { left: `${pose.x}px`, top: `${pose.y}px`, width: `${s.width * pose.scale}px`, height: `${s.height * pose.scale}px` });
+      if (flat) {
+        // Without WebGL the frame is drawn around the flat picture, to the same proportions.
+        const rim = frameMargin(finishNow.current) * pose.scale, gold = finishNow.current.endsWith('gold'), gap = finishNow.current.startsWith('floater') ? Math.max(1, .65 * pose.scale) : 0;
+        Object.assign(flat.style, { left: `${pose.x}px`, top: `${pose.y}px`, width: `${s.width * pose.scale}px`, height: `${s.height * pose.scale}px`,
+          boxShadow: rim ? `0 0 0 ${gap.toFixed(1)}px #0d0b0a, 0 0 0 ${rim.toFixed(1)}px ${gold ? '#b8914a' : '#161412'}, 0 ${(rim * .6).toFixed(1)}px ${(rim * 2.4).toFixed(1)}px #1c120a59` : '' });
+      }
     });
     // Only the canvas itself turns under a finger. Everything around it, and at least 14% at each side, swipes to the next room.
     const hand = track.current.querySelector<HTMLElement>('.gv-turn');
@@ -156,6 +166,7 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
         pixels.current = Math.max(image.naturalWidth, image.naturalHeight);
         Object.assign(state.current, target());
         engine.current = new loaded.module.CanvasStage(layer.current, loaded.texture, state.current.width, state.current.height, () => { engine.current?.dispose(); engine.current = null; setLive(false); });
+        engine.current.setFinish(finishNow.current);
       } catch { show(); return; }
       layout();
       setLive(true);
@@ -205,6 +216,13 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
     };
     // A stage belongs to one artwork; a different one gets a new stage.
   }, []);
+
+  // Another finish: the frame changes on the wall straight away, in every room.
+  useEffect(() => {
+    engine.current?.setFinish(finish);
+    if (!engine.current) layout();
+    schedule();
+  }, [finish, layout, schedule]);
 
   // Another size: the canvas is re-cut at the new size and grows or shrinks on the wall.
   useEffect(() => {

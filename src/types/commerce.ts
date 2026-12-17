@@ -17,9 +17,21 @@ export interface SizeVariant {
   size: PrintSizeKey;
   label: string;
   dimensionsCm: string;
+  /** The price the customer sees: `customPriceInr` if set, otherwise the list price from the pricing rules. */
   priceInr: number;
+  /** Qikink's Store SKU, used only for options Qikink prints. */
   qikinkSku: string;
   inStock: boolean;
+  /** The shop's own code for this option, unique across the catalogue. */
+  sku?: string;
+  /** A price set by hand for this one option, instead of the list price. */
+  customPriceInr?: number;
+  /** No coupon may take this option below this price. */
+  minPriceInr?: number;
+  /** Making cost for this option, instead of the cost for its size and finish. */
+  costInr?: number;
+  /** Supplier's own code, for options made by an outside supplier. */
+  supplierSku?: string;
 }
 
 export interface Product {
@@ -40,13 +52,18 @@ export interface Product {
   isFeatured: boolean;
   isBestSeller: boolean;
   isHotSelling: boolean;
-  status: 'active' | 'draft';
+  /** On sale, hidden while being prepared, or retired (kept for past orders, out of every list). */
+  status: 'active' | 'draft' | 'archived';
+  /** Extra photographs, in order. A finish ties a photo to one frame choice; without one it shows for every finish. */
+  gallery?: GalleryImage[];
   canvasFamily?: CanvasFamily;
   variants: Record<string, SizeVariant>;
   createdAt: string;
   /** Set when the product is saved in admin; the sitemap's lastmod for its page. */
   updatedAt?: string;
 }
+
+export interface GalleryImage { url: string; finish?: 'stretched' | 'box-black' | 'box-gold' | 'floater-black' | 'floater-gold'; label?: string }
 
 export interface CartItem {
   productId: string;
@@ -78,6 +95,10 @@ export interface OrderLineItem {
   quantity: number;
   lineTotalInr: number;
   imageUrl: string;
+  /** The shop's own code for the option, as it was when the order was placed. */
+  internalSku?: string;
+  /** Coupon saving on this line, in rupees. */
+  discountInr?: number;
 }
 
 export type OrderStatus =
@@ -101,6 +122,8 @@ export interface Order {
   discountInr: number;
   shippingInr: number;
   totalInr: number;
+  /** The coupon used, if any, as it was when the order was placed. */
+  couponCode?: string;
   shippingAddress: ShippingAddress;
   isTest?: boolean;
   paymentProvider?: 'razorpay';

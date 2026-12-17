@@ -3,20 +3,18 @@ import { createPortal } from 'react-dom';
 import gsap from 'gsap';
 import './OpeningFilm.css';
 
-const SEEN = 'bb_opening_seen';
-/** The film plays once for a new visitor. `?intro=1` plays it again, for anyone who wants to see it. */
+/**
+ * The film plays every time the home page is entered: a first visit, a reload, a return from another page. Nothing is
+ * remembered between visits. Only a visitor who has asked their device for reduced motion goes straight to the page.
+ */
 export function filmWanted(): boolean {
-  try {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-    if (new URLSearchParams(window.location.search).get('intro') === '1') return true;
-    const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    return !saving && !window.localStorage.getItem(SEEN);
-  } catch { return false; }
+  try { return !window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return true; }
 }
-const remember = () => { try { window.localStorage.setItem(SEEN, '1'); } catch { /* Private windows simply see it again. */ } };
 
-/** The longest a visitor waits for the pictures before the page is shown without the film. */
-const PATIENCE = 2500;
+/** The longest a visitor waits for the pictures before the page is shown without the film. They are preloaded with the page. */
+const PATIENCE = 3200;
+/** Every picture the film uses, so they can be fetched before it starts. */
+export const FILM_PICTURES = ['/assets/intro/box-paper.webp', '/assets/intro/box-lining.webp'];
 const SCROLL_KEYS = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'End', 'Home', 'Escape']);
 
 interface OpeningFilmProps {
@@ -54,7 +52,6 @@ export function OpeningFilm({ imageUrl, hero, onDone }: OpeningFilmProps) {
     /** Leaves the film early: the finished page is already there, so it only has to be uncovered. */
     const skip = () => {
       if (over || root.hasAttribute('data-leaving')) return;
-      remember();
       root.setAttribute('data-leaving', '');
       page.setAttribute('data-film', 'ending');
       timeline?.pause();
@@ -71,8 +68,8 @@ export function OpeningFilm({ imageUrl, hero, onDone }: OpeningFilmProps) {
     const play = () => {
       const target = landing();
       if (over || timeline || !target?.width) { if (!timeline) finish(); return; }
-      remember();
-      cap = window.setTimeout(skip, 3700); // a device that cannot keep up still gets its page within four seconds
+      root.setAttribute('data-playing', '');
+      cap = window.setTimeout(skip, 5200); // whatever happens, the page is there within a few seconds
       const W = window.innerWidth, H = window.innerHeight, wide = W > H;
       // The canvas as it lies in the box, and how much larger that is than on the wall.
       const height = Math.min(H * (wide ? .54 : .44), (W * (wide ? .3 : .6)) / (target.width / target.height)), scale = height / target.height, width = target.width * scale;
@@ -115,7 +112,8 @@ export function OpeningFilm({ imageUrl, hero, onDone }: OpeningFilmProps) {
         .to(c, { light: 0, duration: .55 }, .72)
         // Straight out of the tray first, so nothing touches; it only starts to turn once it is clear.
         .to(c, { out: leave, duration: .85, ease: 'power2.inOut' }, .98)
-        .to(c, { turn: 25, tip: -4, roll: -1.4, duration: .75 }, 1.36)
+        .to(c, { turn: 34, tip: -7, roll: -2, duration: .8, ease: 'power1.inOut' }, 1.3)
+        .to(c, { y: offY - H * .035, duration: .8, ease: 'sine.out' }, 1.3)
         // 1.4 s on: the empty box sinks away, the wall comes into focus, then the furniture and its light.
         .to(b, { y: H * .9, z: -260, turn: -44, tip: 16, duration: .95, ease: 'power2.in' }, 1.3)
         .to(floor, { opacity: 0, duration: .5 }, 1.35)
@@ -126,23 +124,34 @@ export function OpeningFilm({ imageUrl, hero, onDone }: OpeningFilmProps) {
         .to(c, { x: 0, y: 0, scale: 1, duration: 1.04, ease: 'power3.inOut' }, 2.06)
         .to(c, { turn: 0, tip: 0, roll: 0, duration: .98, ease: 'power2.inOut' }, 2.1)
         .to(c, { out: 0, duration: 1.02, ease: 'power2.inOut' }, 2.1)
-        .to(part('cast'), { opacity: 1, duration: .5, ease: 'power2.in' }, 2.6)
+        .to(part('cast'), { opacity: 1, duration: .9, ease: 'power2.in' }, 2.2)
         // 3 s: the page arrives around it.
         .call(() => page.setAttribute('data-film', 'ending'), undefined, 3)
         .to(part('top'), { opacity: 0, duration: .4 }, 3.05)
         .to({}, { duration: .1 }, 3.5);
     };
 
-    const pictures = [...root.querySelectorAll('img'), ...(hero()?.querySelectorAll('img') ?? [])].map(image => image.decode().catch(() => {}));
-    const sheets = ['box-paper', 'box-lining'].map(name => { const image = new Image(); image.src = `/assets/intro/${name}.webp`; return image.decode().catch(() => {}); });
+    // decode() can settle before a lazy or not-yet-requested picture has loaded in some browsers, so wait for load too.
+    const loaded = (image: HTMLImageElement) => (image.complete && image.naturalWidth ? Promise.resolve() : new Promise<void>(resolve => { image.addEventListener('load', () => resolve(), { once: true }); image.addEventListener('error', () => resolve(), { once: true }); })).then(() => image.decode?.().catch(() => {}));
+    const pictures = [...root.querySelectorAll('img'), ...(hero()?.querySelectorAll('img') ?? [])].map(loaded);
+    const sheets = FILM_PICTURES.map(src => { const image = new Image(); image.src = src; return loaded(image); });
     const ready = Promise.all([...pictures, ...sheets, document.fonts?.load('600 20px "Cormorant Garamond"').catch(() => {})]);
     const late = window.setTimeout(finish, PATIENCE);
     void ready.then(() => { window.clearTimeout(late); if (!over) requestAnimationFrame(play); });
 
     const key = (event: KeyboardEvent) => { if (SCROLL_KEYS.has(event.key) && !(event.target instanceof HTMLButtonElement && event.key === ' ')) skip(); };
-    window.addEventListener('wheel', skip, { passive: true });
-    window.addEventListener('touchmove', skip, { passive: true });
-    window.addEventListener('resize', skip);
+    // A deliberate swipe skips. A touch that barely moves does not, and neither does a phone's address bar sliding away,
+    // which resizes the window in Chrome and Samsung Internet: only a real change of width (a turn of the phone) does.
+    let touchY = 0;
+    const touchStart = (event: TouchEvent) => { touchY = event.touches[0]?.clientY ?? 0; };
+    const touchMove = (event: TouchEvent) => { if (Math.abs((event.touches[0]?.clientY ?? touchY) - touchY) > 36) skip(); };
+    const width = window.innerWidth;
+    const resize = () => { if (Math.abs(window.innerWidth - width) > 40) skip(); };
+    const wheel = (event: WheelEvent) => { if (Math.abs(event.deltaY) > 4) skip(); };
+    window.addEventListener('wheel', wheel, { passive: true });
+    window.addEventListener('touchstart', touchStart, { passive: true });
+    window.addEventListener('touchmove', touchMove, { passive: true });
+    window.addEventListener('resize', resize);
     window.addEventListener('keydown', key);
     const button = root.querySelector('button')!;
     button.addEventListener('click', skip);
@@ -151,7 +160,7 @@ export function OpeningFilm({ imageUrl, hero, onDone }: OpeningFilmProps) {
       window.clearTimeout(late); window.clearTimeout(cap);
       timeline?.kill(); gsap.killTweensOf(root);
       page.removeAttribute('data-film');
-      window.removeEventListener('wheel', skip); window.removeEventListener('touchmove', skip); window.removeEventListener('resize', skip); window.removeEventListener('keydown', key);
+      window.removeEventListener('wheel', wheel); window.removeEventListener('touchstart', touchStart); window.removeEventListener('touchmove', touchMove); window.removeEventListener('resize', resize); window.removeEventListener('keydown', key);
     };
   }, []);
 

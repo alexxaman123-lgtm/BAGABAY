@@ -1,7 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { ArrowLeft, ArrowRight, Check, Heart, Minus, Plus, ShoppingBag } from 'lucide-react';
 import type { CanvasFrame, CanvasSize, FrameColour, PrintSizeKey, Product } from '../types/commerce';
-import { formatInr, getActiveDiscountTier } from '../utils/commerceRules';
+import { formatInr } from '../utils/commerceRules';
+import { finishOf } from '../gallery/finish';
+import { FinishPhotos } from './FinishPhotos';
+import { offerFor, useSite } from '../data/siteClient';
 import { canvasSizes, colourNames, dimensions, frameNames, optionKey, startingVariant } from '../catalog/canvasOptions';
 import { displayName, editorial } from '../catalog/editorial';
 import { collectionsWith } from '../data/collections';
@@ -61,7 +64,9 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
   const variant = product.variants[size] ?? product.variants[selected] ?? Object.values(product.variants)[0];
   const listed = dimensions(selected, product.canvasFamily), largest = dimensions(sizes[sizes.length - 1], product.canvasFamily);
   const shown = picked ? listed : largest;
-  const offer = getActiveDiscountTier(variant.priceInr);
+  const site = useSite();
+  const offer = offerFor(site.offers, product, size);
+  const finish = product.canvasFamily ? finishOf(frame, colour) : 'stretched';
   const saved = wishlistIds.includes(product.id);
   const arrival = estimatedDelivery();
   const related = pairs(products.filter(p => p.id !== product.id && p.status === 'active').sort((a, b) => Number(b.category === product.category) - Number(a.category === product.category)), 4);
@@ -73,7 +78,7 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
     <div className="gp-wall" aria-hidden="true" />
     <div className="gp-main">
       <section className="gp-stage" aria-label={name + ' in your home'}>
-        <ProductStage handle={stage} imageUrl={product.imageUrl} title={name} family={product.canvasFamily ?? 'portrait'} category={product.category} nominal={centimetres(shown.cm)} reference={centimetres(largest.cm)} angleUrl={product.studioAngleUrl} closeupUrl={product.studioCloseupUrl} origin={origin} arrive={arrive} />
+        <ProductStage handle={stage} imageUrl={product.imageUrl} title={name} family={product.canvasFamily ?? 'portrait'} category={product.category} nominal={centimetres(shown.cm)} reference={centimetres(largest.cm)} angleUrl={product.studioAngleUrl} closeupUrl={product.studioCloseupUrl} origin={origin} arrive={arrive} finish={finish} />
       </section>
       {onClose
         ? <button type="button" className="gp-back gp-reveal" onClick={onClose}><ArrowLeft size={17} aria-hidden="true" /> Back</button>
@@ -84,7 +89,7 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
         <header className="gp-reveal">
           <h1 id="product-title">{name}</h1>
           <p className="product-price" aria-live="polite">{formatInr(variant.priceInr)}<span>Delivery included</span></p>
-          {offer && <p className="gp-offer">{formatInr(variant.priceInr - Math.round(variant.priceInr * offer.rate))} after the automatic {Math.round(offer.rate * 100)}% offer</p>}
+          {offer && variant.inStock && <p className="gp-offer"><b>{offer.code}</b> {offer.title}. Applied at checkout.</p>}
         </header>
         <div className="gp-reveal">
           <div className="gp-label"><h2 id="size-heading">Size</h2><span className="gp-shown" aria-live="polite">Shown at {shown.inches}</span></div>
@@ -102,8 +107,8 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
               <div className="finish-options gp-colours" role="group" aria-label="Frame colour">
                 {(Object.keys(colourNames) as FrameColour[]).map(value => <button key={value} type="button" aria-pressed={colour === value} onClick={() => setColour(value)}><i className={'frame-swatch ' + value} aria-hidden="true"/>{colourNames[value]}</button>)}
               </div>
-              <p className="gp-note">The rooms show the canvas without its frame.</p>
-            </>}
+              <FinishPhotos gallery={product.gallery} finish={finish} title={name} />
+          </>}
           </>}
         </div>
         <div className="gp-buy gp-reveal">

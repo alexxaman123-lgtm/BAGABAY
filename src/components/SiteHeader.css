@@ -8,7 +8,7 @@
 .hdr::before, .hdr::after { content: ""; position: absolute; z-index: -1; pointer-events: none; opacity: 0; }
 /* The glass starts as wide as the screen and draws in to a rounded sheet. Clipping a still layer costs no layout. */
 .hdr::before {
-  inset: 0; background: rgb(240 234 223 / .7); backdrop-filter: blur(16px) saturate(1.25);
+  inset: 0; background: rgb(240 234 223 / .84); -webkit-backdrop-filter: blur(18px) saturate(1.25); backdrop-filter: blur(18px) saturate(1.25);
   clip-path: inset(0 0 0 0 round 0); transition: opacity .35s ease, clip-path .55s var(--g-settle);
 }
 .hdr::after {
@@ -40,3 +40,6 @@
 @media (max-width: 1023px) { .hdr-nav { display: none; } }
 @media (max-width: 767px) { .hdr { --sheet: 8px; height: 64px; padding: 0 22px; } .hdr::before, .hdr::after { --r: 16px; } .hdr-mark { font-size: 15px; } .hdr-tools { margin-right: -10px; gap: 0; } }
 @media (prefers-reduced-motion: reduce) { .hdr, .hdr *, .hdr::before, .hdr::after { transition-duration: .01ms !important; } }
+
+/* Browsers without frosted glass get a nearly solid sheet, so the header reads the same everywhere. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .hdr::before { background: rgb(240 234 223 / .97); } }
