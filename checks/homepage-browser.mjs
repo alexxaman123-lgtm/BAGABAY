@@ -18,9 +18,15 @@ const same = (a, b) => lens.evaluate(async shots => {
 }, [a.toString('base64'), b.toString('base64')]);
 const show = async (page, selector) => { await page.evaluate(s => document.querySelector(s).scrollIntoView({ behavior: 'instant', block: 'center' }), selector); await page.waitForTimeout(500); };
 
-const SEEN = () => localStorage.setItem('bb_opening_seen', '1');
+// Home now replays on every entry. Use the real skip control before testing
+// gestures underneath it, including touch and the no-WebGL fallback.
+async function skipFilm(page) {
+  await page.locator('.film[data-playing]').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.film').waitFor({ state: 'detached' });
+}
 
-/** The opening film: full screen, under four seconds, ends exactly on the hero, once per visitor, and never holds anyone. */
+/** The opening film: full screen, under four seconds, ends exactly on the hero, replays on reload, and can be skipped. */
 async function checkHero(page, width) {
   await page.goto(base + '/');
   await page.locator('.film').waitFor();
@@ -51,7 +57,8 @@ async function checkHero(page, width) {
   if (width > 900) assert.ok(end.art.width >= width * .17, 'desktop artwork is prominent');
 
   await page.reload(); await page.locator('.hdr').waitFor(); await page.waitForTimeout(500);
-  assert.equal(await page.locator('.film').count(), 0, 'plays once per visitor');
+  assert.equal(await page.locator('.film').count(), 1, 'replays on reload');
+  await skipFilm(page);
   for (const leave of [() => page.getByRole('button', { name: 'Skip' }).click(), () => page.keyboard.press('Escape'), () => page.mouse.wheel(0, 300)]) {
     await page.goto(base + '/?intro=1'); await page.locator('.film').waitFor(); await page.mouse.move(width / 2, 400); await page.waitForTimeout(300);
     await leave(); await page.locator('.film').waitFor({ state: 'detached', timeout: 1200 });
@@ -61,6 +68,7 @@ async function checkHero(page, width) {
 /** Shapes hang in their own rows, the header never changes the layout, and pages open and return without visible scrolling. */
 async function checkOrder(page, width) {
   await page.goto(base + '/');
+  await skipFilm(page);
   await page.locator('.art-row').first().waitFor();
   const rows = await page.locator('.art-row').evaluateAll(list => list.map(row => ({ family: row.dataset.family, works: [...row.querySelectorAll('.art-card')].map(card => { const c = card.getBoundingClientRect(), a = card.querySelector('.wc').getBoundingClientRect(); return { top: Math.round(c.top), width: Math.round(a.width), ratio: a.width / a.height }; }) })));
   for (const { family, works } of rows) {
@@ -116,6 +124,7 @@ async function open(page, locator, name) {
 
 async function checkGallery(page, width, limit) {
   await page.goto(base + '/');
+  await skipFilm(page);
   await page.locator('.bb-cylinder-stage').waitFor();
   const times = {};
 
@@ -330,9 +339,9 @@ try {
 
   // Touch: sideways moves between rooms or turns the canvas, up and down always scrolls the page.
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 });
-  await phone.addInitScript(SEEN);
   const page = await phone.newPage();
   await page.goto(base + '/');
+  await skipFilm(page);
   await show(page, '#gods .art-card-frame');
   await page.waitForTimeout(1500);
   await page.locator('#gods .art-card-frame').first().tap();
@@ -390,9 +399,9 @@ try {
 
   // A slow phone still gets there in time.
   const slow = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
-  await slow.addInitScript(SEEN);
   const slowPage = await slow.newPage();
   await slowPage.goto(base + '/');
+  await skipFilm(slowPage);
   await show(slowPage, '#gods .art-card-frame');
   await slowPage.waitForTimeout(1800);
   await (await slow.newCDPSession(slowPage)).send('Emulation.setCPUThrottlingRate', { rate: 6 });
@@ -404,9 +413,9 @@ try {
 
   // Without WebGL the same page works with the flat artwork.
   const plain = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  await plain.addInitScript(SEEN);
   await plain.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return /webgl/.test(type) ? null : get.call(this, type, ...rest); }; });
   await plain.goto(base + '/');
+  await skipFilm(plain);
   await show(plain, '#gods .art-card-frame');
   await plain.waitForTimeout(1500);
   await plain.locator('#gods .art-card-frame').first().click();
