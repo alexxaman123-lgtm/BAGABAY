@@ -216,6 +216,8 @@ async function checkViewer(page) {
   await dots.nth(1).focus(); await page.mouse.move(x, y); await page.mouse.wheel(0, 300); await page.waitForTimeout(700);
   assert.equal(await at(), 1, 'scrolling down does not move the gallery');
   assert.ok(await page.evaluate(() => Math.max(scrollY, document.querySelector('.gp').scrollTop)) > 100, 'scrolling down over the gallery scrolls the page');
+  // Finish the wheel animation before resetting, so the 3D drag lands on the canvas.
+  await page.waitForFunction(() => !document.documentElement.classList.contains('lenis-scrolling'));
   await page.evaluate(() => { scrollTo({ top: 0, behavior: 'instant' }); document.querySelector('.gp').scrollTop = 0; });
 
   // The turning canvas goes all the way round and comes back to the same picture.
