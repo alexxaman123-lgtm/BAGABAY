@@ -49,6 +49,7 @@ import {
   verifyOrderOwnership,
 } from './server/security';
 
+import { publicCatalog } from './server/publicData';
 import { parseProductBody } from './server/product';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -179,8 +180,7 @@ async function startServer(): Promise<void> {
 
   app.get('/api/products', (_req, res) => {
     const db = loadStore();
-    const activeProducts = db.products.filter((p) => p.status === 'active');
-    res.json({ products: activeProducts });
+    res.json({ products: publicCatalog(db.products) });
   });
 
   // Verified customer order tracking: requires both orderNumber AND matching email or phone
@@ -227,14 +227,14 @@ async function startServer(): Promise<void> {
     const authenticated = verifyAdminToken(token);
     res.json({
       authenticated,
-      needsBootstrap: isAdminBootstrapRequired(),
+      needsBootstrap: !IS_PROD && isAdminBootstrapRequired(),
       envManaged: isEnvAdminConfigured(),
       adminDomain: 'admin@bagabay.in',
     });
   });
 
   app.post('/api/admin/bootstrap', authLimiter, (req, res) => {
-    if (!isAdminBootstrapRequired()) {
+    if (IS_PROD || !isAdminBootstrapRequired()) {
       res.status(403).json({ error: 'Admin password has already been configured. Please sign in.' });
       return;
     }
@@ -503,7 +503,7 @@ async function startServer(): Promise<void> {
     res.status(500).json({ error: 'Something went wrong on the server. Please try again.' });
   });
 
-  app.listen(PORT, '0.0.0.0', () => {
+  app.listen(PORT, IS_PROD ? '0.0.0.0' : '127.0.0.1', () => {
     console.log(`BagaBay server running on port ${PORT}`);
   });
 }

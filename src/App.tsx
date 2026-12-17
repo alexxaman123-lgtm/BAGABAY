@@ -103,7 +103,7 @@ export default function App() {
   useEffect(() => {
     // Plain links to our own pages move without a reload, wherever they are written. Anything a component already handled is left alone.
     const click = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (latest.current.route.kind === 'admin' || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest('a') : null;
       if (!link || link.target || link.hasAttribute('download') || link.origin !== window.location.origin || link.hash) return;
       if (['admin', 'notFound'].includes(resolve(link.pathname).kind)) return;
@@ -118,8 +118,10 @@ export default function App() {
     const depth = Number(window.history.state?.depth) || 0, page = latest.current.behind;
     if (depth) window.history.go(-depth); else navigate(page?.route ?? { kind: 'shop' });
   }, [navigate]);
+  // Leaving the CRM must load a fresh document with the storefront's own script policy.
+  const openStore = () => window.location.assign('/');
   const fallback = <main className="premium-content" role="status">Loading BagaBay…</main>;
-  if (route.kind === 'admin') return <Suspense fallback={fallback}>{!adminToken ? <AdminAuthGate onAuthenticated={setAdminToken} onBackToStore={() => navigate({ kind: 'home' })}/> : <AdminCrmView token={adminToken} onLogout={() => setAdminToken(null)} onOpenStorefront={() => { fetchProducts(); navigate({ kind: 'home' }); }} onCatalogMutated={fetchProducts}/>}</Suspense>;
+  if (route.kind === 'admin') return <Suspense fallback={fallback}>{!adminToken ? <AdminAuthGate onAuthenticated={setAdminToken} onBackToStore={openStore}/> : <AdminCrmView token={adminToken} onLogout={() => setAdminToken(null)} onOpenStorefront={openStore} onCatalogMutated={fetchProducts}/>}</Suspense>;
   const page = behind ?? view, shown = page.route;
   const collection = shown.kind === 'collection' ? publishedCollections(products).find(c => c.slug === shown.slug) : undefined;
   const content = shown.kind === 'info' ? () => <Suspense fallback={fallback}><InfoPageView key={shown.slug} slug={shown.slug} /></Suspense>

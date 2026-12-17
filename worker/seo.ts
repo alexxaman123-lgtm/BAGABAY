@@ -1,3 +1,4 @@
+import { publicCatalog } from '../server/publicData';
 import type { Product } from '../src/types/commerce';
 import { artworkAlt, displayName } from '../src/catalog/editorial';
 import { collectionPath, collectionsWith, publishedCollections, worksIn } from '../src/data/collections';
@@ -56,5 +57,5 @@ export function renderSeoHtml(template: string, pathname: string, products: Prod
     '<script id="bb-structured-data" type="application/ld+json">' + scriptJson(seo.schema) + '</script>'
   ].join('');
   const clean=(seo.path === '/' ? template : template.replace(/<link\b[^>]*href="\/assets\/intro\/[^>]*>/g,'')).replace(/<title\b[^>]*>[\s\S]*?<\/title>/gi,'').replace(/<meta\b[^>]*(?:name\s*=\s*["'](?:description|robots|twitter:[^"']+)["']|property\s*=\s*["']og:[^"']+["'])[^>]*>/gi,'').replace(/<link\b[^>]*rel=["']canonical["'][^>]*>/gi,'');
-  return { status:seo.notFound ? 404:200, html:clean.replace('</head>',() => tags + '</head>').replace('<div id="root"></div>',() => '<div id="root">' + (body ? '<main class="seo-first-render' + (seo.product ? ' seo-product' : seo.article ? ' seo-article' : '') + '"><a href="/">Baga Bay</a>' + body + '<footer>' + [link('/shop','All canvases'), link(JOURNAL.path,'Journal'), ...Object.values(INFO_PAGES).map(p => link(p.path,p.navLabel))].join(' · ') + '</footer></main>' : '') + '</div><script id="bb-catalog" type="application/json">' + scriptJson(active) + '</script>' + (shared ? '<script id="bb-site" type="application/json">' + scriptJson(shared) + '</script>' : '')) };
+  return { status:seo.notFound ? 404:200, html:clean.replace('</head>',() => tags + '</head>').replace('<div id="root"></div>',() => '<div id="root">' + (body ? '<main class="seo-first-render' + (seo.product ? ' seo-product' : seo.article ? ' seo-article' : '') + '"><a href="/">Baga Bay</a>' + body + '<footer>' + [link('/shop','All canvases'), link(JOURNAL.path,'Journal'), ...Object.values(INFO_PAGES).map(p => link(p.path,p.navLabel))].join(' · ') + '</footer></main>' : '') + '</div><script id="bb-catalog" type="application/json">' + scriptJson(publicCatalog(active)) + '</script>' + (shared ? '<script id="bb-site" type="application/json">' + scriptJson(shared) + '</script>' : '')) };
 }

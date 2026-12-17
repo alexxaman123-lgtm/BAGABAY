@@ -4,12 +4,14 @@ import { renderSeoHtml } from './seo';
 import { buildLlmsTxt, buildSitemap, pageSeo, SITE_URL } from '../src/utils/seo';
 import { quote } from './checkout';
 import { codeClash, saveProduct, storeAdmin } from './admin';
-import { dailyBackup, publicOffers, type Actor } from './store';
-import { readSite } from './store';
+import { dailyBackup, publicOffers, readSite } from './store';
+import { publicCatalog } from '../server/publicData';
+import { canReadAdminAsset, login, logout, sessionActor } from './session';
+import { assetKind, imageNavigation, offsiteImage, protectedAsset } from './assets';
 import { applySiteContent } from '../src/data/applySite';
 import { checkoutStatus, createPaymentCheckout, paymentWebhook, verifyPayment, type PaymentEnv } from './payments';
 import { Buffer } from 'node:buffer';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import type { AdminNotification, CartItem, Order, OrderStatus, ShippingAddress } from '../src/types/commerce';
 import { aggregateCustomersFromOrders, buildQikinkOrderPayload, validateSafeImageUrl, validateShippingAddress } from '../src/utils/commerceRules';
 import { sanitizeEmail, sanitizePhone, sanitizePinCode, sanitizeText } from '../src/utils/sanitize';
@@ -44,8 +46,6 @@ interface Env extends PaymentEnv, OperationsEnv {
   QIKINK_LIVE_CLIENT_SECRET?: string;
 }
 
-const ADMIN_DOMAIN = 'admin@bagabay.in';
-const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
 const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
 const MAX_UPLOAD_JSON_BYTES = Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 1024;
 const IMAGE_CONTENT_TYPES = {
@@ -66,28 +66,6 @@ function notFoundResponse(method: string): Response {
     headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex, follow' },
   });
 }
-function digest(value: string) {
-  return createHash('sha256').update(value).digest();
-}
-
-function sessionKey(request: Request, password: string): string | null {
-  const token = request.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/i)?.[1];
-  return token && password ? digest(`${token}:${password}`).toString('hex') : null;
-}
-
-async function hasSession(db: Database, key: string | null): Promise<boolean> {
-  return Boolean(key && await db.prepare('SELECT 1 FROM admin_sessions WHERE token_hash = ? AND expires_at > ?')
-    .bind(key, Date.now()).first());
-}
-/** The signed-in account: the owner (ADMIN_PASSWORD) or staff (ADMIN_STAFF_PASSWORD), who can run orders but not change the store. */
-async function sessionActor(db: Database, request: Request, env: Env): Promise<Actor | null> {
-  for (const [role, secret] of [['owner', env.ADMIN_PASSWORD], ['staff', env.ADMIN_STAFF_PASSWORD]] as const) {
-    const key = sessionKey(request, secret?.trim() ?? '');
-    if (key && await hasSession(db, key)) return { role, name: role === 'owner' ? 'Owner' : 'Staff' };
-  }
-  return null;
-}
-
 function notification(order: Order, type: AdminNotification['type'], title: string, message: string): AdminNotification {
   return {
     id: crypto.randomUUID(), type, title, message, orderId: order.id, orderNumber: order.orderNumber,
@@ -271,37 +249,12 @@ async function serveArtwork(
 async function handleAdminApi(request: Request, path: string, env: Env): Promise<Response> {
   const db = env.DB;
   const method = request.method;
-  const password = env.ADMIN_PASSWORD?.trim() ?? '';
-  const key = sessionKey(request, password);
+  if (method === 'POST' && path === '/api/admin/login') return login(request, env);
+  if (method === 'POST' && path === '/api/admin/logout') return logout(request, env);
+  const actor = await sessionActor(request, env);
   if (method === 'GET' && path === '/api/admin/auth-status') {
-    const actor = await sessionActor(db, request, env);
-    return json({ authenticated: Boolean(actor), role: actor?.role ?? null, needsBootstrap: false, envManaged: true, adminDomain: ADMIN_DOMAIN });
+    return json({ authenticated: Boolean(actor), role: actor?.role ?? null, needsBootstrap: false, envManaged: true });
   }
-  if (method === 'POST' && path === '/api/admin/login') {
-    if (password.length < 10) throw new ApiError(503, 'Set a private ADMIN_PASSWORD in Cloudflare before signing in.');
-    const input = (await readBody<{ password?: unknown }>(request)).password;
-    const staffPassword = env.ADMIN_STAFF_PASSWORD?.trim() ?? '';
-    const ownerMatch = typeof input === 'string' && input.length <= 128 && timingSafeEqual(digest(input), digest(password));
-    const staffMatch = !ownerMatch && staffPassword.length >= 10 && typeof input === 'string' && input.length <= 128 && timingSafeEqual(digest(input), digest(staffPassword));
-    if (!ownerMatch && !staffMatch) {
-      throw new ApiError(401, 'Incorrect admin password.');
-    }
-    const signedWith = ownerMatch ? password : staffPassword;
-    const token = randomBytes(32).toString('hex');
-    const expires = Date.now() + SESSION_DURATION_MS;
-    await db.batch([
-      db.prepare('DELETE FROM admin_sessions WHERE expires_at <= ?').bind(Date.now()),
-      db.prepare('INSERT INTO admin_sessions (token_hash, expires_at, role) VALUES (?, ?, ?)')
-        .bind(digest(`${token}:${signedWith}`).toString('hex'), expires, ownerMatch ? 'owner' : 'staff'),
-    ]);
-    return json({ token, role: ownerMatch ? 'owner' : 'staff', expiresAt: new Date(expires).toISOString(), adminDomain: ADMIN_DOMAIN });
-  }
-  if (method === 'POST' && path === '/api/admin/logout') {
-    const staffKey = sessionKey(request, env.ADMIN_STAFF_PASSWORD?.trim() ?? '');
-    for (const k of [key, staffKey]) if (k) await db.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').bind(k).run();
-    return json({ ok: true });
-  }
-  const actor = await sessionActor(db, request, env);
   if (!actor) throw new ApiError(401, 'Sign in to the BagaBay Admin CRM.');
   if (method === 'GET' && path === '/api/admin/dashboard') return dashboard(env);
   const store = await storeAdmin(request, path, db, actor);
@@ -426,13 +379,31 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const path = url.pathname;
   const secure = secureRedirectTarget(url, request.method);
   if (secure) return Response.redirect(secure, 301);
+  const api = path === '/api' || path.startsWith('/api/');
+  const admin = /^\/admin(?:\/|$)/i.test(path);
+  const adminApi = path === '/api/admin' || path.startsWith('/api/admin/');
+  const kind = assetKind(path);
   const artwork = /^\/uploads\/(artwork-[a-f0-9]{32}\.(png|jpg|webp))$/.exec(path);
   try {
-    if (artwork) {
-      return await serveArtwork(request.method, artwork[1], artwork[2] as keyof typeof IMAGE_CONTENT_TYPES, env.ARTWORK_MEDIA);
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    if (!local && ((api && url.protocol !== 'https:') || ((admin || adminApi || kind === 'crm') && url.origin !== SITE_URL))) {
+      return notFoundResponse(request.method);
     }
-    if (path !== '/api' && !path.startsWith('/api/')) {
-      if (!['GET','HEAD'].includes(request.method)) return env.ASSETS.fetch(request);
+    if (!api) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+      }
+      if (path.startsWith('//') || /\/(?:\.|%2e)(?!well-known\/)/i.test(path)) return notFoundResponse(request.method);
+      if (kind === 'image' || artwork) {
+        const direct = imageNavigation(request);
+        if (offsiteImage(request, url) || (direct && !await canReadAdminAsset(request, env))) {
+          return protectedAsset(notFoundResponse(request.method), true);
+        }
+        if (artwork) {
+          const image = await serveArtwork(request.method, artwork[1], artwork[2] as keyof typeof IMAGE_CONTENT_TYPES, env.ARTWORK_MEDIA);
+          return protectedAsset(image, direct);
+        }
+      }
       // /admin is deliberately not disallowed. Every admin page already sends noindex (meta tag and
       // X-Robots-Tag), but a robots.txt block stops Google from ever seeing that noindex, so an admin
       // URL that was crawled earlier stays indexed. Crawlable + noindex is what removes it.
@@ -447,9 +418,11 @@ async function handle(request: Request, env: Env): Promise<Response> {
       const legacyHtml = htmlRedirectTarget(path);
       if (legacyHtml) return Response.redirect(new URL(legacyHtml + url.search, url.origin).href, 301);
       if (isAssetPath(path)) {
+        if (!kind || (kind === 'crm' && !await canReadAdminAsset(request, env))) return notFoundResponse(request.method);
         const asset = await env.ASSETS.fetch(request);
         if (asset.ok && (asset.headers.get('content-type') ?? '').includes('text/html')) return notFoundResponse(request.method);
-        return asset;
+        if (kind === 'bundle') return asset;
+        return protectedAsset(asset, kind === 'crm' || imageNavigation(request));
       }
       await initializeDatabase(env.DB);
       const [site, offers] = await Promise.all([readSite(env.DB), publicOffers(env.DB)]);
@@ -459,11 +432,32 @@ async function handle(request: Request, env: Env): Promise<Response> {
       if (!seo.notFound && path !== seo.canonicalPath && !seo.noindex) return Response.redirect(new URL(seo.canonicalPath + url.search,url.origin).href,301);
       const asset=await env.ASSETS.fetch(new Request(new URL('/index.html',url),{method:'GET'}));
       if (!asset.ok) return asset;
-      const rendered=renderSeoHtml(await asset.text(),path,products,{ site, offers });
-      return new Response(request.method === 'HEAD' ? null : rendered.html,{status:rendered.status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache',...(seo.noindex ? {'X-Robots-Tag':'noindex, follow'} : {})}});
+      const headers = new Headers({
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': admin ? 'private, no-store' : 'no-cache',
+      });
+      if (seo.noindex) headers.set('X-Robots-Tag', 'noindex, follow');
+      let template = await asset.text();
+      if (!admin) headers.set('Content-Security-Policy', "base-uri 'none'; object-src 'none'; frame-ancestors 'self'");
+      if (admin) {
+        // Only trust the inline startup scripts in our built template, before adding any dynamic data.
+        const nonce = randomBytes(18).toString('base64');
+        template = template.replaceAll('<script>', `<script nonce="${nonce}">`);
+        headers.set('X-Frame-Options', 'DENY');
+        headers.set('Content-Security-Policy', `default-src 'self'; script-src 'self' 'nonce-${nonce}'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`);
+      }
+      const rendered = renderSeoHtml(template, path, products, { site, offers });
+      return new Response(request.method === 'HEAD' ? null : rendered.html, { status: rendered.status, headers });
     }
     const origin = request.headers.get('Origin');
-    if (origin && origin !== url.origin) throw new ApiError(403, 'Cross-origin requests are blocked.');
+    const site = request.headers.get('Sec-Fetch-Site');
+    if ((origin && origin !== url.origin) || (adminApi && ((site && site !== 'same-origin')
+      || (request.method !== 'GET' && origin !== url.origin)))) {
+      throw new ApiError(403, 'Cross-origin requests are blocked.');
+    }
+    // Only a successful login can have created a session. Handle other admin
+    // calls before general schema initialization to reject anonymous probes cheaply.
+    if (adminApi && path !== '/api/admin/login') return await handleAdminApi(request, path, env);
     if (request.method === 'GET' && path === '/api/analytics/config') return json(publicAnalytics(env));
     if (request.method === 'GET' && path === '/api/checkout/status') {
       return json(checkoutStatus(env));
@@ -479,7 +473,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (request.method === 'POST' && path === '/api/checkout/quote') return await quote(env.DB, request);
     if (request.method === 'GET' && path === '/api/site') return json({ site: await readSite(env.DB), offers: await publicOffers(env.DB) });
     if (request.method === 'GET' && path === '/api/products') {
-      return json({ products: (await readCatalog(env.DB)).filter((p) => p.status === 'active') });
+      return json({ products: publicCatalog(await readCatalog(env.DB)) });
     }
     if (request.method === 'POST' && path === '/api/orders/lookup') return await lookupOrder(env.DB, request);
     if (request.method === 'POST' && path === '/api/orders') {
@@ -488,7 +482,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       if (payload.gateway !== 'Prepaid') throw new ApiError(400, 'Please pay online to complete your order.');
       return await createPaymentCheckout(env, request, payload.items, normalizeAddress(payload.shippingAddress), payload.couponCode);
     }
-    if (path.startsWith('/api/admin/')) return await handleAdminApi(request, path, env);
+    if (adminApi) return await handleAdminApi(request, path, env);
     throw new ApiError(404, 'API route not found.');
   } catch (error) {
     if (error instanceof ApiError) return json({ ok: false, error: error.message, message: error.message }, error.status);

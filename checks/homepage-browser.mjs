@@ -338,6 +338,14 @@ try {
   await page.locator('#gods .art-card-frame').first().tap();
   await page.locator('.gp:not([data-arriving]) .gv[data-live]').waitFor({ timeout: 15000 });
   await page.waitForTimeout(600);
+  const blocked = await page.evaluate(() => {
+    const art = document.querySelector('.gp img');
+    const cancel = (target, name) => !target.dispatchEvent(new Event(name, { bubbles: true, cancelable: true }));
+    return [cancel(art, 'contextmenu'), cancel(art, 'dragstart'), cancel(document.body, 'copy'),
+      !art.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true })),
+      !art.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, bubbles: true, cancelable: true }))];
+  });
+  assert.ok(blocked.every(Boolean), 'storefront deters saving, copying and zooming');
   const touch = await phone.newCDPSession(page);
   const swipe = async (from, to) => {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
@@ -374,6 +382,9 @@ try {
   await page.route('**/api/checkout/status', route => route.fulfill({ json: { enabled: true, mode: 'live' } }));
   await page.locator('.product-buy-now').click();
   await page.locator('#checkout-form').waitFor();
+  const editing = await page.locator('#checkout-form input[name="name"]').evaluate(field =>
+    ['copy', 'paste', 'contextmenu'].every(name => field.dispatchEvent(new Event(name, { bubbles: true, cancelable: true }))));
+  assert.ok(editing, 'checkout fields keep their normal editing controls');
   console.log('PASS touch: rooms, turn, scroll, sticky bar, buy now');
   await phone.close();
 
