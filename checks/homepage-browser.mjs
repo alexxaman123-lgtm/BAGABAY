@@ -154,7 +154,10 @@ async function checkGallery(page, width, limit) {
     assert.match(await page.title(), / \| Baga Bay$/);
     assert.equal(await page.locator('.gv-dots [aria-current]').getAttribute('aria-label').then(t => /, 1 of 6$/.test(t)), true, 'opens in the first room');
     assert.ok(await noOverflow(page), 'no sideways page scroll');
-    if (name === 'wall') await page.goBack(); else if (name === 'room') await page.keyboard.press('Escape'); else await page.locator('button.gp-back').click();
+    // The in-page Back button is deliberately hidden below 760px.
+    if (name === 'room') await page.keyboard.press('Escape');
+    else if (name === 'wall' || width < 760) await page.goBack();
+    else await page.locator('button.gp-back').click();
     await page.locator('.gp').waitFor({ state: 'detached', timeout: 6000 });
     assert.equal(path(page), '/');
     assert.ok(Math.abs(await page.evaluate(() => scrollY) - y) < 2, name + ' returns to the same place');
@@ -179,7 +182,8 @@ async function checkGallery(page, width, limit) {
   await page.goForward();
   await page.waitForFunction(title => document.querySelector('.gp h1')?.textContent !== title, firstTitle);
   await page.waitForTimeout(300);
-  await page.locator('button.gp-back').click();
+  if (width < 760) await page.keyboard.press('Escape');
+  else await page.locator('button.gp-back').click();
   await page.locator('.gp').waitFor({ state: 'detached' });
   assert.equal(path(page), '/');
   return times;
@@ -442,7 +446,7 @@ try {
   await show(calm, '#gods .art-card-frame');
   await calm.locator('#gods .art-card-frame').first().click();
   await calm.locator('.gp:not([data-arriving]) .product-add').first().waitFor({ timeout: 1500 });
-  await calm.locator('button.gp-back').click();
+  await calm.goBack();
   await calm.locator('.gp').waitFor({ state: 'detached', timeout: 1500 });
   console.log('PASS reduced motion: opens and closes at once');
   await calm.close();
