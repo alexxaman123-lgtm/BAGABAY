@@ -6,11 +6,8 @@ import {
   ArrowRight,
   ChevronDown,
   Instagram,
-  Menu,
   Search,
-  ShoppingBag,
   User,
-  X,
 } from 'lucide-react';
 import type { CartItem, PrintSizeKey, Product } from '../types/commerce';
 import { SmoothScrollProvider, useSmoothScroll } from './motion/SmoothScrollProvider';
@@ -29,6 +26,7 @@ import type { ShopActions } from './ContentPages';
 import { ParallaxRoom } from './ParallaxRoom';
 import { loadEngine, type StageHandle } from '../gallery/ProductStage';
 import { takeOrigin, trackArtworkClicks, type CanvasOrigin } from '../gallery/origin';
+import { SiteHeader } from './SiteHeader';
 import { ReviewsMarquee } from './ReviewsMarquee';
 import { useHomeMotion } from './motion/useHomeMotion';
 import { CartCheckoutDrawer } from './CartCheckoutDrawer';
@@ -50,7 +48,8 @@ interface StorefrontViewProps {
   onNavigateProduct: (product: Product) => void;
   onNavigateShop: (collection?: string) => void;
   shopKey?: string;
-  onNavigateHome: () => void;
+  /** The home page, from the top or from one of its sections. */
+  onNavigateHome: (section?: string) => void;
   onCloseProduct: () => void;
   onNavigatePage: (slug: InfoPageSlug) => void;
 }
@@ -64,6 +63,8 @@ const RAILS: { key: string; title: string; all: string; match: (p: Product) => b
   { key: 'divine', title: 'Divine art', all: 'All divine art', match: (p) => p.category === 'Religious Artworks' },
   { key: 'zodiac', title: 'Zodiac', all: 'All zodiac', match: (p) => p.category === 'Astrological Artworks' },
 ];
+
+const HEADER_LINKS = [{ label: 'Shop all', path: '/shop' }, ...RAILS.slice(1).map(rail => ({ label: rail.title, path: `/shop?c=${rail.key}` })), { label: 'Journal', path: JOURNAL.path }];
 
 const TOP_PROMO_REPEATS = [
   'Get 15% off on orders above ₹2500',
@@ -115,9 +116,9 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
   useEffect(() => {
     // Fetch the 3D code and the clicked artwork's texture on hover, focus or touch, ahead of the click.
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return trackArtworkClicks(() => {});
-    // Phones give no hover to go on, so the code is also fetched once the page has gone quiet.
+    // Phones give no hover to go on, so the code is also fetched, and the graphics card prepared, once the page has gone quiet.
     const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    const idle = window.setTimeout(() => { if (!saving) void loadEngine().catch(() => {}); }, 4000);
+    const idle = window.setTimeout(() => { if (!saving && !document.documentElement.hasAttribute('data-film')) void loadEngine().then(engine => engine.warm()).catch(() => {}); }, 5000);
     const untrack = trackArtworkClicks(src => { void loadEngine().then(engine => /\/canvas-3q\//.test(src) ? undefined : engine.loadArtwork(new URL(src, location.href).pathname)).catch(() => {}); });
     return () => { window.clearTimeout(idle); untrack(); };
   }, []);
@@ -139,7 +140,18 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
     });
     return () => { current = false; };
   }, [closingTurn]);
-  const goToSection = (target: string) => { if (page !== 'home' || over) { onNavigateHome(); requestAnimationFrame(() => document.querySelector(target)?.scrollIntoView({ behavior: 'smooth' })); } else scrollToTarget(target); };
+  const goToSection = (target: string) => { if (page !== 'home' || over) onNavigateHome(target); else scrollToTarget(target); };
+  useEffect(() => {
+    // Links to a part of this page glide there; every other link changes page.
+    const click = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#"]') : null;
+      if (!link || event.defaultPrevented || !document.querySelector(link.hash)) return;
+      event.preventDefault();
+      scrollToTarget(link.hash);
+    };
+    document.addEventListener('click', click);
+    return () => document.removeEventListener('click', click);
+  }, [scrollToTarget]);
   const [cartOpen, setCartOpen] = useState(false);
   const [buyNowItem, setBuyNowItem] = useState<CartItem | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -147,32 +159,13 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [shopModalOpen, setShopModalOpen] = useState(false);
   const [openFooterGroup, setOpenFooterGroup] = useState<string | null>(null);
-  const [headerScrolled, setHeaderScrolled] = useState(false);
-  const [heroSolid, setHeroSolid] = useState(false); // header turns white once the intro hero has scrolled away
   const [intro] = useState(introEnabled); // decided once per visit: the address changes while a product is open over the page
   const introHome = page === 'home' && intro;
 
   const mobileMenuRef = useRef<HTMLDivElement | null>(null);
-  const progressBarRef = useRef<HTMLDivElement | null>(null);
   const cartBadgeRef = useRef<HTMLSpanElement | null>(null);
   const featuredGridRef = useRef<HTMLDivElement | null>(null);
   const cosmicBannerRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    const onScroll = () => {
-      setHeaderScrolled(window.scrollY > 36);
-      const hero = document.querySelector('.intro-hero') as HTMLElement | null;
-      setHeroSolid(hero ? window.scrollY > hero.offsetTop + hero.offsetHeight - 110 : false);
-      if (progressBarRef.current) {
-        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-        const progress = docHeight > 0 ? Math.min(1, Math.max(0, window.scrollY / docHeight)) : 0;
-        progressBarRef.current.style.transform = `scaleX(${progress})`;
-      }
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
 
   useEffect(() => {
     try {
@@ -415,7 +408,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
   };
 
   return (
-    <div id="top" className={`storefront-shell premium-theme min-h-screen bg-[#231F1C] text-[#F7F2E9] ${page !== 'home' ? 'inner-page' : ''} ${introHome ? 'intro-home' : ''} ${heroSolid ? 'hero-solid' : ''}`}>
+    <div id="top" className={`storefront-shell premium-theme min-h-screen bg-[#231F1C] text-[#F7F2E9] ${page !== 'home' ? 'inner-page' : ''} ${introHome ? 'intro-home' : ''}`}>
       {/* SECTION A — Continuous Repeating Top Promo Bar (matches Must Be Nuts layout) */}
       <div className="promo-bar" aria-label="Store offers">
         <div className="promo-track">
@@ -429,54 +422,9 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
         </div>
       </div>
 
-      {/* SECTION B — Integrated Header (Left Links · Center Stacked Brand · Right Icons) */}
-      <header className={`bb-header ${headerScrolled ? 'is-scrolled' : ''}`}>
-        <div className="bb-header-pill bb-header-left">
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={mobileMenuOpen}
-            className="bb-menu-button"
-          >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
-          <a
-            href="/"
-            onClick={(e) => { e.preventDefault(); setMobileMenuOpen(false); onNavigateHome(); }}
-            className="bb-wordmark"
-          >
-            <span>BAGABAY</span>
-          </a>
-        </div>
-
-        <div className="bb-header-pill bb-header-right">
-          <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search artworks" className="bb-icon-button">
-            <Search className="w-[18px] h-[18px]" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setAccountOpen(true)}
-            aria-label={`Open account and wishlist (${wishlistIds.length} saved)`}
-            className="bb-icon-button"
-          >
-            <User className="w-[19px] h-[19px]" />
-            {wishlistIds.length > 0 && <span className="bb-count-badge">{wishlistIds.length}</span>}
-          </button>
-          <button
-            type="button"
-            onClick={() => { setBuyNowItem(null); setCartOpen(true); }}
-            aria-label={`Open shopping bag with ${cartCount} items`}
-            className="bb-icon-button"
-          >
-            <ShoppingBag className="w-[19px] h-[19px]" />
-            <span ref={cartBadgeRef} className="bb-count-badge tabular-nums">{cartCount}</span>
-          </button>
-        </div>
-        <div aria-hidden="true" className={`bb-scroll-progress ${headerScrolled ? 'is-visible' : ''}`}>
-          <div ref={progressBarRef} className="bb-scroll-progress-bar" style={{ transform: 'scaleX(0)' }} />
-        </div>
-      </header>
+      <SiteHeader links={HEADER_LINKS} onNavigatePath={onNavigatePath} onHome={() => { setMobileMenuOpen(false); onNavigateHome(); }}
+        menuOpen={mobileMenuOpen} onMenu={() => setMobileMenuOpen(v => !v)} onSearch={() => { setMobileMenuOpen(false); setSearchOpen(true); }} onAccount={() => { setMobileMenuOpen(false); setAccountOpen(true); }}
+        onCart={() => { setMobileMenuOpen(false); setBuyNowItem(null); setCartOpen(true); }} savedCount={wishlistIds.length} cartCount={cartCount} badge={cartBadgeRef} />
 
       {/* Bluorng-style menu panel: bold links + outlined category chips, every width */}
       {mobileMenuOpen && (
@@ -531,7 +479,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
           : <GalleryHero products={activeProducts} onShopNow={onNavigateShop} onSelectProduct={openProduct} />}
 
         <div id="bestsellers">
-          <BestsellerCylinder id="rail-bestsellers" title="Best sellers" allLabel="All best sellers" products={activeProducts.filter((p) => p.isBestSeller).map((p) => ({ ...p, title: displayName(p) }))} onOpenProduct={openProduct} onViewAll={() => onNavigateShop('bestsellers')} />
+          <BestsellerCylinder id="rail-bestsellers" title="Best sellers" allLabel="All best sellers" products={activeProducts.filter((p) => p.isBestSeller).map((p) => ({ ...p, title: displayName(p) }))} onOpenProduct={openProduct} onViewAll={() => onNavigateShop('bestsellers')} paused={Boolean(held)} />
         </div>
 
         <div id="collections">

@@ -1,13 +1,14 @@
 import { useEffect } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { isReturning } from '../../utils/scrollPosition';
 
 gsap.registerPlugin(ScrollTrigger);
 
 /** Home page motion pass: transforms, opacity and clip-path only. Skipped for reduced-motion users. */
 export function useHomeMotion(active: boolean) {
   useEffect(() => {
-    if (!active) return;
+    if (!active || isReturning()) return;
     const mm = gsap.matchMedia();
     mm.add('(prefers-reduced-motion: no-preference)', () => {
       const mobile = window.matchMedia('(max-width: 900px)').matches;

@@ -3,7 +3,7 @@ import { startingVariant } from '../catalog/canvasOptions';
 import { collectionPath, publishedCollections } from '../data/collections';
 import type { Product } from '../types/commerce';
 import { SHOP_INTRO } from '../utils/seo';
-import { CanvasProductCard } from './CanvasProductCard';
+import { ArtGrid } from '../gallery/ArtGrid';
 
 const FILTERS = [['All', 'All', 'All canvases'], ['Best sellers', 'Best sellers', 'Best sellers'], ['God Artworks', 'Gods', 'Gods'], ['Religious Artworks', 'Divine art', 'Divine art'], ['Astrological Artworks', 'Zodiac', 'Zodiac']] as const;
 const FROM_QUERY: Record<string, string> = { bestsellers: 'Best sellers', gods: 'God Artworks', divine: 'Religious Artworks', zodiac: 'Astrological Artworks' };
@@ -21,7 +21,7 @@ export function CatalogPage({ products, wishlistIds, onToggleWishlist, onSelectP
       <div className="catalog-filters" role="group" aria-label="Filter artworks">{FILTERS.map(([key, label]) => <button type="button" key={key} aria-pressed={category === key} onClick={() => setCategory(key)}>{label}</button>)}</div>
       <label>Sort by <select value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort artworks"><option value="featured">Featured</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select></label>
     </div>
-    <div className="catalog-grid">{visible.map(p => <CanvasProductCard key={p.id} product={p} isWishlisted={wishlistIds.includes(p.id)} onToggleWishlist={onToggleWishlist} onOpenProduct={onSelectProduct} />)}</div>
+    <ArtGrid products={visible} wishlistIds={wishlistIds} onToggleWishlist={onToggleWishlist} onOpenProduct={onSelectProduct} />
     {!visible.length && <p className="empty-catalog">This collection is being updated. Please explore our other canvases.</p>}
     <nav className="theme-links" aria-label="Browse by theme">{publishedCollections(products).map(c => <a key={c.slug} href={collectionPath(c.slug)}>{c.name}</a>)}</nav>
     <p className="catalog-about">{SHOP_INTRO}</p>

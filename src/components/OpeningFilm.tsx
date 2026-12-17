@@ -1,0 +1,179 @@
+import { useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import gsap from 'gsap';
+import './OpeningFilm.css';
+
+const SEEN = 'bb_opening_seen';
+/** The film plays once for a new visitor. `?intro=1` plays it again, for anyone who wants to see it. */
+export function filmWanted(): boolean {
+  try {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    if (new URLSearchParams(window.location.search).get('intro') === '1') return true;
+    const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    return !saving && !window.localStorage.getItem(SEEN);
+  } catch { return false; }
+}
+const remember = () => { try { window.localStorage.setItem(SEEN, '1'); } catch { /* Private windows simply see it again. */ } };
+
+/** The longest a visitor waits for the pictures before the page is shown without the film. */
+const PATIENCE = 2500;
+const SCROLL_KEYS = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'End', 'Home', 'Escape']);
+
+interface OpeningFilmProps {
+  imageUrl: string;
+  /** The hero underneath. Its canvas is where the film's canvas comes to rest. */
+  hero: () => HTMLElement | null;
+  onDone: () => void;
+}
+
+/**
+ * The opening film: a box stands in an unfocused room, its lid swings open, the canvas comes out towards the viewer, the
+ * room comes into focus behind it, and the canvas settles on its nail. The finished home page is underneath from the start.
+ * The box and canvas are plain CSS 3D in one shared space, and only transforms and opacity change while it runs.
+ */
+export function OpeningFilm({ imageUrl, hero, onDone }: OpeningFilmProps) {
+  const film = useRef<HTMLDivElement>(null), done = useRef(onDone);
+  done.current = onDone;
+
+  useLayoutEffect(() => {
+    const root = film.current!, page = document.documentElement, part = (name: string) => root.querySelector<HTMLElement>('.film-' + name)!;
+    const box = part('box'), lid = part('lid'), art = part('art'), shade = part('shade'), glare = part('glare'), floor = part('floor');
+    page.setAttribute('data-film', 'on');
+    const uncover = () => (window as unknown as { __bbCoverOff?: () => void }).__bbCoverOff?.();
+    let timeline: gsap.core.Timeline | null = null, over = false, cap = 0;
+
+    const finish = () => {
+      if (over) return;
+      over = true;
+      window.clearTimeout(cap);
+      timeline?.kill();
+      page.removeAttribute('data-film');
+      uncover();
+      done.current();
+    };
+    /** Leaves the film early: the finished page is already there, so it only has to be uncovered. */
+    const skip = () => {
+      if (over || root.hasAttribute('data-leaving')) return;
+      remember();
+      root.setAttribute('data-leaving', '');
+      page.setAttribute('data-film', 'ending');
+      timeline?.pause();
+      uncover();
+      gsap.to(root, { opacity: 0, duration: .28, ease: 'power1.out', onComplete: finish });
+    };
+
+    /** The hero's canvas, on the whole screen pixels it is painted on, so the hand-over cannot be seen. */
+    const landing = () => {
+      const rect = hero()?.querySelector<HTMLElement>('.intro-art')?.getBoundingClientRect(), dots = window.devicePixelRatio || 1, snap = (value: number) => Math.round(value * dots) / dots;
+      return rect && { left: snap(rect.left), top: snap(rect.top), width: snap(rect.right) - snap(rect.left), height: snap(rect.bottom) - snap(rect.top) };
+    };
+
+    const play = () => {
+      const target = landing();
+      if (over || timeline || !target?.width) { if (!timeline) finish(); return; }
+      remember();
+      cap = window.setTimeout(skip, 3700); // a device that cannot keep up still gets its page within four seconds
+      const W = window.innerWidth, H = window.innerHeight, wide = W > H;
+      // The canvas as it lies in the box, and how much larger that is than on the wall.
+      const height = Math.min(H * (wide ? .54 : .44), (W * (wide ? .3 : .6)) / (target.width / target.height)), scale = height / target.height, width = target.width * scale;
+      const rim = Math.max(7, width * .028), boxW = width + rim * 2 + width * .07, boxH = height + rim * 2 + width * .07, depth = Math.max(34, width * .2);
+      const centre = { x: W / 2, y: H * (wide ? .49 : .47) };
+      const set = (element: HTMLElement, values: Record<string, number>) => Object.entries(values).forEach(([key, value]) => element.style.setProperty('--' + key, value.toFixed(2) + 'px'));
+      set(root, { w: boxW, h: boxH, d: depth, rim, 'art-w': target.width, 'art-h': target.height });
+      part('stage').style.perspective = Math.round(Math.max(W, H) * (wide ? 1.25 : 1.5)) + 'px';
+      part('stage').style.perspectiveOrigin = centre.x + 'px ' + centre.y + 'px';
+      Object.assign(art.style, { left: target.left + 'px', top: target.top + 'px' });
+      Object.assign(box.style, { left: centre.x - boxW / 2 + 'px', top: centre.y - boxH / 2 + 'px' });
+      Object.assign(floor.style, { left: centre.x + 'px', top: centre.y + boxH / 2 + width * .035 + 'px' });
+
+      const rest = hero()?.querySelector('.ia-rest');
+      if (rest) part('cast').style.boxShadow = getComputedStyle(rest).boxShadow;
+
+      const offX = centre.x - (target.left + target.width / 2), offY = centre.y - (target.top + target.height / 2);
+      // Where the canvas rests in the tray, measured along the box's own depth.
+      const bed = -depth * .22;
+      const b = { y: 26, z: -90, turn: -34, tip: 7, lid: 0 };
+      const c = { x: offX, y: offY + 26, z: -90, turn: -34, tip: 7, roll: 0, out: bed, scale, light: .62 };
+      const draw = () => {
+        box.style.transform = `translate3d(0,${b.y}px,${b.z}px) rotateX(${b.tip}deg) rotateY(${b.turn}deg)`;
+        lid.style.transform = `translateZ(calc(var(--d) / 2)) rotateY(${b.lid}deg)`;
+        art.style.transform = `translate3d(${c.x}px,${c.y}px,${c.z}px) rotateX(${c.tip}deg) rotateY(${c.turn}deg) rotateZ(${c.roll}deg) translateZ(${c.out}px) scale3d(${c.scale},${c.scale},${c.scale})`;
+        shade.style.opacity = String(c.light);
+      };
+      draw();
+      uncover();
+      const leave = Math.max(width * .62, depth * 1.6);
+      timeline = gsap.timeline({ onUpdate: draw, onComplete: finish, defaults: { ease: 'sine.inOut' } })
+        // 0 to 0.6 s: the box, and one pass of light across its paper.
+        .set(art, { visibility: 'visible' }, .45) // until then it is shut in
+        .to([b, c], { turn: -21, tip: 4, duration: 1.3, ease: 'power2.out' }, 0)
+        .to(b, { y: 0, z: 0, duration: 1.3, ease: 'power2.out' }, 0)
+        .to(c, { y: offY, z: 0, duration: 1.3, ease: 'power2.out' }, 0)
+        .fromTo(glare, { xPercent: -130 }, { xPercent: 130, duration: .85, ease: 'sine.inOut' }, .08)
+        // 0.55 to 1.4 s: the lid swings on its spine and light falls on the canvas.
+        .to(b, { lid: -136, duration: .85, ease: 'power2.inOut' }, .52)
+        .to(c, { light: 0, duration: .55 }, .72)
+        // Straight out of the tray first, so nothing touches; it only starts to turn once it is clear.
+        .to(c, { out: leave, duration: .85, ease: 'power2.inOut' }, .98)
+        .to(c, { turn: 25, tip: -4, roll: -1.4, duration: .75 }, 1.36)
+        // 1.4 s on: the empty box sinks away, the wall comes into focus, then the furniture and its light.
+        .to(b, { y: H * .9, z: -260, turn: -44, tip: 16, duration: .95, ease: 'power2.in' }, 1.3)
+        .to(floor, { opacity: 0, duration: .5 }, 1.35)
+        .set(box, { visibility: 'hidden' }, 2.26)
+        .to(part('soft'), { opacity: 0, duration: .75 }, 1.42)
+        .to(part('bare'), { opacity: 0, duration: .85 }, 1.86)
+        // 2.1 to 3.1 s: across to the wall, square to it, and home.
+        .to(c, { x: 0, y: 0, scale: 1, duration: 1.04, ease: 'power3.inOut' }, 2.06)
+        .to(c, { turn: 0, tip: 0, roll: 0, duration: .98, ease: 'power2.inOut' }, 2.1)
+        .to(c, { out: 0, duration: 1.02, ease: 'power2.inOut' }, 2.1)
+        .to(part('cast'), { opacity: 1, duration: .5, ease: 'power2.in' }, 2.6)
+        // 3 s: the page arrives around it.
+        .call(() => page.setAttribute('data-film', 'ending'), undefined, 3)
+        .to(part('top'), { opacity: 0, duration: .4 }, 3.05)
+        .to({}, { duration: .1 }, 3.5);
+    };
+
+    const pictures = [...root.querySelectorAll('img'), ...(hero()?.querySelectorAll('img') ?? [])].map(image => image.decode().catch(() => {}));
+    const sheets = ['box-paper', 'box-lining'].map(name => { const image = new Image(); image.src = `/assets/intro/${name}.webp`; return image.decode().catch(() => {}); });
+    const ready = Promise.all([...pictures, ...sheets, document.fonts?.load('600 20px "Cormorant Garamond"').catch(() => {})]);
+    const late = window.setTimeout(finish, PATIENCE);
+    void ready.then(() => { window.clearTimeout(late); if (!over) requestAnimationFrame(play); });
+
+    const key = (event: KeyboardEvent) => { if (SCROLL_KEYS.has(event.key) && !(event.target instanceof HTMLButtonElement && event.key === ' ')) skip(); };
+    window.addEventListener('wheel', skip, { passive: true });
+    window.addEventListener('touchmove', skip, { passive: true });
+    window.addEventListener('resize', skip);
+    window.addEventListener('keydown', key);
+    const button = root.querySelector('button')!;
+    button.addEventListener('click', skip);
+    return () => {
+      over = true;
+      window.clearTimeout(late); window.clearTimeout(cap);
+      timeline?.kill(); gsap.killTweensOf(root);
+      page.removeAttribute('data-film');
+      window.removeEventListener('wheel', skip); window.removeEventListener('touchmove', skip); window.removeEventListener('resize', skip); window.removeEventListener('keydown', key);
+    };
+  }, []);
+
+  const art = { '--art': `url(${imageUrl})` } as React.CSSProperties;
+  return createPortal(<div className="film" ref={film} role="region" aria-label="Opening animation">
+    <div className="film-scene" aria-hidden="true">
+      <div className="film-top"><picture><source media="(min-width:701px)" srcSet="/assets/intro/wall-centered.webp" /><img src="/assets/intro/wall.webp" alt="" /></picture></div>
+      <picture className="film-soft"><source media="(min-width:701px)" srcSet="/assets/intro/wall-centered-soft.webp" /><img src="/assets/intro/wall-soft.webp" alt="" /></picture>
+      <div className="film-bare" />
+      <i className="film-floor" />
+      <div className="film-stage">
+        <div className="film-box">
+          <i className="film-bed" /><i className="film-in film-in-l" /><i className="film-in film-in-r" /><i className="film-in film-in-t" /><i className="film-in film-in-b" />
+          <i className="film-out film-out-l" /><i className="film-out film-out-r" /><i className="film-out film-out-t" /><i className="film-out film-out-b" /><i className="film-rim" />
+          <div className="film-lid"><i className="film-lid-in" /><i className="film-lid-edge" /><i className="film-lid-top" /><div className="film-lid-out"><span>BAGABAY</span><i className="film-glare" /></div></div>
+        </div>
+        <div className="film-art intro-art" style={art}>
+          <i className="film-cast ia-rest" /><i className="ia-edge ia-l" /><i className="ia-edge ia-r" /><i className="ia-edge ia-t" /><i className="ia-edge ia-b" />
+          <span className="ia-face"><img src={imageUrl} alt="" /><i className="film-shade" /></span>
+        </div>
+      </div>
+    </div>
+    <button type="button" className="film-skip">Skip</button>
+  </div>, document.body);
+}

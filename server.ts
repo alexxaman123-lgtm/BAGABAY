@@ -357,6 +357,8 @@ async function startServer(): Promise<void> {
       },
       products: db.products,
       orders: db.orders,
+      paymentsLive: false,
+      openPayments: [],
       notifications: db.notifications.slice(0, 30),
       customers: aggregateCustomersFromOrders(db.orders),
       qikink: getQikinkStatusSummary(db.autoSyncQikink, db.qikinkEnv),

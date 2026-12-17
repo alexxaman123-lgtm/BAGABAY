@@ -1,0 +1,42 @@
+/* One continuous header. The glass is its own layer, so the links and icons never reflow while it changes shape. */
+.hdr {
+  --in: 0px; --sheet: 10px;
+  position: fixed; top: 36px; left: 0; right: 0; z-index: 44; display: flex; align-items: center; gap: 36px;
+  height: 72px; padding: 0 max(28px, calc(var(--side) - 12px)); color: var(--g-ink); pointer-events: none; transition: color .4s ease, opacity .6s ease;
+}
+.hdr > * { pointer-events: auto; }
+.hdr::before, .hdr::after { content: ""; position: absolute; z-index: -1; pointer-events: none; opacity: 0; }
+/* The glass starts as wide as the screen and draws in to a rounded sheet. Clipping a still layer costs no layout. */
+.hdr::before {
+  inset: 0; background: rgb(240 234 223 / .7); backdrop-filter: blur(16px) saturate(1.25);
+  clip-path: inset(0 0 0 0 round 0); transition: opacity .35s ease, clip-path .55s var(--g-settle);
+}
+.hdr::after {
+  inset: 8px var(--sheet); border: 1px solid rgb(255 255 255 / .5); border-radius: 18px;
+  box-shadow: 0 0 0 .5px rgb(58 42 26 / .16), 0 10px 30px -12px rgb(58 42 26 / .28); transform: scale(1.012, 1.1); transition: opacity .4s ease, transform .55s var(--g-settle);
+}
+.hdr[data-float]::before, .hdr[data-open]::before { opacity: 1; clip-path: inset(8px var(--sheet) 8px var(--sheet) round 18px); }
+.hdr[data-float]::after, .hdr[data-open]::after { opacity: 1; transform: none; }
+
+/* When an artwork opens, the glass stays until the page behind it has faded, so nothing shows through the menu. */
+.storefront-shell:has(.gp[data-arriving]) .hdr:not([data-float])::before { transition-delay: .7s; } .storefront-shell:has(.gp[data-arriving]) .hdr:not([data-float])::after { transition-delay: .7s; }
+
+.hdr-mark { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font: 700 16px/1 var(--font-sans); letter-spacing: .16em; text-decoration: none; transition: transform .55s var(--g-settle); }
+.hdr-nav { display: flex; gap: 4px; }
+.hdr-nav a { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; color: inherit; font: 500 15px var(--font-sans); text-decoration: none; }
+.hdr-nav a::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 10px; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform .35s var(--g-settle); }
+@media (hover: hover) { .hdr-nav a:hover::after { transform: none; } .hdr-tools button:hover { background: rgb(58 42 26 / .08); } }
+.hdr-tools { display: flex; align-items: center; gap: 2px; margin-left: auto; margin-right: -12px; }
+.hdr-tools button { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: inherit; transition: background-color .2s ease; }
+.hdr :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; border-radius: 12px; }
+.hdr-count { position: absolute; top: 4px; right: 3px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--g-ink); color: #f6f0e4; font: 600 10px/17px var(--font-sans); text-align: center; font-variant-numeric: tabular-nums; }
+.hdr-count[data-empty] { opacity: 0; }
+
+/* Over the two rooms with a dark wall the header reads light until the page moves. */
+.storefront-shell:has(.gp:not([data-arriving], [data-leaving]) :is([data-room="slate"], [data-room="garden"]):not([aria-hidden])) .hdr:not([data-float], [data-open]) { color: #fff; }
+@media (min-width: 1024px) { .storefront-shell:has(.gp:not([data-arriving], [data-leaving])) .hdr .hdr-tools { color: var(--g-ink); } }
+
+@media (min-width: 1024px) { .hdr-menu { display: none !important; } .hdr { --sheet: max(12px, calc(var(--side) - 34px)); } }
+@media (max-width: 1023px) { .hdr-nav { display: none; } }
+@media (max-width: 767px) { .hdr { --sheet: 8px; height: 64px; padding: 0 22px; } .hdr::before, .hdr::after { --r: 16px; } .hdr-mark { font-size: 15px; } .hdr-tools { margin-right: -10px; gap: 0; } }
+@media (prefers-reduced-motion: reduce) { .hdr, .hdr *, .hdr::before, .hdr::after { transition-duration: .01ms !important; } }

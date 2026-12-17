@@ -10,39 +10,84 @@ const readCart = page => page.evaluate(() => JSON.parse(sessionStorage.getItem('
 const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
 const path = page => new URL(page.url()).pathname;
 const bag = page => page.getByRole('dialog', { name: 'Shopping cart and checkout' });
+const lens = await browser.newPage();
+/** Whether two screenshots look the same. Graphics chips round the odd pixel by one step, which nobody can see. */
+const same = (a, b) => lens.evaluate(async shots => {
+  const [x, y] = await Promise.all(shots.map(async shot => { const image = new Image(); image.src = 'data:image/png;base64,' + shot; await image.decode(); const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }), ink = canvas.getContext('2d', { willReadFrequently: true }); ink.drawImage(image, 0, 0); return ink.getImageData(0, 0, image.width, image.height).data; }));
+  return x.length === y.length && x.every((value, i) => Math.abs(value - y[i]) <= 3);
+}, [a.toString('base64'), b.toString('base64')]);
 const show = async (page, selector) => { await page.evaluate(s => document.querySelector(s).scrollIntoView({ behavior: 'instant', block: 'center' }), selector); await page.waitForTimeout(500); };
 
+const SEEN = () => localStorage.setItem('bb_opening_seen', '1');
+
+/** The opening film: full screen, under four seconds, ends exactly on the hero, once per visitor, and never holds anyone. */
 async function checkHero(page, width) {
   await page.goto(base + '/');
-  await page.locator('.intro-hero.go').waitFor();
-  const at = fraction => page.locator('.intro-art').evaluate((art, time) => {
-    for (const animation of document.querySelector('.intro-hero').getAnimations({ subtree: true })) { animation.pause(); animation.currentTime = time; }
-    const rect = element => { const r = element.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width }; };
-    return { art: rect(art), box: rect(document.querySelector('.intro-boxbox')), boxOpacity: Number(getComputedStyle(document.querySelector('.ib-front')).opacity) };
-  }, 6400 * fraction);
-  const inBox = await at(.23), turning = await at(.48), hung = await at(.999);
-  assert.ok(inBox.art.top >= inBox.box.top && inBox.art.bottom <= inBox.box.bottom + 1, 'canvas starts inside the box');
-  assert.ok(turning.art.bottom < inBox.art.bottom - 40 && turning.art.width < hung.art.width * .9, 'canvas lifts and turns');
-  assert.ok(hung.boxOpacity === 0 && hung.art.bottom < inBox.art.bottom, 'box clears and canvas hangs');
-  await page.locator('.intro-hero').evaluate(hero => hero.getAnimations({ subtree: true }).forEach(a => a.play()));
-  await page.waitForFunction(() => !document.querySelector('.intro-hero').classList.contains('go'));
+  await page.locator('.film').waitFor();
+  const film = await page.evaluate(() => new Promise(done => {
+    const rect = e => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height }; };
+    const seen = { cover: rect(document.querySelector('.film')) }, start = performance.now();
+    const look = () => {
+      const art = document.querySelector('.film-art'), lid = document.querySelector('.film-lid-out');
+      if (!art) { seen.ms = performance.now() - start; done(seen); return; }
+      seen.last = rect(art); seen.hero ??= rect(document.querySelector('.intro-hero .intro-art')); seen.widest = Math.max(seen.widest ?? 0, seen.last.width);
+      if (lid) seen.narrowLid = Math.min(seen.narrowLid ?? 1e9, rect(lid).width);
+      requestAnimationFrame(look);
+    };
+    look();
+  }));
+  assert.ok(film.cover.width >= width && film.ms < 4300, 'fills the screen and is over in four seconds: ' + Math.round(film.ms));
+  for (const edge of ['top', 'left', 'right', 'bottom']) assert.ok(Math.abs(film.last[edge] - film.hero[edge]) < 1.5, 'the canvas lands on the hero: ' + JSON.stringify(film));
+  assert.ok(film.widest > film.hero.width * 1.1, 'the canvas comes towards the viewer before it hangs');
+  await page.waitForTimeout(900);
   const end = await page.evaluate(() => {
     const rect = selector => { const r = document.querySelector(selector).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width }; };
-    return { art: rect('.intro-art'), h1: rect('.intro-copy h1'), cta: rect('.hero-ctas'), header: rect('.bb-header-left'), opacity: getComputedStyle(document.querySelector('.intro-copy')).opacity, vh: innerHeight };
+    return { art: rect('.intro-art'), h1: rect('.intro-copy h1'), cta: rect('.hero-ctas'), header: rect('.hdr'), opacity: ['.intro-copy', '.hdr', '.promo-bar'].map(s => getComputedStyle(document.querySelector(s)).opacity).join(), vh: innerHeight };
   });
-  assert.equal(end.opacity, '1');
+  assert.equal(end.opacity, '1,1,1');
   assert.ok(end.art.top >= 36 && end.art.bottom < end.vh && end.h1.bottom < end.vh && end.cta.bottom <= end.vh, 'artwork, headline and buttons finish on screen ' + JSON.stringify(end));
   const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top + 2 || b.bottom <= a.top + 2;
   assert.ok(apart(end.art, end.h1) && apart(end.art, end.cta), 'headline and buttons never cover the artwork');
   if (width > 900) assert.ok(end.art.width >= width * .17, 'desktop artwork is prominent');
 
-  // The reveal must never hold the page.
-  await page.reload();
-  await page.locator('.intro-hero.go').waitFor();
-  await page.mouse.move(width / 2, 400);
-  await page.mouse.wheel(0, 500);
-  await page.waitForFunction(() => scrollY > 200, null, { timeout: 2500 });
-  assert.equal(await page.locator('.intro-hero.go').count(), 0);
+  await page.reload(); await page.locator('.hdr').waitFor(); await page.waitForTimeout(500);
+  assert.equal(await page.locator('.film').count(), 0, 'plays once per visitor');
+  for (const leave of [() => page.getByRole('button', { name: 'Skip' }).click(), () => page.keyboard.press('Escape'), () => page.mouse.wheel(0, 300)]) {
+    await page.goto(base + '/?intro=1'); await page.locator('.film').waitFor(); await page.mouse.move(width / 2, 400); await page.waitForTimeout(300);
+    await leave(); await page.locator('.film').waitFor({ state: 'detached', timeout: 1200 });
+  }
+}
+
+/** Shapes hang in their own rows, the header never changes the layout, and pages open and return without visible scrolling. */
+async function checkOrder(page, width) {
+  await page.goto(base + '/');
+  await page.locator('.art-row').first().waitFor();
+  const rows = await page.locator('.art-row').evaluateAll(list => list.map(row => ({ family: row.dataset.family, works: [...row.querySelectorAll('.art-card')].map(card => { const c = card.getBoundingClientRect(), a = card.querySelector('.wc').getBoundingClientRect(); return { top: Math.round(c.top), width: Math.round(a.width), ratio: a.width / a.height }; }) })));
+  for (const { family, works } of rows) {
+    for (const { ratio } of works) assert.ok(family === 'square' ? Math.abs(ratio - 1) < .06 : family === 'portrait' ? ratio < .9 : ratio > 1.1, family + ' ' + ratio);
+    const lines = Object.values(Object.groupBy(works, work => work.top));
+    if (width <= 700) for (const line of lines) assert.equal(line.length, 2, 'two works in every row on a phone');
+    assert.ok(Math.max(...works.map(w => w.width)) - Math.min(...works.map(w => w.width)) < 2, 'one size within a group');
+  }
+  assert.equal(await page.getByText(/^All \d+$/).count(), 0);
+  // Follow the page while it moves between addresses: each move may place it once, never glide.
+  await page.evaluate(() => { scrollTo({ top: 1400, behavior: 'instant' }); });
+  await page.waitForTimeout(700);
+  const from = await page.evaluate(() => Math.round(scrollY));
+  const follow = () => page.evaluate(() => { window.__ys = [Math.round(scrollY)]; const tick = () => { const y = Math.round(scrollY); if (y !== window.__ys.at(-1)) window.__ys.push(y); window.__tick = requestAnimationFrame(tick); }; tick(); });
+  const path = () => page.evaluate(() => { cancelAnimationFrame(window.__tick); return window.__ys; });
+  await follow();
+  await page.evaluate(() => document.querySelector('a[href="/shop"]').click());
+  await page.waitForFunction(() => location.pathname === '/shop'); await page.waitForTimeout(900);
+  let ys = await path(); assert.deepEqual([ys.length, ys.at(-1)], [2, 0], 'a new page opens at its top: ' + ys);
+  await follow(); await page.goBack(); await page.waitForFunction(() => location.pathname === '/'); await page.waitForTimeout(900);
+  ys = await path(); assert.ok(ys.length === 2 && Math.abs(ys.at(-1) - from) < 3, 'back returns in one step: ' + ys + ' from ' + from);
+  // The header floats after a scroll without moving anything below it.
+  const height = () => page.evaluate(() => document.documentElement.scrollHeight), float = () => page.locator('.hdr').evaluate(e => e.hasAttribute('data-float'));
+  assert.match(await page.locator('.hdr').evaluate(e => getComputedStyle(e, '::before').backdropFilter), /blur/, 'the built header really is frosted: the minifier drops the blur if a prefixed copy follows it');
+  assert.equal(await float(), true); const tall = await height();
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await page.waitForTimeout(600);
+  assert.equal(await float(), false); assert.equal(await height(), tall);
 }
 
 /** Opens an artwork, times the move, and leaves the product view open. */
@@ -140,9 +185,9 @@ async function checkViewer(page) {
   const at = () => page.locator('.gv-track').evaluate(t => { const p = t.scrollLeft / t.getBoundingClientRect().width, n = Math.round(p); return Math.abs(p - n) < .0015 ? n : p; });
   const pixels = async () => { const b = await gallery.boundingBox(); return page.screenshot({ clip: { x: b.x, y: b.y + 130, width: b.width, height: b.height - 130 } }); };
   let rest = await pixels();
-  for (let i = 0; i < 8; i++) { await page.waitForTimeout(400); const now = await pixels(); if (now.equals(rest)) break; rest = now; } // photographs may still be arriving
+  for (let i = 0; i < 8; i++) { await page.waitForTimeout(400); const now = await pixels(); if (await same(now, rest)) break; rest = now; } // photographs may still be arriving
   await page.waitForTimeout(900);
-  assert.ok(rest.equals(await pixels()), 'nothing moves until someone touches it');
+  assert.ok(await same(rest, await pixels()), 'nothing moves until someone touches it');
   assert.equal(await dots.count(), 6);
 
   // Buttons, keys and dragging all reach the next room and rest exactly on it.
@@ -165,14 +210,14 @@ async function checkViewer(page) {
   const turn = page.locator('.gv-turn'); await turn.waitFor();
   const before = await pixels(), tb = await turn.boundingBox(), tx = tb.x + tb.width / 2, ty = tb.y + tb.height / 2;
   await page.mouse.move(tx, ty); await page.mouse.down(); await page.mouse.move(tx + 110, ty + 10, { steps: 8 }); await page.waitForTimeout(300);
-  assert.ok(!before.equals(await pixels()), 'dragging turns it');
+  assert.ok(!await same(before, await pixels()), 'dragging turns it');
   assert.equal(await at(), 2, 'turning does not swipe the gallery');
   await page.waitForTimeout(200); await page.mouse.up(); await page.waitForTimeout(1800);
   await turn.focus();
   const views = [];
   for (let i = 0; i <= 12; i++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(800); views.push(await pixels()); }
-  assert.ok(views[0].equals(views[12]), 'twelve steps of 30 degrees make a full turn');
-  assert.ok(!views[0].equals(views[6]), 'half way round shows the back');
+  assert.ok(await same(views[0], views[12]), 'twelve steps of 30 degrees make a full turn');
+  assert.ok(!await same(views[0], views[6]), 'half way round shows the back');
   await dots.nth(5).click(); await page.waitForTimeout(1600);
   assert.equal(await at(), 5);
   assert.ok(await page.getByRole('button', { name: 'Next view' }).isDisabled());
@@ -273,6 +318,7 @@ try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await checkHero(page, width);
+    await checkOrder(page, width);
     const times = await checkGallery(page, width, Number(process.env.OPEN_LIMIT ?? 4000));
     if (width === 1280 || width === 390) await checkViewer(page);
     await checkShopPage(page);
@@ -284,6 +330,7 @@ try {
 
   // Touch: sideways moves between rooms or turns the canvas, up and down always scrolls the page.
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 });
+  await phone.addInitScript(SEEN);
   const page = await phone.newPage();
   await page.goto(base + '/');
   await show(page, '#gods .art-card-frame');
@@ -309,6 +356,11 @@ try {
   assert.equal(await page.locator('.gv-turn[data-turning]').count(), 1, 'sideways drag turns the canvas');
   await end();
   assert.ok(Math.abs(await place() - 2) < .01 && await scrolled() < 3);
+  // Past either side of the canvas, the same swipe changes the room instead.
+  for (const [from, to, next] of [[378, 180, 3], [60, 320, 2], [12, 210, 1], [320, 60, 2]]) {
+    await swipe({ x: from, y: 300 }, { x: to, y: 304 }); await end(); await page.waitForTimeout(1400);
+    assert.ok(Math.abs(await place() - next) < .01, 'from x ' + from + ' to room ' + next + ': ' + await place());
+  }
   await swipe({ x: 200, y: 420 }, { x: 204, y: 180 }); await end();
   await page.waitForTimeout(600);
   assert.ok(await scrolled() > 100, 'vertical drag over the canvas scrolls to the details');
@@ -327,6 +379,7 @@ try {
 
   // A slow phone still gets there in time.
   const slow = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  await slow.addInitScript(SEEN);
   const slowPage = await slow.newPage();
   await slowPage.goto(base + '/');
   await show(slowPage, '#gods .art-card-frame');
@@ -340,6 +393,7 @@ try {
 
   // Without WebGL the same page works with the flat artwork.
   const plain = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await plain.addInitScript(SEEN);
   await plain.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return /webgl/.test(type) ? null : get.call(this, type, ...rest); }; });
   await plain.goto(base + '/');
   await show(plain, '#gods .art-card-frame');
@@ -364,7 +418,7 @@ try {
 
   const calm = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   await calm.goto(base + '/');
-  assert.equal(await calm.locator('.intro-hero.go').count(), 0);
+  assert.equal(await calm.locator('.film').count(), 0);
   await show(calm, '#gods .art-card-frame');
   await calm.locator('#gods .art-card-frame').first().click();
   await calm.locator('.gp:not([data-arriving]) .product-add').first().waitFor({ timeout: 1500 });

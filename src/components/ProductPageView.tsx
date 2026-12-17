@@ -9,7 +9,8 @@ import { plainClick } from '../gallery/plainClick';
 import type { CanvasOrigin } from '../gallery/origin';
 import { ProductStage, type StageHandle } from '../gallery/ProductStage';
 import { estimatedDelivery } from '../utils/delivery';
-import { CanvasProductCard } from './CanvasProductCard';
+import { ArtGrid } from '../gallery/ArtGrid';
+import { pairs } from '../gallery/arrange';
 
 interface Props {
   product: Product; products: Product[]; wishlistIds: string[];
@@ -61,7 +62,7 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
   const offer = getActiveDiscountTier(variant.priceInr);
   const saved = wishlistIds.includes(product.id);
   const arrival = estimatedDelivery();
-  const related = products.filter(p => p.id !== product.id && p.status === 'active').sort((a, b) => Number(b.category === product.category) - Number(a.category === product.category)).slice(0, 4);
+  const related = pairs(products.filter(p => p.id !== product.id && p.status === 'active').sort((a, b) => Number(b.category === product.category) - Number(a.category === product.category)), 4);
   const themes = collectionsWith(product);
   const add = () => { if (variant.inStock) { onAddToCart(product.id, size, quantity); setAdded(true); } };
 
@@ -127,7 +128,7 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
       </section>
     </div>
     <div className="gp-more gp-reveal">
-      <section className="related-products" aria-labelledby="related-heading"><h2 id="related-heading">You may also like</h2><div className="catalog-grid">{related.map(p => <CanvasProductCard key={p.id} product={p} isWishlisted={wishlistIds.includes(p.id)} onToggleWishlist={onToggleWishlist} onOpenProduct={onSelectProduct}/>)}</div></section>
+      <section className="related-products" aria-labelledby="related-heading"><h2 id="related-heading">You may also like</h2><ArtGrid products={related} wishlistIds={wishlistIds} onToggleWishlist={onToggleWishlist} onOpenProduct={onSelectProduct} /></section>
       {themes.length > 0 && <nav className="theme-links" aria-label="Collections with this artwork">{themes.map(theme => <a key={theme.slug} href={'/collections/' + theme.slug}>{theme.name}</a>)}</nav>}
     </div>
     <div className="product-sticky-bar" data-on={barOn || undefined} inert={!barOn}>

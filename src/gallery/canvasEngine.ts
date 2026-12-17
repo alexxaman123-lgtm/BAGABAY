@@ -19,6 +19,7 @@ function sharedRenderer(): WebGLRenderer {
   if (!renderer) {
     renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
     renderer.setClearColor(0, 0);
+    renderer.debug.checkShaderErrors = false; // asking for errors makes the browser wait for every shader
   }
   return renderer;
 }
@@ -109,6 +110,23 @@ const shadowMaterial = () => new ShaderMaterial({
     }`,
 });
 
+/* Shared by every artwork and never thrown away, so each shader is compiled once per visit instead of once per product. */
+let surfaces: { canvas: MeshLambertMaterial; contact: ShaderMaterial; cast: ShaderMaterial; plane: PlaneGeometry } | null = null;
+const sharedSurfaces = () => surfaces ??= {
+  canvas: keepDetail(new MeshLambertMaterial({ transparent: true, /* drawn after the shadows, which are transparent too */ normalMap: weaveTexture(), normalScale: new Vector2(.22, .22) })),
+  contact: shadowMaterial(), cast: shadowMaterial(), plane: new PlaneGeometry(1, 1),
+};
+
+let spareRear: ReturnType<typeof makeRear> | null = null;
+/** Gets the graphics card ready while the page is idle, so the first canvas to be chosen lifts off without a pause. */
+export async function warm(): Promise<void> {
+  if (spareRear || renderer?.domElement.isConnected) return; // already warm, or on show right now
+  const host = document.createElement('div'), blank = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, RGBAFormat);
+  blank.colorSpace = SRGBColorSpace; blank.needsUpdate = true;
+  const stage = new CanvasStage(host, blank, 60, 90, () => {});
+  try { await stage.compile(); } finally { stage.dispose(); blank.dispose(); }
+}
+
 /** What the drawing surface covers. The vanishing point sits in the middle of `stage` even when the surface is larger. */
 export interface Frame { stage: { width: number; height: number }; surface: { width: number; height: number } }
 /** Most pixels drawn per frame. Enough for a full phone screen at three times density. */
@@ -117,12 +135,12 @@ const PIXEL_BUDGET = 5.6e6;
 export class CanvasStage {
   private scene = new Scene();
   private camera = new PerspectiveCamera();
-  private material = keepDetail(new MeshLambertMaterial({ transparent: true, /* drawn after the shadows, which are transparent too */ normalMap: weaveTexture(), normalScale: new Vector2(.22, .22) }));
+  private material = sharedSurfaces().canvas;
   private piece = new Group();
   private canvas: Mesh<RoundedBoxGeometry, MeshLambertMaterial>;
   private rear: ReturnType<typeof makeRear> | null = null;
-  private contact = new Mesh(new PlaneGeometry(1, 1), shadowMaterial());
-  private cast = new Mesh(this.contact.geometry, shadowMaterial());
+  private contact = new Mesh(sharedSurfaces().plane, sharedSurfaces().contact);
+  private cast = new Mesh(sharedSurfaces().plane, sharedSurfaces().cast);
   private light = new DirectionalLight(0xfffaf2, 1);
   private size = { width: 1, height: 1 };
   private frame: Frame = { stage: { width: 1, height: 1 }, surface: { width: 1, height: 1 } };
@@ -168,8 +186,12 @@ export class CanvasStage {
 
   private sharpen(share: number) {
     const { width, height } = this.frame.surface;
-    this.ratio = Math.max(1, Math.min(window.devicePixelRatio || 1, 3, Math.sqrt(PIXEL_BUDGET / (width * height))) * share);
-    this.gl.setPixelRatio(this.ratio);
+    const ratio = Math.max(1, Math.min(window.devicePixelRatio || 1, 3, Math.sqrt(PIXEL_BUDGET / (width * height))) * share);
+    this.ratio = ratio;
+    // Setting a size, even the same one, rebuilds the whole drawing buffer.
+    const wide = Math.floor(width * ratio), high = Math.floor(height * ratio), surface = this.gl.domElement;
+    if (surface.width === wide && surface.height === high && this.gl.getPixelRatio() === ratio) return;
+    this.gl.setPixelRatio(ratio);
     this.gl.setSize(width, height, false);
   }
 
@@ -182,6 +204,7 @@ export class CanvasStage {
     this.setWeave(width, height);
     this.dropRear();
   }
+  private addRear() { this.rear = makeRear(this.size.width, this.size.height, CANVAS_DEPTH_CM, weaveTexture()); this.piece.add(this.rear.group); }
   private dropRear() { if (this.rear) { this.piece.remove(this.rear.group); this.rear.dispose(); this.rear = null; } }
 
   /** The 4-thread tile covers 1.6 cm, so the weave keeps its real-world scale at every canvas size. */
@@ -194,7 +217,7 @@ export class CanvasStage {
     const resize = currentHeight / this.size.height, scale = pose.scale * resize;
     const yaw = pose.yaw * radians, pitch = pose.pitch * radians, thick = CANVAS_DEPTH_CM * pose.scale;
     const w = this.size.width * scale, h = this.size.height * scale;
-    if (!this.rear && Math.cos(yaw) < .45) { this.rear = makeRear(this.size.width, this.size.height, CANVAS_DEPTH_CM, weaveTexture()); this.piece.add(this.rear.group); }
+    if (!this.rear && Math.cos(yaw) < .45) this.addRear();
     if (this.rear) this.rear.group.visible = Math.cos(yaw) < .45;
     this.material.normalScale.setScalar(.22 + .3 * close);
     // Turning swings the edges back, so the canvas comes off the wall by as much as it needs to clear it.
@@ -230,14 +253,21 @@ export class CanvasStage {
     if (average > 26 && this.ratio > 1) { this.moving = Math.max(.4, this.moving * .65); this.sharpen(this.moving); }
   }
 
-  /** Frees everything that belongs to this artwork; the renderer itself is kept for the next one. */
+  /** Compiles everything a product page draws, including the back, off to one side. */
+  async compile() {
+    this.addRear();
+    await this.gl.compileAsync(this.scene, this.camera);
+    // Its materials stay, so the first turn to the back finds its shaders ready.
+    this.piece.remove(this.rear!.group); spareRear = this.rear; this.rear = null;
+  }
+
+  /** Frees everything that belongs to this artwork; the renderer, its shaders and materials are kept for the next one. */
   dispose() {
     this.gl.domElement.removeEventListener('webglcontextlost', this.lost);
     if (this.gl.domElement.parentElement === this.host) this.gl.domElement.remove();
     this.dropRear();
-    this.canvas.geometry.dispose(); this.material.dispose();
-    this.contact.geometry.dispose(); this.contact.material.dispose(); this.cast.material.dispose();
+    this.canvas.geometry.dispose();
     this.light.dispose();
-    if (this.gl.getContext().isContextLost()) { renderer = null; textures.clear(); weave = null; }
+    if (this.gl.getContext().isContextLost()) { renderer = null; textures.clear(); weave = null; surfaces = null; spareRear = null; }
   }
 }

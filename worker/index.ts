@@ -127,6 +127,9 @@ async function dashboard(env: Env): Promise<Response> {
   const customerOrders = orders.filter((order) => !order.isTest);
   const notifications = await db.prepare('SELECT payload, is_read FROM notifications ORDER BY created_at DESC LIMIT 30')
     .all<{ payload: string; is_read: number }>();
+  // Checkouts without a confirmed payment, read-only. Who the shopper was stays out of it: no order exists yet.
+  const open = await db.prepare("SELECT id, mode, state, razorpay_order_id, created_at, order_payload FROM payment_checkouts WHERE state != 'paid' ORDER BY created_at DESC LIMIT 200")
+    .all<{ id: string; mode: string; state: string; razorpay_order_id: string | null; created_at: string; order_payload: string }>();
   const unread = await db.prepare('SELECT COUNT(*) AS count FROM notifications WHERE is_read = 0').first<{ count: number }>();
   return json({
     metrics: {
@@ -140,6 +143,11 @@ async function dashboard(env: Env): Promise<Response> {
     },
     products, orders, customers: aggregateCustomersFromOrders(customerOrders), qikink: qikinkSummary(env),
     paymentsLive: checkoutStatus(env).enabled && checkoutStatus(env).mode === 'live',
+    openPayments: open.results.map((row) => {
+      const draft = JSON.parse(row.order_payload) as Order;
+      return { id: row.id, orderNumber: draft.orderNumber, createdAt: row.created_at, state: row.state, live: row.mode === 'live', totalInr: draft.totalInr, razorpayOrderId: row.razorpay_order_id,
+        items: draft.items.map(({ title, size, quantity, imageUrl }) => ({ title, size, quantity, imageUrl })) };
+    }),
     notifications: notifications.results.map((row) => ({ ...JSON.parse(row.payload) as AdminNotification, read: Boolean(row.is_read) })),
   });
 }

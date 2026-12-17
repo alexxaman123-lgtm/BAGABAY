@@ -13,17 +13,22 @@ interface BestsellerCylinderProps {
   products: Product[];
   onOpenProduct: (product: Product) => void;
   onViewAll: () => void;
+  /** Holds still while a product is open in front of it, so its canvas has the same place to return to. */
+  paused?: boolean;
 }
+
+/** Where the drum was left, for a visitor who comes back to it. */
+let restingAngle = 12;
 
 type Gesture = { id: number; x: number; y: number; lastX: number; lastTime: number; dragged: boolean; target: HTMLElement };
 
-export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduct, onViewAll }: BestsellerCylinderProps) {
+export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduct, onViewAll, paused = false }: BestsellerCylinderProps) {
   const featured = products.slice(0, 6);
   const stage = useRef<HTMLDivElement>(null);
   const rotor = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const suppressClickUntil = useRef(0);
-  const motion = useRef({ angle: 12, velocity: 0, resumeAt: 0, focused: false, hovered: false });
+  const motion = useRef({ angle: restingAngle, velocity: 0, resumeAt: 0, focused: false, hovered: false, paused });
   const wake = useRef<() => void>(() => {});
   const count = featured.length;
   const loop = count > 1 ? [...featured, ...featured] : featured;
@@ -31,6 +36,7 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
 
   const paint = () => {
     if (!rotor.current) return;
+    restingAngle = motion.current.angle;
     rotor.current.style.transform = `rotateY(${motion.current.angle}deg)`;
     Array.from(rotor.current.children).forEach((element, index) => {
       const angle = normalizeAngle(motion.current.angle + index * 360 / slots);
@@ -62,7 +68,7 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
     let frame = 0;
     let previous = 0;
     let visible = false;
-    const canAnimate = () => visible && !document.hidden && !preference.matches && !motion.current.hovered && !motion.current.focused && !gesture.current;
+    const canAnimate = () => visible && !document.hidden && !preference.matches && !motion.current.paused && !motion.current.hovered && !motion.current.focused && !gesture.current;
     const tick = (now: number) => {
       frame = 0;
       if (!canAnimate()) { previous = 0; return; }
@@ -98,6 +104,12 @@ export function BestsellerCylinder({ id, title, allLabel, products, onOpenProduc
       wake.current = () => {};
     };
   }, [count]);
+
+  useEffect(() => {
+    motion.current.paused = paused;
+    if (!paused) motion.current.resumeAt = performance.now() + 900;
+    wake.current();
+  }, [paused]);
 
   if (!count) return null;
 

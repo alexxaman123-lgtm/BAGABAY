@@ -55,16 +55,22 @@ export function hangIn(room: Room, stage: Region, height: number, reference: num
   return { image: { left, top, ...image }, pose: still(left + room.x * image.width, top + y * scale, scale) };
 }
 
-/** The canvas alone, sized so the artwork is never enlarged far past the pixels it has. */
+/** The largest the canvas is shown alone, so the artwork is never enlarged far past the pixels it has. */
+const alone = (stage: Region, width: number, height: number, sourcePixels: number, density: number) =>
+  Math.min(stage.width * .6 / width, (stage.height - INSET.top - INSET.bottom) * .78 / height, sourcePixels * 1.3 / density / Math.max(width, height));
+
+/** The canvas alone, to be turned by hand. Edge-on its near side stands closest to the viewer and looks tallest, and even then it clears the words above it. */
 export function turnView(stage: Region, width: number, height: number, sourcePixels: number, density: number): Pose {
-  const free = stage.height - INSET.top - INSET.bottom, sharp = sourcePixels * 1.3 / density / Math.max(width, height);
-  const scale = Math.min(stage.width * .6 / width, free * .78 / height, sharp);
-  return { ...still(stage.width / 2, INSET.top + free / 2, scale), yaw: -32, pitch: 5, lift: 60, shadow: .5 };
+  const top = stage.height < 600 ? 120 : 146, room = stage.height - 8 - top, lift = 60;
+  const away = Math.max(stage.width, stage.height) * 1.5, reach = width / height + .06; // how far the near side comes forward, per unit of height
+  const tallest = room * (away - lift) / (away + room * reach), scale = Math.min(alone(stage, width, height, sourcePixels, density), tallest / height);
+  const nearer = away / (away - lift - height * scale * reach), middle = stage.height / 2;
+  return { ...still(stage.width / 2, middle + (top + room / 2 - middle) / nearer, scale), yaw: -32, pitch: 5, lift, shadow: .5 };
 }
 
 /** Close to the upper left corner, turned to show the wrapped side. */
 export function detailView(stage: Region, width: number, height: number, sourcePixels: number, density: number): Pose {
-  const near = turnView(stage, width, height, sourcePixels, density).scale;
+  const near = alone(stage, width, height, sourcePixels, density);
   const scale = Math.max(near * 1.25, Math.min(Math.max(stage.width * .95 / width, stage.height * .95 / height), near * 1.85));
   const yaw = 40, half = width / 2 * scale * Math.cos(yaw * Math.PI / 180);
   return { ...still(stage.width * .36 + half, INSET.top + stage.height * .13 + height / 2 * scale, scale), yaw, pitch: 9, lift: 70, shadow: .5 };

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Upload, X } from 'lucide-react';
+import { Upload } from 'lucide-react';
+import { Sheet, Thumb } from '../admin/ui';
 import type { CanvasFamily, Product, ZodiacCategory } from '../types/commerce';
 import { makeCanvasVariants } from '../catalog/canvasOptions';
 import { PRINT_SIZE_SPECS } from '../utils/commerceRules';
-import { ArtworkImage } from './ArtworkImage';
 
+/** Mounted while it is open. */
 interface AdminProductModalProps {
-  open: boolean;
   editingProduct: Product | null;
   token: string;
   onClose: () => void;
@@ -30,7 +30,6 @@ function editVariants(variants: Product['variants']) {
 }
 
 export function AdminProductModal({
-  open,
   editingProduct,
   token,
   onClose,
@@ -53,8 +52,8 @@ export function AdminProductModal({
   const [saving, setSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Once only: the dashboard reloads every few seconds and must not undo what is being typed.
   useEffect(() => {
-    if (!open) return;
     setError(null);
     if (editingProduct) {
       setTitle(editingProduct.title);
@@ -83,9 +82,8 @@ export function AdminProductModal({
       setFamily('portrait');
       setVariants(editVariants(makeCanvasVariants('portrait')));
     }
-  }, [open, editingProduct]);
+  }, []);
 
-  if (!open) return null;
   const canvasVariants = family ? makeCanvasVariants(family) : undefined;
   const specs = canvasVariants ?? PRINT_SIZE_SPECS;
 
@@ -163,6 +161,7 @@ export function AdminProductModal({
           isHotSelling,
           imageUrl,
           description,
+          paperSpec: editingProduct?.paperSpec, // not editable here; left out, the server would replace it
           canvasFamily: family,
           variants,
         }),
@@ -182,320 +181,44 @@ export function AdminProductModal({
     }
   };
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 overflow-y-auto"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="product-modal-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="w-full max-w-2xl bg-white text-neutral-950 rounded-2xl border border-neutral-200 shadow-2xl overflow-hidden my-auto">
-        <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
-          <h2 id="product-modal-title" className="font-display text-lg font-extrabold">
-            {editingProduct ? `Edit Artwork — ${editingProduct.title}` : 'Add New Sacred Artwork'}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close artwork form"
-            className="w-8 h-8 rounded-lg border border-neutral-200 flex items-center justify-center hover:bg-neutral-50"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+  const field = (id: string, label: string, value: string, set: (value: string) => void, required = false, hint?: string) => <label className="adm-field" htmlFor={id}><span>{label}</span><input id={id} type="text" required={required} value={value} onChange={event => set(event.target.value)} placeholder={hint} /></label>;
+  const tick = (label: string, value: boolean, set: (value: boolean) => void) => <label className="adm-tick"><input type="checkbox" checked={value} onChange={event => set(event.target.checked)} />{label}</label>;
+  const change = (size: string, next: Partial<(typeof variants)[string]>) => setVariants(prev => ({ ...prev, [size]: { ...prev[size], ...next } }));
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
-          {error && (
-            <div role="alert" className="px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700">
-              {error}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="prod-title" className="block text-xs font-semibold text-neutral-700 mb-1">
-                Artwork Title
-              </label>
-              <input
-                id="prod-title"
-                type="text"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Siddhi Vinayak Ganesha"
-                className="w-full h-10 px-3 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:border-[#BC1E22]"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="prod-zodiac" className="block text-xs font-semibold text-neutral-700 mb-1">
-                Deity / Zodiac / Sacred Motif
-              </label>
-              <input
-                id="prod-zodiac"
-                type="text"
-                required
-                value={zodiacSign}
-                onChange={(e) => setZodiacSign(e.target.value)}
-                placeholder="e.g. Ganesha, Navagraha, Shri Yantra"
-                className="w-full h-10 px-3 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:border-[#BC1E22]"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="sm:col-span-2">
-              <label htmlFor="prod-subtitle" className="block text-xs font-semibold text-neutral-700 mb-1">
-                Short Subtitle
-              </label>
-              <input
-                id="prod-subtitle"
-                type="text"
-                value={subtitle}
-                onChange={(e) => setSubtitle(e.target.value)}
-                placeholder="Temple Edition Gold-Leaf Wall Print"
-                className="w-full h-10 px-3 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:border-[#BC1E22]"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="prod-category" className="block text-xs font-semibold text-neutral-700 mb-1">
-                Collection
-              </label>
-              <select
-                id="prod-category"
-                value={category}
-                onChange={(e) => setCategory(e.target.value as ZodiacCategory)}
-                className="w-full h-10 px-3 rounded-lg border border-neutral-300 text-sm bg-white focus:outline-none focus:border-[#BC1E22]"
-              >
-                {CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Design / Mockup Upload + Preview */}
-          <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-3">
-            <div className="flex flex-col sm:flex-row gap-4 items-start">
-              <div className="w-24 aspect-[3/4] rounded-lg overflow-hidden border border-neutral-200 bg-white shrink-0">
-                <ArtworkImage
-                  src={imageUrl}
-                  alt={title || 'Artwork preview'}
-                  category={category}
-                />
-              </div>
-              <div className="flex-1 min-w-0 space-y-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    ref={fileInputRef}
-                    id="prod-file-upload"
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={handleFileUpload}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    disabled={uploading}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="h-9 px-3.5 rounded-lg bg-[#141210] hover:bg-neutral-800 disabled:opacity-60 text-[#FFD426] text-xs font-bold inline-flex items-center gap-1.5"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{uploading ? 'Uploading...' : 'Upload Product Image or Mockup'}</span>
-                  </button>
-                  <span className="text-[11px] text-neutral-500">
-                    PNG, JPG, or WEBP up to 6 MB. Anyone with the image link can view it.
-                  </span>
-                </div>
-
-                <div>
-                  <label htmlFor="prod-image" className="block text-[11px] font-semibold text-neutral-600 mb-1">
-                    Image Path or HTTPS URL
-                  </label>
-                  <input
-                    id="prod-image"
-                    type="text"
-                    required
-                    value={imageUrl}
-                    onChange={(e) => setImageUrl(e.target.value)}
-                    className="w-full h-9 px-3 rounded-lg bg-white border border-neutral-300 text-xs font-mono focus:outline-none focus:border-[#BC1E22]"
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-neutral-500 mr-1">Or use design slot:</span>
-                  {STUDIO_SLOT_PRESETS.map((preset) => (
-                    <button
-                      key={preset.url}
-                      type="button"
-                      onClick={() => setImageUrl(preset.url)}
-                      className={`px-2.5 py-1 rounded-md text-xs border transition-colors ${
-                        imageUrl === preset.url
-                          ? 'bg-[#141210] text-[#FFD426] border-[#141210]'
-                          : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-100'
-                      }`}
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
+  return <Sheet kind="form" title={editingProduct ? 'Edit ' + editingProduct.title : 'Add an artwork'} onClose={onClose} busy={saving}>
+    <form onSubmit={handleSubmit} className="adm-product">
+      <div className="adm-sheet-body">
+        {error && <p className="adm-notice" data-bad role="alert">{error}</p>}
+        <div className="adm-product-top">
+          <Thumb src={imageUrl} size={148} />
           <div>
-            <label htmlFor="prod-desc" className="block text-xs font-semibold text-neutral-700 mb-1">
-              Description
-            </label>
-            <textarea
-              id="prod-desc"
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Auspicious meaning and story behind this exclusive BagaBay artwork..."
-              className="w-full p-3 rounded-lg border border-neutral-300 text-sm focus:outline-none focus:border-[#BC1E22]"
-            />
+            <label className="adm-field" htmlFor="prod-image"><span>Image address</span><input id="prod-image" type="text" required value={imageUrl} onChange={event => setImageUrl(event.target.value)} /></label>
+            <input ref={fileInputRef} id="prod-file-upload" type="file" accept="image/png,image/jpeg,image/webp" onChange={handleFileUpload} hidden />
+            <p className="adm-upload"><button type="button" className="adm-button" disabled={uploading} onClick={() => fileInputRef.current?.click()}><Upload size={16} aria-hidden="true" />{uploading ? 'Uploading' : 'Upload image'}</button>
+              <label className="adm-select"><span className="sr-only">Use a placeholder instead</span><select value={STUDIO_SLOT_PRESETS.some(preset => preset.url === imageUrl) ? imageUrl : ''} onChange={event => event.target.value && setImageUrl(event.target.value)}><option value="">Or use a placeholder</option>{STUDIO_SLOT_PRESETS.map(preset => <option key={preset.url} value={preset.url}>{preset.label}</option>)}</select></label></p>
+            <p className="adm-note">PNG, JPG or WEBP, up to 6 MB. Anyone with the address can see the image.</p>
           </div>
-
-          {!editingProduct && <label>Artwork shape <select value={family} onChange={e => {
-            const next = e.target.value as CanvasFamily;
-            setFamily(next);
-            setVariants(editVariants(makeCanvasVariants(next)));
-          }}><option value="portrait">Portrait</option><option value="landscape">Landscape</option><option value="square">Square</option></select></label>}
-          <div className="border-t border-neutral-200 pt-4">
-            <h3 className="text-xs font-bold text-neutral-900 mb-3">
-              Print Size Pricing (INR) & Fulfillment SKU Mapping
-            </h3>
-            <div className="space-y-2.5">
-              {Object.keys(variants).map((sizeKey) => (
-                <div
-                  key={sizeKey}
-                  className="grid grid-cols-12 gap-3 items-center bg-neutral-50 p-3 rounded-xl border border-neutral-200"
-                >
-                  <div className="col-span-3">
-                    <p className="text-sm font-bold text-neutral-900">{(editingProduct?.variants[sizeKey] ?? specs[sizeKey]).label}</p>
-                    <p className="text-[11px] font-mono text-neutral-500">
-                      {(editingProduct?.variants[sizeKey] ?? specs[sizeKey]).dimensionsCm}
-                    </p>
-                  </div>
-                  <div className="col-span-4">
-                    <label htmlFor={`price-${sizeKey}`} className="block text-[11px] text-neutral-600 mb-0.5">
-                      Price (₹, delivery included)
-                    </label>
-                    <input
-                      id={`price-${sizeKey}`}
-                      type="number"
-                      min={1}
-                      max={99999}
-                      required
-                      value={variants[sizeKey].priceInr}
-                      onChange={(e) =>
-                        setVariants((prev) => ({
-                          ...prev,
-                          [sizeKey]: { ...prev[sizeKey], priceInr: e.target.value },
-                        }))
-                      }
-                      className="w-full h-9 px-2.5 rounded-lg bg-white border border-neutral-300 text-sm font-mono tabular-nums"
-                    />
-                  </div>
-                  <div className="col-span-5">
-                    <label htmlFor={`sku-${sizeKey}`} className="block text-[11px] text-neutral-600 mb-0.5">
-                      {canvasVariants?.[sizeKey]?.fulfillmentProvider === 'supplier' ? 'Canvas supplier' : 'Fulfillment SKU'}
-                    </label>
-                    <input
-                      id={`sku-${sizeKey}`}
-                      disabled={canvasVariants?.[sizeKey]?.fulfillmentProvider === 'supplier'}
-                      placeholder={canvasVariants?.[sizeKey]?.fulfillmentProvider === 'supplier' ? 'Manual fulfillment' : 'Qikink Store SKU'}
-                      type="text"
-                      value={variants[sizeKey].qikinkSku}
-                      onChange={(e) =>
-                        setVariants((prev) => ({
-                          ...prev,
-                          [sizeKey]: { ...prev[sizeKey], qikinkSku: e.target.value, inStock: prev[sizeKey].qikinkSku ? prev[sizeKey].inStock : true },
-                        }))
-                      }
-                      className="w-full h-9 px-2.5 rounded-lg bg-white border border-neutral-300 text-xs font-mono"
-                    />
-                    <label><input type="checkbox" checked={variants[sizeKey].inStock} onChange={e => setVariants(prev => ({ ...prev, [sizeKey]: { ...prev[sizeKey], inStock: e.target.checked } }))}/> In stock</label>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-neutral-200">
-            <div className="flex flex-wrap items-center gap-4">
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={isBestSeller}
-                  onChange={(e) => setIsBestSeller(e.target.checked)}
-                  className="rounded border-neutral-300"
-                />
-                Best Seller
-              </label>
-
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={isHotSelling}
-                  onChange={(e) => setIsHotSelling(e.target.checked)}
-                  className="rounded border-neutral-300"
-                />
-                Hot Selling
-              </label>
-
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-neutral-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={isInHouseExclusive}
-                  onChange={(e) => setIsInHouseExclusive(e.target.checked)}
-                  className="rounded border-neutral-300"
-                />
-                In-House Exclusive
-              </label>
-
-              <div className="inline-flex items-center gap-2 text-xs">
-                <label htmlFor="prod-status" className="font-medium text-neutral-700">
-                  Visibility:
-                </label>
-                <select
-                  id="prod-status"
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as 'active' | 'draft')}
-                  className="h-8 px-2 rounded-lg border border-neutral-300 bg-white text-xs font-medium"
-                >
-                  <option value="active">Active on Store</option>
-                  <option value="draft">Draft (Hidden)</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={onClose}
-                className="h-10 px-4 rounded-xl border border-neutral-300 text-xs font-semibold text-neutral-700 hover:bg-neutral-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving || uploading}
-                className="h-10 px-5 rounded-xl bg-[#BC1E22] hover:bg-[#9C161A] disabled:opacity-60 text-white text-xs font-bold"
-              >
-                {saving ? 'Saving...' : editingProduct ? 'Save Changes' : 'Publish Artwork'}
-              </button>
-            </div>
-          </div>
-        </form>
+        </div>
+        <div className="adm-pair">{field('prod-title', 'Title', title, setTitle, true)}{field('prod-zodiac', 'Deity, sign or subject', zodiacSign, setZodiacSign, true)}</div>
+        <div className="adm-pair">{field('prod-subtitle', 'Subtitle', subtitle, setSubtitle)}
+          <label className="adm-field" htmlFor="prod-category"><span>Category</span><select id="prod-category" value={category} onChange={event => setCategory(event.target.value as ZodiacCategory)}>{CATEGORIES.map(name => <option key={name} value={name}>{name}</option>)}</select></label></div>
+        <label className="adm-field" htmlFor="prod-desc"><span>Description</span><textarea id="prod-desc" rows={4} value={description} onChange={event => setDescription(event.target.value)} /></label>
+        <div className="adm-pair">
+          <label className="adm-field" htmlFor="prod-status"><span>Visibility</span><select id="prod-status" value={status} onChange={event => setStatus(event.target.value as 'active' | 'draft')}><option value="active">On sale</option><option value="draft">Draft, hidden from the store</option></select></label>
+          {!editingProduct && <label className="adm-field" htmlFor="prod-shape"><span>Shape</span><select id="prod-shape" value={family} onChange={event => { const next = event.target.value as CanvasFamily; setFamily(next); setVariants(editVariants(makeCanvasVariants(next))); }}><option value="portrait">Portrait</option><option value="landscape">Landscape</option><option value="square">Square</option></select></label>}
+        </div>
+        <div className="adm-ticks">{tick('Bestseller', isBestSeller, setIsBestSeller)}{tick('Hot selling', isHotSelling, setIsHotSelling)}{tick('In-house exclusive', isInHouseExclusive, setIsInHouseExclusive)}</div>
+        <h3>Sizes, prices and product codes</h3>
+        <p className="adm-note">Prices are in rupees and include delivery. A saved price is live in the store straight away.</p>
+        <ul className="adm-sizes">{Object.keys(variants).map(size => {
+          const spec = editingProduct?.variants[size] ?? specs[size], supplier = canvasVariants?.[size]?.fulfillmentProvider === 'supplier', value = variants[size];
+          return <li key={size}><span><b>{spec.label}</b><small>{spec.dimensionsCm}</small></span>
+            <label className="adm-field" htmlFor={'price-' + size}><span>Price (₹)</span><input id={'price-' + size} type="number" min={1} max={99999} required value={value.priceInr} onChange={event => change(size, { priceInr: event.target.value })} /></label>
+            <label className="adm-field" htmlFor={'sku-' + size}><span>{supplier ? 'Canvas supplier' : 'Qikink SKU'}</span><input id={'sku-' + size} type="text" disabled={supplier} placeholder={supplier ? 'Arranged by hand' : ''} value={value.qikinkSku} onChange={event => change(size, { qikinkSku: event.target.value, inStock: value.qikinkSku ? value.inStock : true })} /></label>
+            {tick('In stock', value.inStock, inStock => change(size, { inStock }))}</li>;
+        })}</ul>
       </div>
-    </div>
-  );
+      <footer className="adm-sheet-end"><button type="button" className="adm-button" disabled={saving} onClick={onClose}>Cancel</button><button type="submit" className="adm-button adm-primary" disabled={saving || uploading}>{saving ? 'Saving' : editingProduct ? 'Save changes' : 'Add artwork'}</button></footer>
+    </form>
+  </Sheet>;
 }

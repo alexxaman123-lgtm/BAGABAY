@@ -12,8 +12,8 @@ export interface Pose {
   shadow: number;
 }
 
-/** Seconds. Opening: 2.4 s of movement, details from 2.1 s, finished by 2.95 s. */
-export const TIMING = { flight: 2.4, details: 2.1, reveal: .5, stagger: .05, close: 1.25, resize: .9, slide: .95 } as const;
+/** Seconds. Opening: 2.3 s of movement, the room around the canvas from 1 s, details from 2.1 s, finished by 2.95 s. */
+export const TIMING = { flight: 2.3, details: 2.1, reveal: .5, stagger: .05, close: 1.25, resize: .9, slide: .95 } as const;
 
 /** The canvas turns all the way round by hand; tilting stays gentle. */
 export const TILT = 24;

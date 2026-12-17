@@ -4,12 +4,12 @@ import { findBySlug } from '../catalog/editorial';
 import { collectionPath, COLLECTIONS, publishedCollections, worksIn, type Collection } from '../data/collections';
 import { ARTICLES, articlePath, findArticle, JOURNAL, type Article } from '../data/journal';
 import type { ArticleText, Block } from '../data/journalArticles';
-import { CanvasProductCard } from './CanvasProductCard';
+import { ArtGrid } from '../gallery/ArtGrid';
 
 /** What a page inside the storefront can do with products. */
 export interface ShopActions { products: Product[]; wishlistIds: string[]; toggleWishlist: (id: string) => void; openProduct: (product: Product) => void }
 
-const Grid = ({ works, shop }: { works: Product[]; shop: ShopActions }) => <div className="catalog-grid">{works.map(p => <CanvasProductCard key={p.id} product={p} isWishlisted={shop.wishlistIds.includes(p.id)} onToggleWishlist={shop.toggleWishlist} onOpenProduct={shop.openProduct} />)}</div>;
+const Grid = ({ works, shop }: { works: Product[]; shop: ShopActions }) => <ArtGrid products={works} wishlistIds={shop.wishlistIds} onToggleWishlist={shop.toggleWishlist} onOpenProduct={shop.openProduct} />;
 
 const Breadcrumb = ({ steps, here }: { steps: [string, string][]; here: string }) => <nav className="page-breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a>{steps.map(([name, path]) => <Fragment key={path}><span aria-hidden="true">/</span><a href={path}>{name}</a></Fragment>)}<span aria-hidden="true">/</span><span aria-current="page">{here}</span></nav>;
 

@@ -105,12 +105,24 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
     slides.forEach((slide, i) => {
       const element = track.current!.children[i] as HTMLElement | undefined;
       if (!element || slide.kind !== 'room') return;
-      const { image, pose } = hangIn(slide, box, s.height, fullHeight()), photo = element.querySelector<HTMLElement>('.gv-room'), flat = element.querySelector<HTMLElement>('.gv-flat');
-      if (photo) Object.assign(photo.style, { left: `${image.left}px`, top: `${image.top}px`, width: `${image.width}px`, height: `${image.height}px` });
+      const { image, pose } = hangIn(slide, box, s.height, fullHeight()), flat = element.querySelector<HTMLElement>('.gv-flat');
+      element.querySelectorAll<HTMLElement>('.gv-room').forEach(photo => Object.assign(photo.style, { left: `${image.left}px`, top: `${image.top}px`, width: `${image.width}px`, height: `${image.height}px` }));
+      const near = element.querySelector<HTMLElement>('.gv-near');
+      if (near) { // the wall right around the canvas, which is lit before the rest of the room
+        const full = fullHeight() * pose.scale, at = `${(pose.x - image.left).toFixed(0)}px ${(pose.y - image.top - full * .06).toFixed(0)}px`;
+        near.style.maskImage = near.style.webkitMaskImage = `radial-gradient(ellipse ${(full * 1.5).toFixed(0)}px ${(full * .7).toFixed(0)}px at ${at}, #000, #000b 45%, #0004 75%, transparent)`;
+      }
       if (flat) Object.assign(flat.style, { left: `${pose.x}px`, top: `${pose.y}px`, width: `${s.width * pose.scale}px`, height: `${s.height * pose.scale}px` });
     });
+    // Only the canvas itself turns under a finger. Everything around it, and at least 14% at each side, swipes to the next room.
+    const hand = track.current.querySelector<HTMLElement>('.gv-turn');
+    if (hand) {
+      const full = printedSize(ratio.current, reference.width, reference.height), pose = turnView(box, full.width, full.height, pixels.current, Math.min(window.devicePixelRatio || 1, 3));
+      const width = Math.min(full.width * pose.scale + 16, box.width * .72), height = Math.min(full.height * pose.scale + 24, box.height);
+      Object.assign(hand.style, { left: `${pose.x - width / 2}px`, top: `${pose.y - height / 2}px`, width: `${width}px`, height: `${height}px` });
+    }
     if (layer.current && engine.current) engine.current.resize({ stage: box, surface: { width: layer.current.clientWidth, height: layer.current.clientHeight } });
-  }, [slides, stageBox, fullHeight]);
+  }, [slides, stageBox, fullHeight, reference.width, reference.height]);
 
   const startPose = useCallback((opening = false): Pose | null => {
     const box = origin && (measureOrigin(origin) ?? (opening ? origin.start : null));
@@ -123,10 +135,11 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
   useLayoutEffect(() => {
     let cancelled = false;
     const page = pageOf(layer.current!), wall = page.querySelector('.gp-wall'), details = page.querySelectorAll('.gp-reveal'), rooms = region.current!;
+    const near = rooms.querySelector('.gv-near'), whole = rooms.querySelector<HTMLImageElement>('.gv-whole');
     const arriving = Boolean(origin && arrive) && !calm();
-    if (arriving) { gsap.set([rooms, ...(arrive === 'open' ? [wall] : [])], { opacity: 0 }); gsap.set(details, { autoAlpha: 0, y: 14 }); page.setAttribute('data-arriving', ''); }
-    const settle = () => { page.removeAttribute('data-arriving'); flight.current = null; state.current.flying = 1; layout(); paint(); setSettled(true); };
-    const show = () => { if (!arriving) return; gsap.to([wall, rooms], { opacity: 1, duration: .35, clearProps: 'opacity' }); gsap.to(details, { autoAlpha: 1, y: 0, duration: .4, stagger: .03, clearProps: 'all' }); settle(); };
+    if (arriving) { gsap.set([near, whole, ...(arrive === 'open' ? [wall] : [])], { opacity: 0 }); gsap.set(details, { autoAlpha: 0, y: 14 }); page.setAttribute('data-arriving', ''); }
+    const settle = () => { page.removeAttribute('data-arriving'); gsap.set([near, whole], { clearProps: 'opacity' }); flight.current = null; state.current.flying = 1; layout(); paint(); setSettled(true); };
+    const show = () => { if (!arriving) return; gsap.to([wall, whole], { opacity: 1, duration: .35, clearProps: 'opacity' }); gsap.to(details, { autoAlpha: 1, y: 0, duration: .4, stagger: .03, clearProps: 'all' }); settle(); };
     layout();
 
     void (async () => {
@@ -154,8 +167,10 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
         origin.element.style.visibility = 'hidden';
         flight.current.timeline = gsap.timeline({ onUpdate: schedule, onComplete: () => { settle(); schedule(); } })
           .to(s, { flying: 1, duration: TIMING.flight, ease: 'sine.inOut' }, 0)
-          .to(wall, { opacity: 1, duration: .7, ease: 'power2.inOut' }, .08)
-          .to(rooms, { opacity: 1, duration: 1.1, ease: 'power2.inOut', clearProps: 'opacity' }, .55)
+          // The bare wall first, then the wall around the canvas, then the furniture and the light of the whole room.
+          .to(wall, { opacity: 1, duration: .6, ease: 'power2.inOut' }, .04)
+          .to(near, { opacity: 1, duration: .95, ease: 'sine.inOut' }, 1)
+          .to(whole, { opacity: 1, duration: 1.05, ease: 'sine.inOut' }, 1.65)
           .to(details, { autoAlpha: 1, y: 0, duration: TIMING.reveal, ease: 'power2.out', stagger: { amount: .35 }, clearProps: 'all' }, TIMING.details);
       } else {
         if (arriving && !late) show();
@@ -177,8 +192,8 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
       cancelAnimationFrame(frame.current); frame.current = 0;
       flight.current?.timeline?.kill(); flight.current = null;
       glide.current?.kill();
-      gsap.killTweensOf(state.current); gsap.killTweensOf([wall, rooms, ...details]);
-      gsap.set([wall, rooms, ...details], { clearProps: 'all' });
+      gsap.killTweensOf(state.current); gsap.killTweensOf([wall, near, whole, ...details]);
+      gsap.set([wall, near, whole], { clearProps: 'opacity' }); gsap.set(details, { clearProps: 'all' });
       page.removeAttribute('data-arriving');
       engine.current?.dispose(); engine.current = null;
       if (origin) { origin.element.style.visibility = ''; }
@@ -210,11 +225,15 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
       s.yaw = turnsAway(s.yaw);
       let latest = home;
       flight.current = { start: () => (latest = startPose() ?? latest) }; // the carousel keeps turning, so keep looking
-      gsap.timeline({ onUpdate: schedule, onComplete: () => { if (origin) origin.element.style.visibility = ''; resolve(); } })
+      // In the first room the furniture goes before the wall; further along, the whole view fades as one.
+      const first = Math.round(place()) === 0, near = region.current?.querySelector('.gv-near') ?? null, whole = region.current?.querySelector('.gv-whole') ?? null;
+      if (first) gsap.set(near, { opacity: 1 });
+      const back = gsap.timeline({ onUpdate: schedule, onComplete: () => { if (origin) origin.element.style.visibility = ''; resolve(); } })
         .to(details ?? [], { opacity: 0, duration: .22 }, 0)
         .to(s, { flying: 0, yaw: 0, pitch: 0, duration: TIMING.close, ease: 'sine.inOut' }, 0)
-        .to(region.current, { opacity: 0, duration: .5, ease: 'power1.inOut' }, .12)
         .to(wall, { opacity: 0, duration: .55, ease: 'power1.inOut' }, TIMING.close - .6);
+      if (first) back.to(whole, { opacity: 0, duration: .45, ease: 'sine.inOut' }, .04).to(near, { opacity: 0, duration: .5, ease: 'sine.inOut' }, .28);
+      else back.to(region.current, { opacity: 0, duration: .5, ease: 'sine.inOut' }, .12);
     }),
   }), [origin, schedule, startPose, layout]);
 
@@ -313,12 +332,13 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
         onScroll={schedule} onKeyDown={railKeys} onPointerDown={railDown} onPointerMove={railMove} onPointerUp={railUp} onPointerCancel={railUp}>
         {slides.map((slide, i) => <div key={slide.id} className="gv-slide" data-kind={slide.kind} data-room={slide.id} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${slides.length}: ${slide.label}`} aria-hidden={i !== index || undefined}>
           {slide.kind === 'room' ? <>
-            {(i === 0 || settled) && <picture><source type="image/avif" srcSet={roomImage(slide.id, 'avif')} /><img className="gv-room" ref={node => { if (node && !node.style.width) layout(); }} src={roomImage(slide.id, 'webp')} alt="" decoding="async" fetchPriority={i === 0 ? 'high' : 'low'} draggable={false} /></picture>}
+            {i === 0 && <picture aria-hidden="true"><source type="image/avif" srcSet={roomImage(slide.id, 'avif')} /><img className="gv-room gv-near" src={roomImage(slide.id, 'webp')} alt="" decoding="async" draggable={false} /></picture>}
+            {(i === 0 || settled) && <picture><source type="image/avif" srcSet={roomImage(slide.id, 'avif')} /><img className={i ? 'gv-room' : 'gv-room gv-whole'} ref={node => { if (node && !node.style.width) layout(); }} src={roomImage(slide.id, 'webp')} alt="" decoding="async" fetchPriority={i === 0 ? 'high' : 'low'} draggable={false} /></picture>}
             <img className="gv-flat" src={imageUrl} alt={`${title}, ${slide.alt}`} decoding="async" fetchPriority={i === 0 ? 'high' : 'auto'} draggable={false}
               onLoad={i ? undefined : event => { const image = event.currentTarget; if (!image.naturalHeight || engine.current) return; ratio.current = image.naturalWidth / image.naturalHeight; Object.assign(state.current, target()); layout(); }} />
           </> : slide.kind === 'turn' ? <>
             {!live && settled && angleUrl && <img className="gv-still" src={angleUrl} alt={`${title}, seen from an angle`} loading="lazy" decoding="async" draggable={false} />}
-            {live && <div className="gv-turn" tabIndex={i === index ? 0 : -1} role="application" aria-label={`3D view of ${title}. Drag, or use the left and right arrow keys, to turn it all the way round.`}
+            {live && <div className="gv-turn" ref={node => { if (node && !node.style.width) layout(); }} tabIndex={i === index ? 0 : -1} role="application" aria-label={`3D view of ${title}. Drag, or use the left and right arrow keys, to turn it all the way round.`}
               onPointerDown={turnDown} onPointerMove={turnMove} onPointerUp={turnUp} onPointerCancel={turnUp} onKeyDown={turnKeys} />}
           </> : !live && settled && closeupUrl && <img className="gv-still" src={closeupUrl} alt={`${title}, corner and wrapped edge`} loading="lazy" decoding="async" draggable={false} />}
         </div>)}

@@ -12,16 +12,20 @@
   --section: clamp(72px, 8vw, 120px);
 }
 @media (max-width: 767px) { :root { --side: 20px; } }
-body, .storefront-shell.premium-theme, .lt-root { background: var(--bb-shell) !important; }
-.storefront-shell main, .inner-page > main, .storefront-shell .product-rail.bb-cylinder { background: transparent; }
+/* The wall itself: one plaster tile on the page, drawn once and continuous from the top of every page to its foot.
+   Everything laid over it is clear, so no section or artwork sits on a patch of its own. */
+body, .lt-root, .gp-wall, .gp-pier, .storefront-shell .promo-bar { background: var(--bb-shell) url("/assets/wall.webp") 50% 0 / 768px !important; }
+.storefront-shell.premium-theme { background: none !important; }
+.storefront-shell :is(main, .product-rail, .reviews-section, .gp-more), .inner-page > main { background: transparent; }
 .storefront-shell :is(.gw, .gp, .px, .catalog-page, .reading, .art-card) :is(a, button, select, summary):focus-visible, .gv-track:focus-visible, .gv-turn:focus-visible { outline: 2px solid var(--g-ink); outline-offset: 3px; }
 
 /* ---- Frame: offer bar, header, menu, footer ---- */
-.storefront-shell .promo-bar { background: var(--bb-shell); color: var(--g-ink); border-bottom: 1px solid var(--g-line); }
+.storefront-shell .promo-bar { color: var(--g-ink); border-bottom: 1px solid var(--g-line); }
 .storefront-shell .promo-item { color: var(--g-ink); font: 500 12px/1.4 var(--font-sans); letter-spacing: 0; text-transform: none; }
 .storefront-shell .promo-item i { color: var(--g-soft); }
-.storefront-shell .bb-menu-panel { background: var(--bb-shell); border-color: var(--g-line); color: var(--g-ink); }
-.premium-theme .site-footer { margin: 0; border-radius: 0; border-top: 1px solid var(--g-line); background: var(--bb-shell) !important; color: var(--g-ink) !important; }
+.storefront-shell .bb-menu-panel { top: 112px; left: max(12px, calc(var(--side) - 34px)); right: max(12px, calc(var(--side) - 34px)); border-radius: 18px; background: rgb(240 234 223 / .97); backdrop-filter: none; border-color: rgb(58 42 26 / .14); color: var(--g-ink); box-shadow: 0 24px 60px -20px rgb(58 42 26 / .4); }
+@media (max-width: 767px) { .storefront-shell .bb-menu-panel { top: 102px; left: 8px; right: 8px; border-radius: 16px; } }
+.premium-theme .site-footer { margin: 0; border-radius: 0; border-top: 1px solid var(--g-line); background: transparent !important; color: var(--g-ink) !important; }
 .premium-theme .site-footer :is([class*="text-[#F7F2E9]"], [class*="text-[#D8BE91]"], ul a, ul button, li, p) { color: var(--g-soft) !important; }
 .premium-theme .site-footer :is(h3, ul a:hover, ul button:hover, a:hover, [class*="font-display"]) { color: var(--g-ink) !important; }
 .premium-theme .site-footer [class*="border-[#F7F2E9]"] { border-color: var(--g-line) !important; }
@@ -47,22 +51,24 @@ body, .storefront-shell.premium-theme, .lt-root { background: var(--bb-shell) !i
 @media (hover: hover) and (prefers-reduced-motion: no-preference) { a:hover > .wc > img { transform: translateZ(calc(var(--d) + 5px)); } a:hover > .wc > .wc-shadow { box-shadow: 2px 4px 5px #2c1d1052, 7px 15px 18px #2c1d1038, 14px 34px 44px #2c1d1038; } }
 
 
-/* ---- One artwork in a collection ---- */
-.art-grid, .storefront-shell :is(.catalog-page, .related-products, .reading) .catalog-grid, .gw-hang { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 64px clamp(24px, 3vw, 44px); }
-.gw-hang { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* ---- Artworks in a collection ---- */
+/* Rows hold one shape each, so every canvas in a row is the same size and every name sits on one line. */
+.art-wall { display: grid; gap: clamp(52px, 5vw, 76px); }
+.art-row { --cols: var(--wide); --gap: clamp(24px, 3vw, 44px); --most: 300px; display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(44px, 4.4vw, 64px) var(--gap); }
+.art-row[data-family="square"] { --most: 340px; } .art-row[data-family="landscape"] { --most: 430px; }
+.art-row > .art-card { flex: 0 0 min(var(--most), (100% - (var(--cols) - 1) * var(--gap)) / var(--cols)); }
 .art-card { position: relative; min-width: 0; color: var(--g-ink); }
-/* The same display area on every card. Portrait fills its height, landscape its width; a square sits between the two. */
-.art-card-frame { display: grid; place-items: center; aspect-ratio: 4 / 5; perspective: 900px; perspective-origin: 50% 120%; text-decoration: none; }
-.art-card-frame > .wc { --d: 6px; width: calc(80% * var(--ratio) * 1.5); max-width: 100%; }
-.art-card[data-family="square"] .wc { width: 88%; }
-.art-card[data-family="landscape"] .wc { width: 100%; }
+/* The display area has the shape of its row. A portrait file that is a hair taller than its neighbour still centres. */
+.art-card-frame { display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; aspect-ratio: var(--shape, .715); min-height: 0; perspective: 900px; perspective-origin: 50% 120%; text-decoration: none; }
+.art-card[data-family="square"] { --shape: 1; } .art-card[data-family="landscape"] { --shape: 1.5; }
+.art-card-frame > .wc { --d: 6px; }
 .art-card-image { width: 100%; height: 100%; object-fit: contain; }
 .art-card-text { display: grid; gap: 4px; margin-top: 22px; text-align: center; }
 .storefront-shell .art-card h3 { margin: 0; color: var(--g-ink); font: 600 21px/1.2 var(--font-display); letter-spacing: 0; }
 .art-card h3 a { color: inherit; text-decoration: none; }
 .art-card h3 a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .art-card p { margin: 0; color: var(--g-soft); font: 400 14px/1.4 var(--font-sans); font-variant-numeric: tabular-nums; }
-.art-card-save { position: absolute; z-index: 2; top: -18px; right: -10px; display: grid; place-items: center; width: 44px; height: 44px; color: var(--g-soft); opacity: .75; transition: opacity .2s, color .2s; }
+.art-card-save { position: absolute; z-index: 2; right: -6px; bottom: -12px; display: grid; place-items: center; width: 44px; height: 44px; color: var(--g-soft); opacity: .75; transition: opacity .2s, color .2s; }
 .art-card-save:hover, .art-card-save[aria-pressed="true"] { color: var(--g-wine); opacity: 1; }
 
 /* ---- Collections on the home page ---- */
@@ -72,11 +78,11 @@ body, .storefront-shell.premium-theme, .lt-root { background: var(--bb-shell) !i
 .storefront-shell :is(.gw-head, .px-copy, .gp-more, .theme-head) h2 { margin: 0; color: var(--g-ink); font: 600 clamp(34px, 3.6vw, 52px)/1.06 var(--font-display); letter-spacing: -.015em; text-wrap: balance; }
 .gw-head a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; flex: none; color: var(--g-ink); font: 500 15px var(--font-sans); text-decoration: none; }
 .gw-head a:hover { text-decoration: underline; text-underline-offset: 4px; }
-.gw-more { display: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .gw-hang > * { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .9s var(--g-settle); }
-  .gw-hang > :nth-child(2) { transition-delay: .07s; } .gw-hang > :nth-child(3) { transition-delay: .14s; } .gw-hang > :nth-child(4) { transition-delay: .21s; } .gw-hang > :nth-child(n+5) { transition-delay: .28s; }
-  .gw[data-lit] .gw-hang > * { opacity: 1; transform: none; }
+  .gw .art-card { opacity: 0; transform: translateY(16px); transition: opacity .6s ease, transform .8s var(--g-settle); }
+  .gw .art-card:nth-child(2n) { transition-delay: .07s; } .gw .art-card:nth-child(3n) { transition-delay: .14s; } .gw .art-card:nth-child(4n) { transition-delay: .2s; }
+  .gw[data-lit] .art-card { opacity: 1; transform: none; }
+  .gw[data-lit="already"] .art-card { transition: none; }
 }
 
 /* ---- The sunlit room ---- */
@@ -99,7 +105,7 @@ body, .storefront-shell.premium-theme, .lt-root { background: var(--bb-shell) !i
 .gp[data-over] { position: fixed; inset: 0; z-index: 42; overflow: hidden auto; overscroll-behavior: contain; }
 .gp[data-leaving], .gp[data-arriving] { overflow: hidden; }
 .gp[data-leaving] { pointer-events: none; }
-.gp-wall { position: absolute; inset: 0; background: var(--bb-shell); }
+.gp-wall { position: absolute; inset: 0; }
 .gp[data-over] .gp-wall { position: fixed; }
 .gp-main { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--panel); }
 .gp-stage { grid-area: 1 / 1 / 2 / 3; position: sticky; top: 0; align-self: start; height: 100svh; }
@@ -112,10 +118,14 @@ body, .storefront-shell.premium-theme, .lt-root { background: var(--bb-shell) !i
 .gv-slide { position: relative; flex: 0 0 100%; height: 100%; overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always; user-select: none; -webkit-user-select: none; }
 .gv-slide img { -webkit-user-drag: none; }
 .gv-room { position: absolute; max-width: none; }
+/* The dining room has a dark curtain behind the menu on wide screens; a little daylight there keeps the words readable. */
+@media (min-width: 1024px) { .gv-slide[data-room="courtyard"]::after { content: ""; position: absolute; inset: 0 auto auto 0; width: 420px; height: 190px; background: radial-gradient(ellipse 100% 100% at 0 0, rgb(240 234 223 / .78), rgb(240 234 223 / .62) 45%, transparent); pointer-events: none; } }
+.gp:not([data-arriving], [data-leaving]) .gv-near { visibility: hidden; }
 .gv-flat { position: absolute; max-width: none; transform: translate(-50%, -50%); box-shadow: 1px 2px 4px #2c1d1066, 6px 14px 22px #2c1d103d; }
 .gv[data-live] .gv-flat, .gp[data-arriving] .gv-flat { opacity: 0; }
 .gv-still { position: absolute; inset: 100px 0 0; width: 100%; height: calc(100% - 100px); object-fit: contain; mix-blend-mode: multiply; }
-.gv-turn { position: absolute; inset: 90px 11% 0; cursor: grab; touch-action: pan-y pinch-zoom; }
+/* Placed over the canvas itself by the stage, so a swipe anywhere else still changes room. */
+.gv-turn { position: absolute; cursor: grab; touch-action: pan-y pinch-zoom; }
 .gv-turn:focus-visible { outline-offset: -4px !important; }
 .gv-turn[data-turning] { cursor: grabbing; }
 .gv-foot { position: absolute; z-index: 3; top: 100%; left: 0; right: 0; display: flex; align-items: center; justify-content: center; height: 60px; }
@@ -135,7 +145,7 @@ body, .storefront-shell.premium-theme, .lt-root { background: var(--bb-shell) !i
 .gp:has(:is([data-room="slate"], [data-room="garden"]):not([aria-hidden])) .gp-back { color: #fff; text-shadow: 0 1px 8px #0008; }
 
 .gp-info { grid-area: 1 / 2 / 2 / 3; position: relative; z-index: 1; display: grid; align-content: start; gap: 26px; min-height: 100svh; padding: 124px 40px 64px; }
-.gp-pier { position: absolute; inset: 0; background: var(--bb-shell); }
+.gp-pier { position: absolute; inset: 0; }
 .gp-info > :not(.gp-pier) { position: relative; }
 .storefront-shell .gp h1 { margin: 0; color: var(--g-ink); font: 600 clamp(38px, 3.4vw, 52px)/1.02 var(--font-display); letter-spacing: -.015em; text-wrap: balance; }
 .storefront-shell .gp-info h2 { margin: 22px 0 10px; color: var(--g-ink); font: 600 14px/1.3 var(--font-sans); letter-spacing: 0; }
@@ -179,7 +189,7 @@ body, .storefront-shell.premium-theme, .lt-root { background: var(--bb-shell) !i
 .gp-details table { width: 100%; margin-bottom: 12px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .storefront-shell .gp-details :is(td, th) { margin: 0; padding: 6px 0; text-align: left; } .storefront-shell .gp-details th { color: var(--g-soft); font-size: 13px; }
 .storefront-shell .gp-details a { display: inline; color: inherit; font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
-.gp-more { position: relative; z-index: 2; padding: var(--section) var(--side); background: var(--bb-shell); border-top: 1px solid var(--g-line); }
+.gp-more { position: relative; z-index: 2; padding: var(--section) var(--side); border-top: 1px solid var(--g-line); }
 .storefront-shell .gp .related-products { margin: 0; padding: 0; border: 0; }
 .storefront-shell .gp-more h2 { margin-bottom: 36px; }
 .theme-links { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-top: 56px; }
@@ -211,7 +221,7 @@ body, .storefront-shell.premium-theme, .lt-root { background: var(--bb-shell) !i
 .reading-table { overflow-x: auto; margin: 0 0 22px; } .reading-table table { width: 100%; border-collapse: collapse; } .reading-table :is(td, th) { padding: 10px 18px 10px 0; border-bottom: 1px solid var(--g-line); text-align: left; vertical-align: top; font-size: 15px; line-height: 1.5; } .reading-table th { font-weight: 600; }
 .reading .sources { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--g-line); } .reading .sources :is(p, li) { color: var(--g-soft); font-size: 14px; line-height: 1.6; }
 .reading .cover { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; margin: 0 0 44px; }
-.reading .catalog-grid { margin-top: 30px; }
+.reading .art-wall { margin-top: 44px; }
 .reading-wide { margin-top: var(--section); }
 .reading-faq details { border-top: 1px solid var(--g-line); } .reading-faq details:last-child { border-bottom: 1px solid var(--g-line); }
 .reading-faq summary { padding: 16px 0; font: 600 17px/1.4 var(--font-sans); cursor: pointer; } .reading-faq details p { margin-bottom: 18px; }
@@ -250,9 +260,7 @@ body, .storefront-shell.premium-theme, .lt-root { background: var(--bb-shell) !i
 .storefront-shell .gp-order .product-add { white-space: nowrap; padding-inline: 14px; }
 @media (max-width: 479px), (min-width: 1024px) and (max-width: 1240px) { .gp-order .product-add svg { display: none; } }
 @media (max-width: 1023px) {
-  .art-grid, .storefront-shell :is(.catalog-page, .related-products, .reading) .catalog-grid, .gw-hang { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 52px 28px; }
-  .gw-more { display: grid; place-items: center; aspect-ratio: 4 / 5; color: var(--g-ink); text-decoration: none; }
-  .gw-more span { display: inline-flex; align-items: center; gap: 8px; font: 600 24px var(--font-display); }
+  .art-row[data-family="landscape"] { --cols: 2; }
   .journal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .policy { grid-template-columns: 1fr; gap: 20px; } .policy > nav { position: static; display: flex; flex-wrap: wrap; gap: 0 22px; }
 }
@@ -276,7 +284,7 @@ body, .storefront-shell.premium-theme, .lt-root { background: var(--bb-shell) !i
   .gp-info { padding: 24px 40px 56px; } .gp-more { padding-inline: 40px; } .gp-back { left: 28px; } .gv-foot { padding-left: 28px; } .gv-foot p { right: 40px; }
 }
 @media (max-width: 767px) {
-  .art-grid, .storefront-shell :is(.catalog-page, .related-products, .reading) .catalog-grid, .gw-hang { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 22px; }
+  .art-wall { gap: 40px; } .art-row, .art-row[data-family] { --cols: 2; --gap: 22px; --most: 100%; row-gap: 38px; }
   .art-card-text { margin-top: 16px; } .storefront-shell .art-card h3 { font-size: 19px; }
   .px-copy { display: block; } .px-copy a { margin-top: 18px; }
   .px-window { height: min(122vw, 78svh); }

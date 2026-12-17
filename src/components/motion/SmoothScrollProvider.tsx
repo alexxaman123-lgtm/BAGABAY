@@ -9,6 +9,7 @@ import {
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
+import { HEADER_SPACE, setSmoothing } from '../../utils/scrollPosition';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -49,20 +50,20 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
       touchMultiplier: 1.4,
     });
     lenisRef.current = lenis;
+    setSmoothing(lenis);
 
     lenis.on('scroll', ScrollTrigger.update);
 
-    const onTick = (time: number) => {
-      lenis.raf(time * 1000);
-    };
+    // Lenis keeps its own clock, so GSAP can go on absorbing long frames instead of skipping ahead in its animations.
+    const onTick = () => lenis.raf(performance.now());
 
     gsap.ticker.add(onTick);
-    gsap.ticker.lagSmoothing(0);
 
     return () => {
       gsap.ticker.remove(onTick);
       lenis.destroy();
       lenisRef.current = null;
+      setSmoothing(null);
     };
   }, []);
 
@@ -71,9 +72,10 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
     if (!(el instanceof HTMLElement)) return;
 
     if (lenisRef.current) {
-      lenisRef.current.scrollTo(el, { offset: -72, duration: 1.1 });
+      lenisRef.current.scrollTo(el, { offset: -HEADER_SPACE, duration: 1.1 });
     } else {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - HEADER_SPACE, behavior: calm ? 'instant' : 'smooth' });
     }
   }, []);
 

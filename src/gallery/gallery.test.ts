@@ -93,6 +93,17 @@ test('the turning canvas and the close-up are not enlarged far beyond the pixels
   for (const stage of STAGES) for (const density of [1, 2, 3]) {
     const turn = turnView(stage, 61, 91.4, 860, density), near = detailView(stage, 61, 91.4, 860, density);
     assert.ok(91.4 * turn.scale * density <= 860 * 1.3 + 1e-6);
-    assert.ok(near.scale > turn.scale && near.scale <= turn.scale * 1.85 + 1e-9);
+    assert.ok(near.scale > turn.scale && 91.4 * near.scale * density <= 860 * 1.3 * 1.85 + 1e-6);
+  }
+});
+
+test('a canvas turned by hand clears the controls at every angle', () => {
+  for (const [width, height] of [[390, 523], [320, 397], [768, 635], [994, 840], [1325, 1020]]) for (const [w, h] of [[61, 91], [91, 61], [61, 61]]) {
+    const pose = turnView({ left: 0, top: 0, width, height }, w, h, 1600, 2), away = Math.max(width, height) * 1.5;
+    for (let yaw = 0; yaw < 360; yaw += 5) {
+      const turn = Math.abs(Math.sin(yaw * Math.PI / 180)), near = away / (away - pose.lift - turn * w * pose.scale); // it comes off the wall as it turns
+      const top = height / 2 + (pose.y - height / 2 - h * pose.scale / 2) * near, bottom = height / 2 + (pose.y - height / 2 + h * pose.scale / 2) * near;
+      assert.ok(top >= (height < 600 ? 118 : 144) && bottom <= height, `${width}x${height} ${w}x${h} at ${yaw}: ${top} to ${bottom}`);
+    }
   }
 });
