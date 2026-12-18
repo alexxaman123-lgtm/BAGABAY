@@ -38,12 +38,14 @@ export function OpeningFilm({ imageUrl, hero, onDone }: OpeningFilmProps) {
     const box = part('box'), lid = part('lid'), art = part('art'), shade = part('shade'), glare = part('glare'), floor = part('floor');
     page.setAttribute('data-film', 'on');
     const uncover = () => (window as unknown as { __bbCoverOff?: () => void }).__bbCoverOff?.();
-    let timeline: gsap.core.Timeline | null = null, over = false, cap = 0;
+    const mountedAt = performance.now();
+    let timeline: gsap.core.Timeline | null = null, over = false, cap = 0, frame = 0;
 
     const finish = () => {
       if (over) return;
       over = true;
       window.clearTimeout(cap);
+      cancelAnimationFrame(frame);
       timeline?.kill();
       page.removeAttribute('data-film');
       uncover();
@@ -54,6 +56,7 @@ export function OpeningFilm({ imageUrl, hero, onDone }: OpeningFilmProps) {
       if (over || root.hasAttribute('data-leaving')) return;
       root.setAttribute('data-leaving', '');
       page.setAttribute('data-film', 'ending');
+      cancelAnimationFrame(frame);
       timeline?.pause();
       uncover();
       gsap.to(root, { opacity: 0, duration: .28, ease: 'power1.out', onComplete: finish });
@@ -67,6 +70,7 @@ export function OpeningFilm({ imageUrl, hero, onDone }: OpeningFilmProps) {
 
     const play = () => {
       const target = landing();
+      if (root.hasAttribute('data-leaving')) return;
       if (over || timeline || !target?.width) { if (!timeline) finish(); return; }
       root.setAttribute('data-playing', '');
       cap = window.setTimeout(skip, 5200); // whatever happens, the page is there within a few seconds
@@ -100,7 +104,7 @@ export function OpeningFilm({ imageUrl, hero, onDone }: OpeningFilmProps) {
       draw();
       uncover();
       const leave = Math.max(width * .62, depth * 1.6);
-      timeline = gsap.timeline({ onUpdate: draw, onComplete: finish, defaults: { ease: 'sine.inOut' } })
+      timeline = gsap.timeline({ paused: true, onUpdate: draw, onComplete: finish, defaults: { ease: 'sine.inOut' } })
         // 0 to 0.6 s: the box, and one pass of light across its paper.
         .set(art, { visibility: 'visible' }, .45) // until then it is shut in
         .to([b, c], { turn: -21, tip: 4, duration: 1.3, ease: 'power2.out' }, 0)
@@ -129,13 +133,27 @@ export function OpeningFilm({ imageUrl, hero, onDone }: OpeningFilmProps) {
         .call(() => page.setAttribute('data-film', 'ending'), undefined, 3)
         .to(part('top'), { opacity: 0, duration: .4 }, 3.05)
         .to({}, { duration: .1 }, 3.5);
+
+      // Keep wall-clock time local to the opening. GSAP's default lag smoothing
+      // otherwise adds the time spent on long frames back to the visitor's wait.
+      const began = performance.now(), duration = timeline.duration();
+      const budget = Math.min(duration * 1000, 3900 - (began - mountedAt));
+      if (budget < 2200) { finish(); return; }
+      const tick = (now: number) => {
+        if (over || !timeline || root.hasAttribute('data-leaving')) return;
+        timeline.time(duration * Math.max(0, Math.min(1, (now - began) / budget)), false);
+        if (!over) frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
     };
 
     // decode() can settle before a lazy or not-yet-requested picture has loaded in some browsers, so wait for load too.
     const loaded = (image: HTMLImageElement) => (image.complete && image.naturalWidth ? Promise.resolve() : new Promise<void>(resolve => { image.addEventListener('load', () => resolve(), { once: true }); image.addEventListener('error', () => resolve(), { once: true }); })).then(() => image.decode?.().catch(() => {}));
     const pictures = [...root.querySelectorAll('img'), ...(hero()?.querySelectorAll('img') ?? [])].map(loaded);
     const sheets = FILM_PICTURES.map(src => { const image = new Image(); image.src = src; return loaded(image); });
-    const ready = Promise.all([...pictures, ...sheets, document.fonts?.load('600 20px "Cormorant Garamond"').catch(() => {})]);
+    // The box lettering can use the CSS fallback while the remote font loads.
+    const font = document.fonts?.load('600 20px "Cormorant Garamond"').catch(() => {});
+    const ready = Promise.all([...pictures, ...sheets, Promise.race([font, new Promise(resolve => window.setTimeout(resolve, 150))])]);
     const late = window.setTimeout(finish, PATIENCE);
     void ready.then(() => { window.clearTimeout(late); if (!over) requestAnimationFrame(play); });
 
@@ -157,7 +175,7 @@ export function OpeningFilm({ imageUrl, hero, onDone }: OpeningFilmProps) {
     button.addEventListener('click', skip);
     return () => {
       over = true;
-      window.clearTimeout(late); window.clearTimeout(cap);
+      window.clearTimeout(late); window.clearTimeout(cap); cancelAnimationFrame(frame);
       timeline?.kill(); gsap.killTweensOf(root);
       page.removeAttribute('data-film');
       window.removeEventListener('wheel', wheel); window.removeEventListener('touchstart', touchStart); window.removeEventListener('touchmove', touchMove); window.removeEventListener('resize', resize); window.removeEventListener('keydown', key);
