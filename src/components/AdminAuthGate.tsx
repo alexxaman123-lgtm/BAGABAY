@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { Brand, Prism } from './Prism';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import '../admin/admin.css';
 
 interface AdminAuthGateProps {
@@ -16,6 +17,7 @@ interface AuthStatusResponse {
 
 export function AdminAuthGate({ onAuthenticated, onBackToStore }: AdminAuthGateProps) {
   const [status, setStatus] = useState<AuthStatusResponse | null>(null);
+  const [visible, show] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -92,21 +94,23 @@ export function AdminAuthGate({ onAuthenticated, onBackToStore }: AdminAuthGateP
 
   const first = Boolean(status?.needsBootstrap);
   return <div className="adm adm-gate">
-    <button type="button" className="adm-link" onClick={onBackToStore}><ArrowLeft size={16} aria-hidden="true" />Back to the store</button>
+    <header><Brand/><button type="button" className="adm-link" onClick={onBackToStore}><ArrowLeft size={16} aria-hidden="true" />Storefront</button></header>
+    <div className="bb-gate-grid"><Prism/>
     <main className="adm-card">
-      <p className="adm-wordmark">BAGABAY</p>
+      <p className="adm-wordmark"><LockKeyhole size={15}/>Store admin</p>
       {loading ? <div className="adm-wait" role="status" aria-label="Loading"><i /></div> : <>
-        <h1>{first ? 'Choose an admin password' : 'Sign in to the admin'}</h1>
+        <h1>{first ? 'Choose an admin password' : 'Welcome back'}</h1>
+        {!first && <p className="adm-note">Sign in to manage your BagaBay store.</p>}
         {first && <p className="adm-note">Use at least 10 characters, with a letter and a number.</p>}
         {error && <p className="adm-notice" data-bad role="alert">{error}</p>}
         <form onSubmit={handleSubmit}>
           <input type="text" name="username" autoComplete="username" value={status?.adminDomain ?? 'admin'} readOnly hidden />
-          <label className="adm-field" htmlFor="admin-password"><span>Password</span><input id="admin-password" type="password" required autoFocus minLength={first ? 10 : 1} maxLength={128} autoComplete={first ? 'new-password' : 'current-password'} value={password} onChange={event => setPassword(event.target.value)} /></label>
+          <label className="adm-field" htmlFor="admin-password"><span>Password</span><div className="bb-secret"><input id="admin-password" placeholder="Enter your password" type={visible?'text':'password'} required autoFocus minLength={first ? 10 : 1} maxLength={128} autoComplete={first ? 'new-password' : 'current-password'} value={password} onChange={event => setPassword(event.target.value)} /><button className="adm-icon" type="button" onClick={()=>show(v=>!v)} aria-label={visible?'Hide password':'Show password'}>{visible?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>
           {first && <label className="adm-field" htmlFor="admin-password-confirm"><span>Password again</span><input id="admin-password-confirm" type="password" required minLength={10} maxLength={128} autoComplete="new-password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} /></label>}
-          <button type="submit" className="adm-button adm-primary" disabled={submitting}>{submitting ? 'Checking' : first ? 'Save password' : 'Sign in'}</button>
+          <button type="submit" className="adm-button adm-primary" disabled={submitting}>{submitting ? 'Checking' : first ? 'Save password' : 'Sign in'}<ArrowRight size={18}/></button>
         </form>
-        <p className="adm-note">{status?.envManaged ? 'The password is kept in Cloudflare Secrets.' : 'The password is stored hashed on the server.'}</p>
+
       </>}
-    </main>
+    </main></div>
   </div>;
 }

@@ -147,6 +147,12 @@ export async function initializeDatabase(db: Database): Promise<void> {
   if (!store) {
     await db.batch([...STORE_SCHEMA.map(sql => db.prepare(sql)), ...seedCoupons(db), db.prepare('INSERT OR IGNORE INTO bagabay_schema (version) VALUES (4)')]);
   }
+  if (!await db.prepare('SELECT version FROM bagabay_schema WHERE version = 5').first()) {
+    await db.batch([
+      db.prepare('CREATE TABLE IF NOT EXISTS crm_integrations (id INTEGER PRIMARY KEY CHECK(id=1), payload TEXT NOT NULL CHECK(json_valid(payload)))'),
+      db.prepare('INSERT OR IGNORE INTO bagabay_schema (version) VALUES (5)'),
+    ]);
+  }
 }
 
 /** The catalogue as the store shows it: seed products, admin changes, and the live price list applied. */

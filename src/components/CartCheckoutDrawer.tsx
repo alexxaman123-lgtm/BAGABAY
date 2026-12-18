@@ -8,7 +8,7 @@ import { Check, CheckCircle2, Lock, Minus, Plus, ShoppingBag, Tag, Trash2, X } f
 import type { CartItem, Order, PrintSizeKey, Product, ShippingAddress } from '../types/commerce';
 import { calculateOrderTotals, formatInr, PRINT_SIZE_SPECS, validateShippingAddress } from '../utils/commerceRules';
 import { sanitizeEmail, sanitizePhone, sanitizePinCode, sanitizeText } from '../utils/sanitize';
-import { analyticsPurchase } from '../utils/analytics';
+import { analyticsPurchase, orderSource } from '../utils/analytics';
 import { payWithRazorpay, type RazorpayCheckout } from '../utils/razorpay';
 import { ArtworkImage } from './ArtworkImage';
 
@@ -159,7 +159,7 @@ export function CartCheckoutDrawer({ open, startAtCheckout = false, cart, produc
     const invalid = validateShippingAddress(shippingAddress);
     if (invalid) { setError(invalid); return; }
 
-    const body = JSON.stringify({ items: cart, shippingAddress, gateway: 'Prepaid', ...(applied ? { couponCode: applied } : {}) });
+    const body = JSON.stringify({ items: cart, shippingAddress, source: orderSource(), gateway: 'Prepaid', ...(applied ? { couponCode: applied } : {}) });
     if (requestRef.current?.body !== body) requestRef.current = { body, key: crypto.randomUUID() };
     const requestKey = requestRef.current.key;
     setSubmitting(true);

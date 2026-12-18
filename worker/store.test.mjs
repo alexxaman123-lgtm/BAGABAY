@@ -7,8 +7,13 @@ import { productPath } from '../src/utils/seo.ts';
 
 const binding = () => {
   const db = new DatabaseSync(':memory:');
-  const lazy = (sql, values) => ({ bind: (...next) => lazy(sql, next), first: async () => db.prepare(sql).get(...values) ?? null, all: async () => ({ results: db.prepare(sql).all(...values) }), run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...values).changes) } }) });
-  return { prepare: sql => lazy(sql, []), batch: async list => { db.exec('BEGIN'); try { const out = []; for (const s of list) out.push(await s.run()); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } } };
+  const lazy = (sql, values) => ({ bind: (...next) => lazy(sql, next), first: async () => db.prepare(sql).get(...values) ?? null, all: async () => ({ results: db.prepare(sql).all(...values) }), run: () => ({ meta: { changes: Number(db.prepare(sql).run(...values).changes) } }) });
+  // DatabaseSync has one connection. Keep a D1 batch atomic across concurrent scheduler calls.
+  return { prepare: sql => lazy(sql, []), batch: async list => {
+    db.exec('BEGIN');
+    try { const out = list.map(s => s.run()); db.exec('COMMIT'); return out; }
+    catch (e) { db.exec('ROLLBACK'); throw e; }
+  } };
 };
 const template = '<!doctype html><html><head><title>x</title></head><body><div id="root"></div></body></html>';
 async function fixture() {
@@ -145,4 +150,81 @@ test('website content saved in admin reaches the first HTML, the site API and th
   delete site.pages['shipping-policy'];
   await owner('/api/admin/site', 'PUT', { site });
   assert.doesNotMatch(await (await call('/shipping-policy')).text(), /Delivery across India/);
+});
+
+test('owner can override and restore a single SEO listing without overwriting the store', async()=>{
+  const {owner,staff,call}=await fixture(),url='/api/admin/seo', edit={route:'/shop',title:'New shop title',description:'A description for the shop.'};
+  assert.equal((await staff(url,'PATCH',edit)).status,403);
+  assert.equal((await owner(url,'PATCH',{...edit,route:'/admin'})).status,400);
+  assert.equal((await owner(url,'PATCH',edit)).status,200);
+  assert.match(await (await call('/shop')).text(),/<title>New shop title<\/title>/);
+  assert.equal((await owner(url,'PATCH',{route:'/shop',reset:true})).status,200);
+  assert.doesNotMatch(await (await call('/shop')).text(),/New shop title/);
+});
+
+test('owner-only tracking configuration persists, supports off and never returns secrets or arbitrary script',async()=>{
+  const {owner,staff,call,env}=await fixture(),path='/api/admin/integrations';
+  env.META_PIXEL_ID='1234567';env.SHIPROCKET_API_PASSWORD='private-fixture';
+  const initial=await (await owner(path)).json();
+  assert.equal(initial.pixel,'1234567');
+  assert.equal(initial.shipping.enabled,false);
+  assert.equal((await call(path)).status,401);
+  assert.equal((await staff(path,'PUT',initial)).status,403);
+  assert.equal((await staff(path,'POST',{})).status,403);
+  assert.equal((await owner(path,'PUT',{...initial,pixel:'<script>'})).status,400);
+  assert.equal((await owner(path,'PUT',{...initial,shipping:{...initial.shipping,enabled:true}})).status,409);
+  const change={...initial,pixel:'123456789002',gaEnabled:true,ga4:'G-ASDFG'};
+  assert.equal((await owner(path,'PUT',change)).status,200);
+  const config=async()=> (await call('/api/analytics/config')).json();
+  assert.deepEqual(await config(),{meta:change.pixel,ga4:change.ga4});
+  assert.equal((await owner(path,'PUT',{...change,metaEnabled:false})).status,200);
+  assert.deepEqual(await config(),{meta:null,ga4:change.ga4});
+  assert.doesNotMatch(await (await owner(path)).text(),/private-fixture/);
+  assert.doesNotMatch(await (await owner('/api/admin/store')).text(),/private-fixture/);
+});
+
+test('Shiprocket gates by verified paid order, six-hour window, activation, supplier and single claim, including ambiguous results', async()=>{
+  const {owner,env}=await fixture(),{syncShipping}=await import('./integrations.ts');
+  Object.assign(env,{SHIPROCKET_API_EMAIL:'test@example.invalid',SHIPROCKET_API_PASSWORD:'secret-test',CHECKOUT_ENABLED:'true',RAZORPAY_MODE:'live'});
+  const path='/api/admin/integrations', initial=await (await owner(path)).json();
+  const instant=hours=>new Date(Date.now()-hours*3600000).toISOString();
+  const original=globalThis.fetch,requests=[];
+  globalThis.fetch=async(url,opts)=>{
+    if(url.endsWith('auth/login')) return Response.json({token:'test-token'});
+    assert.ok(url.endsWith('/orders/create/adhoc'));
+    assert.equal(opts.headers.Authorization,'Bearer test-token');
+    const obj=JSON.parse(opts.body);
+    requests.push(obj);
+    if(obj.order_id==='ambiguous') throw new Error('No response');
+    return Response.json({order_id:101,shipment_id:104});
+  };
+  try{
+    const setup={...initial,shipping:{pickup:'Studio',length:30,breadth:32,height:12,weight:1.5,enabled:true,since:instant(72)}};
+    assert.equal((await owner(path,'POST',{})).status,200);
+    const installed=await (await owner(path,'PUT',setup)).json();
+    assert.ok(Date.parse(installed.shipping.since)>Date.now()-60000,'cannot backdate activation');
+    await env.DB.prepare("UPDATE crm_integrations SET payload=json_set(payload,'$.shipping.since',?)").bind(instant(24)).run();
+    const supplier={title:'Lotus',internalSku:'BB-LOTUS',quantity:1,unitPriceInr:1000,fulfillmentProvider:'supplier',discountInr:50};
+    for(const id of ['valid','ambiguous','cancelled','mixed','young','old','test','unverified','shipped','refund','unpaid','provider']){
+      const at=instant(id==='young'?3:id==='old'?30:8);
+      const o={id,orderNumber:id,createdAt:at,paidAt:at,shippingAddress:{firstName:'Test',lastName:'Buyer',email:'test@example.invalid',phone:'0000000000',zip:'000000'},gateway:'Prepaid',
+        status:['cancelled','shipped'].includes(id)?id:'pending',paymentStatus:id==='unpaid'?'pending':'paid',paymentProvider:'razorpay',
+        razorpayPaymentId:id,razorpayOrderId:id,subtotalInr:1000,discountInr:50,shippingInr:10,totalInr:960,
+        finance:id==='refund'?{refundInr:200}:undefined,qikinkSyncState:'not_synced',
+        items:id==='mixed'?[supplier,{fulfillmentProvider:'qikink'}]:id==='provider'?[{}]:[supplier]};
+      await env.DB.prepare('INSERT INTO orders (id,order_number,request_key,request_hash,created_at,is_test,payload) VALUES (?,?,?,?,?,?,?)').bind(id,id,id,id,at,Number(id==='test'),JSON.stringify(o)).run();
+      await env.DB.prepare("INSERT INTO payment_checkouts(id,request_key,request_hash,mode,key_id,state,order_payload,created_at,razorpay_order_id,payment_id) VALUES(?,?,?,'live','k','paid','{}',?,?,?)").bind(id,id,id,at,id,id==='unverified'?'wrong':id).run();
+    }
+    await Promise.all([syncShipping(env),syncShipping(env)]);
+    await syncShipping(env);
+    assert.deepEqual(requests.map(r=>r.order_id).sort(),['ambiguous','valid']);
+    assert.equal(requests[0].sub_total,950);
+    assert.equal(requests[0].pickup_location,'Studio');
+    assert.equal(requests[0].order_items[0].sku,'BB-LOTUS');
+    const {orders}=await (await owner('/api/admin/dashboard')).json();
+    assert.equal(orders.find(o=>o.id==='valid').shiprocket.shipmentId,'104');
+    assert.equal(orders.find(o=>o.id==='ambiguous').shiprocket.state,'review');
+    assert.equal((await owner(path,'PUT',initial)).status,200);
+    assert.equal((await (await owner(path)).json()).shipping.since,null);
+  } finally {globalThis.fetch=original;}
 });

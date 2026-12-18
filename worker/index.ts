@@ -32,9 +32,10 @@ interface ArtworkBucket {
   head(key: string): Promise<StoredArtwork | null>;
 }
 
-import { activationDate, commerceMetrics, publicAnalytics, sendOrderEmail, verifiedCatalogMapping, type OperationsEnv } from './operations';
+import { activationDate, commerceMetrics, sendOrderEmail, verifiedCatalogMapping, type OperationsEnv } from './operations';
 
-interface Env extends PaymentEnv, OperationsEnv {
+import { analyticsConfig, integrationApi, syncShipping, type IntegrationEnv } from './integrations';
+interface Env extends PaymentEnv, OperationsEnv, IntegrationEnv {
   DB: Database;
   ARTWORK_MEDIA?: ArtworkBucket;
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -257,6 +258,7 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
   }
   if (!actor) throw new ApiError(401, 'Sign in to the BagaBay Admin CRM.');
   if (method === 'GET' && path === '/api/admin/dashboard') return dashboard(env);
+  if (path === '/api/admin/integrations') return integrationApi(request, env, actor);
   const store = await storeAdmin(request, path, db, actor);
   if (store) return store;
   if (method === 'POST' && path === '/api/admin/upload') { if (actor.role !== 'owner') throw new ApiError(403, 'Only the owner account can upload images.'); return uploadArtwork(request, env); }
@@ -348,6 +350,7 @@ async function runOperations(env: Env): Promise<void> {
       try { await syncLiveOrder(row, order, env); } catch { console.error('Automatic dispatch requires review'); }
     }
   }
+  await syncShipping(env).catch(() => console.error('Shiprocket sync needs attention'));
   const emailSince = activationDate(env.ORDER_EMAIL_START_AT);
   if (emailSince && env.RESEND_API_KEY && env.ORDER_EMAIL_FROM) {
     const { results } = await env.DB.prepare("SELECT o.* FROM orders o LEFT JOIN order_email_delivery e ON e.order_id = o.id WHERE o.is_test = 0 AND e.order_id IS NULL AND json_extract(o.payload, '$.paymentProvider') = 'razorpay' AND json_extract(o.payload, '$.paymentStatus') = 'paid' AND json_extract(o.payload, '$.paidAt') >= ? ORDER BY o.created_at LIMIT 10").bind(emailSince).all<StoredOrder>();
@@ -458,7 +461,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     // Only a successful login can have created a session. Handle other admin
     // calls before general schema initialization to reject anonymous probes cheaply.
     if (adminApi && path !== '/api/admin/login') return await handleAdminApi(request, path, env);
-    if (request.method === 'GET' && path === '/api/analytics/config') return json(publicAnalytics(env));
+    if (request.method === 'GET' && path === '/api/analytics/config') return json(await analyticsConfig(env));
     if (request.method === 'GET' && path === '/api/checkout/status') {
       return json(checkoutStatus(env));
     }
@@ -478,9 +481,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (request.method === 'POST' && path === '/api/orders/lookup') return await lookupOrder(env.DB, request);
     if (request.method === 'POST' && path === '/api/orders') {
       if (env.CHECKOUT_ENABLED !== 'true') throw new ApiError(503, 'Online ordering is temporarily unavailable.');
-      const payload = await readBody<{ items: CartItem[]; shippingAddress?: Partial<ShippingAddress>; gateway?: string; couponCode?: unknown }>(request);
+      const payload = await readBody<{ items: CartItem[]; shippingAddress?: Partial<ShippingAddress>; gateway?: string; couponCode?: unknown; source?: unknown }>(request);
       if (payload.gateway !== 'Prepaid') throw new ApiError(400, 'Please pay online to complete your order.');
-      return await createPaymentCheckout(env, request, payload.items, normalizeAddress(payload.shippingAddress), payload.couponCode);
+      return await createPaymentCheckout(env, request, payload.items, normalizeAddress(payload.shippingAddress), payload.couponCode, payload.source);
     }
     if (adminApi) return await handleAdminApi(request, path, env);
     throw new ApiError(404, 'API route not found.');

@@ -69,3 +69,22 @@ export function groupLines(orders: Order[], of: (line: Order['items'][number], o
   return [...groups.values()].sort((a, b) => b.units - a.units || b.value - a.value);
 }
 export const bestsellers = (orders: Order[]) => groupLines(orders, line => ({ key: line.productId, label: line.title, imageUrl: line.imageUrl }));
+
+export type AudienceUnit = 'customers' | 'orders' | 'revenue';
+export type Dimension = 'source' | 'province' | 'city';
+export function audience(orders: Order[], unit: AudienceUnit, dimension: Dimension) {
+  const rows = new Map<string, {label:string; amount:number; orders:Order[]}>();
+  const seen = new Set<string>();
+  let total = 0;
+  for (const order of paid(orders).sort((a,b) => a.createdAt.localeCompare(b.createdAt))) {
+    const id = who(order).trim() || order.id;
+    if (unit === 'customers' && seen.has(id)) continue;
+    seen.add(id);
+    const label = (dimension === 'source' ? order.source : order.shippingAddress[dimension])?.trim().replace(/\s+/g,' ') || 'Unknown';
+    const key = label.toLowerCase(), entry = rows.get(key) ?? { label, amount:0, orders:[] };
+    const value = unit === 'revenue' ? order.totalInr : 1;
+    total += value; entry.amount += value; entry.orders.push(order);
+    rows.set(key,entry);
+  }
+  return { total, rows:[...rows.values()].sort((a,b) => b.amount-a.amount).map(row => ({...row, percent:total ? row.amount/total*100 : 0})) };
+}

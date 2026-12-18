@@ -6,6 +6,7 @@ import { calculateOrderTotals } from '../src/utils/commerceRules';
 import { normaliseCode } from '../src/catalog/coupons';
 import { readCatalog, readOrder, type Database, type StoredOrder } from './database';
 import { findCoupon, readPricing, readSite, redemptionStatement } from './store';
+import { validChannel } from '../src/utils/source';
 import { ApiError, json, readBody, readText } from './http';
 
 export interface PaymentEnv {
@@ -114,7 +115,7 @@ async function checkoutResponse(env: PaymentEnv, row: CheckoutRow): Promise<Resp
 }
 
 export async function createPaymentCheckout(
-  env: PaymentEnv, request: Request, cart: CartItem[], address: ShippingAddress, couponCode?: unknown,
+  env: PaymentEnv, request: Request, cart: CartItem[], address: ShippingAddress, couponCode?: unknown, source?: unknown,
 ): Promise<Response> {
   const settings = requireSettings(env);
   if (env.CHECKOUT_ENABLED !== 'true') throw new ApiError(503, 'Online ordering is temporarily unavailable.');
@@ -142,6 +143,7 @@ export async function createPaymentCheckout(
   }
   const draft: Order = {
     id: crypto.randomUUID(),
+    ...(validChannel(source) ? { source } : {}),
     orderNumber: 'BB' + randomBytes(6).toString('hex').toUpperCase(),
     createdAt: new Date().toISOString(),
     gateway: 'Prepaid', status: 'pending', isTest: false,
