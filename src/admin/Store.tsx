@@ -20,7 +20,7 @@ export function useStore(desk: Desk) {
   const load = useCallback(async () => {
     const result = await desk.send<StoreData>('/api/admin/store', 'GET');
     if (result.ok && result.data.pricing) { setStore(result.data); setFailed(false); } else setFailed(true);
-  }, [desk]);
+  }, [desk.send]);
   useEffect(() => { void load(); }, [load]);
   return { store, failed, load };
 }

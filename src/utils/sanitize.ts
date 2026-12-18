@@ -102,7 +102,7 @@ export function validateSafeImageUrl(url: string): boolean {
   if (!trimmed || trimmed.length > 512) return false;
   if (trimmed.includes('..') || CONTROL_CHARS_RE.test(trimmed)) return false;
 
-  if (/^\/assets\/(?:aistudio|designs|mockups|canvas-3q)\/[a-z0-9._-]+\.(?:png|jpe?g|webp)$/i.test(trimmed)) return true;
+  if (/^\/assets\/(?:aistudio|designs|mockups|canvas-3q|journal)\/[a-z0-9._-]+\.(?:png|jpe?g|webp)$/i.test(trimmed)) return true;
   if (/^\/assets\/[a-z0-9._-]+\.(?:png|jpe?g|webp)$/i.test(trimmed)) return true;
   if (/^\/src\/assets\/images\/[a-z0-9._-]+\.(?:png|jpe?g|webp)$/i.test(trimmed)) return true;
   if (/^\/uploads\/[a-z0-9._-]+\.(?:png|jpe?g|webp)$/i.test(trimmed)) return true;

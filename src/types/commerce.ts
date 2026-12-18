@@ -131,6 +131,8 @@ export interface Order {
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
   paidAt?: string;
+  source?: import('../utils/source').Channel;
+  shiprocket?: { state: 'sending' | 'created' | 'review'; at: string; orderId?: string; shipmentId?: string; message?: string };
   qikinkSyncState: QikinkSyncState;
   qikinkOrderId?: string;
   qikinkLastResponse?: string;
@@ -141,7 +143,7 @@ export interface Order {
 
 export interface AdminNotification {
   id: string;
-  type: 'new_order' | 'qikink_sync' | 'qikink_error';
+  type: 'shipping' | 'new_order' | 'qikink_sync' | 'qikink_error';
   title: string;
   message: string;
   orderId?: string;

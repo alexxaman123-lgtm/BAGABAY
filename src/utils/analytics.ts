@@ -1,5 +1,23 @@
 import type { Order } from '../types/commerce';
 
+import { channelFor, validChannel, type Channel } from './source';
+
+const SOURCE_KEY = 'bb-channel-v1';
+let entry: Channel | undefined;
+
+export function orderSource() {
+  if (analyticsChoice() !== 'yes' || location.pathname.startsWith('/admin')) return;
+  if (entry) return entry;
+  const url = new URL(location.href);
+  try {
+    const saved = sessionStorage.getItem(SOURCE_KEY);
+    if (validChannel(saved) && !url.searchParams.has('utm_source') && !url.searchParams.has('gclid')) return entry = saved;
+  } catch { /* storage unavailable */ }
+  entry = channelFor(url, document.referrer);
+  try { sessionStorage.setItem(SOURCE_KEY, entry); } catch { /* memory only */ }
+  return entry;
+}
+
 type AnalyticsWindow = Window & { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void; fbq?: ((...args: unknown[]) => void) & { queue?: unknown[][]; callMethod?: (...args: unknown[]) => void; push?: unknown; loaded?: boolean; version?: string }; _fbq?: unknown };
 type Config = { ga4?: string | null; meta?: string | null };
 const KEY = 'bb-analytics-consent-v1';
@@ -8,14 +26,15 @@ let starting: Promise<void> | undefined;
 let lastPath = '';
 const w = () => window as AnalyticsWindow;
 export function analyticsChoice(): string | null { try { return localStorage.getItem(KEY); } catch { return null; } }
-export function setAnalyticsChoice(value: 'yes' | 'no') { try { localStorage.setItem(KEY, value); } catch { /* unavailable */ } }
+export function setAnalyticsChoice(value: 'yes' | 'no') { try { localStorage.setItem(KEY, value); if (value === 'no') { entry = undefined; sessionStorage.removeItem(SOURCE_KEY); } } catch { /* unavailable */ } }
 function script(src: string) { const node = document.createElement('script'); node.async = true; node.src = src; document.head.appendChild(node); }
 export function startAnalytics(): Promise<void> {
   if (analyticsChoice() !== 'yes') return Promise.resolve();
   if (starting) return starting;
   starting = (async () => {
     const response = await fetch('/api/analytics/config');
-    if (!response.ok || analyticsChoice() !== 'yes') return;
+    if (!response.ok) throw new Error('Analytics unavailable');
+    if (analyticsChoice() !== 'yes') return;
     config = await response.json() as Config;
     const a = w();
     if (config.ga4) {
@@ -35,6 +54,7 @@ export function startAnalytics(): Promise<void> {
   return starting;
 }
 export async function analyticsPage() {
+  orderSource();
   if (analyticsChoice() !== 'yes') return;
   await startAnalytics();
   const path = window.location.pathname;

@@ -4,7 +4,7 @@ import { commerceMetrics } from '../../worker/operations';
 import { byShape, pairs } from '../gallery/arrange';
 import { INITIAL_PRODUCTS } from '../catalog/products';
 import type { Order } from '../types/commerce';
-import { before, bestsellers, buckets, dayOf, fromIso, isoDay, series, spanFor, totals, within } from './stats';
+import { audience, before, bestsellers, buckets, dayOf, fromIso, isoDay, series, spanFor, totals, within } from './stats';
 
 const order = (createdAt: string, totalInr: number, extra: Partial<Order> = {}): Order => ({
   id: createdAt + totalInr, orderNumber: 'BB1', createdAt, gateway: 'Prepaid', status: 'pending', subtotalInr: totalInr + 100, discountInr: 100, shippingInr: 0, totalInr, qikinkSyncState: 'not_synced', paymentProvider: 'razorpay', paymentStatus: 'paid',
@@ -47,4 +47,26 @@ test('shapes never share a row and short selections fill their rows', () => {
   for (const row of rows) assert.ok(row.works.every(p => (p.canvasFamily ?? 'portrait') === row.family));
   for (const limit of [4, 6]) for (const row of byShape(pairs(INITIAL_PRODUCTS, limit))) assert.equal(row.works.length % 2, 0);
   assert.equal(new Set(pairs(INITIAL_PRODUCTS, 6)).size, 6);
+});
+
+test('channel share counts each buyer once, normalizes regions and never imputes missing sources', () => {
+  const one = order('2026-12-02',100,{source:'Google'}), two=order('2026-12-03',400,{source:'Instagram'}), three=order('2026-12-01',500);
+  one.shippingAddress.province='Delhi';two.shippingAddress.province='delhi ';three.shippingAddress.email='new@example.invalid';
+  const list=[two,three,one,order('2026-12-01',900,{isTest:true}),order('2026-12-01',500,{paymentStatus:'pending'})];
+  assert.equal(audience(list,'customers','source').total,2);
+  assert.deepEqual(audience(list,'customers','source').rows.map(x=>[x.label,x.percent]),[['Unknown',50],['Google',50]]);
+  assert.equal(audience(list,'orders','province').rows[0].amount,2);
+  assert.equal(audience(list,'revenue','source').total,1000);
+  assert.deepEqual(audience([],'orders','city').rows,[]);
+});
+
+test('campaign and referral classification is limited to coarse channel names', async()=>{
+  const {channelFor,validChannel}=await import('../utils/source.ts');
+  const url = new URL('https://bagabay.com/shop');
+  assert.equal(channelFor(url,'https://l.instagram.com/abc'),'Instagram');
+  assert.equal(channelFor(url,'https://evilgoogle.com/'),'Referral');
+  assert.equal(channelFor(url,''),'Direct');
+  assert.equal(channelFor(new URL('?utm_source=fb',url),''),'Facebook');
+  assert.equal(channelFor(new URL('?utm_source=private%40example.com',url),''),'Other campaign');
+  assert.equal(validChannel('private@example.com'),false);
 });

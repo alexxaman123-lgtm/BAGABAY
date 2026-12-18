@@ -85,7 +85,7 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     const square = (await readCatalog(DB)).find(p => p.canvasFamily === 'square');
     const supplierItem = { productId: square.id, size: '36x36-floater-gold', quantity: 1 };
     const cart = [{ productId: product.id, size: '20x30', quantity: 1 }, supplierItem];
-    const checkoutBody = { items: cart, shippingAddress: address, gateway: 'Prepaid', totalInr: 1 };
+    const checkoutBody = { items: cart, shippingAddress: address, gateway: 'Prepaid', source: 'Instagram', totalInr: 1 };
     const nonce = crypto.randomUUID();
     const headers = { 'Idempotency-Key': nonce };
     assert.equal((await request(env, '/api/orders', { ...checkoutBody, gateway: 'COD' }, headers)).status, 400);
@@ -138,6 +138,8 @@ test('online payments preserve captured status, reject forged callbacks, and ded
     assert.equal(order.isTest, false);
     assert.equal(order.gateway, 'Prepaid');
     const storedOrder = JSON.parse(DB.db.prepare('SELECT payload FROM orders WHERE id = ?').get(order.id).payload);
+    assert.equal(storedOrder.source, 'Instagram');
+    assert.equal(order.source, undefined);
     assert.equal(storedOrder.items[1].fulfillmentProvider, 'supplier');
     assert.equal(order.items[1].fulfillmentProvider, undefined);
     assert.equal(order.items[0].sku, undefined);

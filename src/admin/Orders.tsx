@@ -7,7 +7,7 @@ import type { Desk } from './types';
 import { buyer, Chip, Empty, Facts, Finder, moment, PaymentChip, plural, Sheet, STATUS, STATUSES, StatusChip, Tabs, Thumb, tidy } from './ui';
 
 const sizeOf = (item: Order['items'][number]) => item.variantLabel ?? PRINT_SIZE_SPECS[item.size]?.label ?? item.size;
-const matches = (order: Order, query: string) => !query || [order.orderNumber, buyer(order), order.shippingAddress.city, order.shippingAddress.email, order.shippingAddress.phone, order.razorpayPaymentId, order.shipment?.trackingNumber, ...order.items.map(i => i.title)].some(text => text?.toLowerCase().includes(query));
+const matches = (order: Order, query: string) => !query || [order.orderNumber, buyer(order), order.shippingAddress.city, order.shippingAddress.province, order.source, order.shiprocket?.orderId, order.shippingAddress.email, order.shippingAddress.phone, order.razorpayPaymentId, order.shipment?.trackingNumber, ...order.items.map(i => i.title)].some(text => text?.toLowerCase().includes(query));
 
 /** `start` arrives from other sections: "status:shipped", with "@20430-20459" to keep to those days, or words to search for. */
 export function Orders({ desk, start }: { desk: Desk; start: string }) {
@@ -82,6 +82,10 @@ export function OrderSheet({ desk, order, onClose }: { desk: Desk; order: Order;
       <h3>Deliver to <button type="button" className="adm-link" onClick={() => copy(address.join('\n') + '\n' + a.phone, 'Address')}><Copy size={14} aria-hidden="true" />Copy address</button></h3>
       <address>{address.map(line => <span key={line}>{line}</span>)}<a href={'tel:' + a.phone}>{a.phone}</a><a href={'mailto:' + a.email}>{a.email}</a></address>
 
+      <h3>Acquisition</h3>
+      <Facts rows={[[ 'Channel',order.source || 'Unknown' ],['Region',a.city+', '+a.province]]}/>
+      {order.shiprocket && <><h3>Shiprocket</h3><Facts rows={[['Handoff',order.shiprocket.state==='created'?'Order created':order.shiprocket.state==='review'?'Needs review':'Sending'],['Order ID',order.shiprocket.orderId||'—'],['Shipment ID',order.shiprocket.shipmentId||'—']]}/>
+        <p className="adm-note">{order.shiprocket.message || (order.shiprocket.state==='created'?'Manage courier assignment, pickup and cancellation in Shiprocket. Changing this store status does not cancel a shipping order.':'Check Shiprocket before resending manually.')}</p></>}
       <h3>History</h3>
       <ol className="adm-steps">{steps.filter(([, at]) => at).map(([name, at]) => <li key={name}><span>{name}</span><time dateTime={at}>{moment(at!)}</time></li>)}</ol>
       <Facts rows={[['Payment', order.razorpayPaymentId ? <button type="button" className="adm-link" onClick={() => copy(order.razorpayPaymentId!, 'Payment ID')}>{order.razorpayPaymentId}</button> : order.gateway], ['Qikink order', order.qikinkOrderId || (supplierOnly ? 'Made by the canvas supplier' : 'Not sent yet')]]} />

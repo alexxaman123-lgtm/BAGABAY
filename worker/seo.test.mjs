@@ -157,3 +157,12 @@ test('CRM login has its own non-cacheable, non-frameable document and script pol
   assert.match(headers.get('content-security-policy'), /script-src 'self' 'nonce-/);
   assert.notEqual(headers.get('content-security-policy'), (await get('/admin')).headers.get('content-security-policy'));
 });
+
+test('every journal article has its own public sharing image and article schema image', async () => {
+  const { pageSeo } = await import('../src/utils/seo.ts');
+  for (const article of ARTICLES) {
+    const page = pageSeo('/journal/' + article.slug, []);
+    assert.equal(page.image, 'https://bagabay.com' + article.cover);
+    assert.deepEqual(page.schema.find(s => s['@type'] === 'Article').image, [page.image]);
+  }
+});

@@ -120,7 +120,7 @@ export default function App() {
   }, [navigate]);
   // Leaving the CRM must load a fresh document with the storefront's own script policy.
   const openStore = () => window.location.assign('/');
-  const fallback = <main className="premium-content" role="status">Loading BagaBay…</main>;
+  const fallback = route.kind==='admin' ? <main role="status" style={{minHeight:'100dvh',display:'grid',placeItems:'center',background:'#09090b',color:'#c8afff',letterSpacing:'.14em'}}>BAGABAY</main> : <main className="premium-content" role="status">Loading BagaBay…</main>;
   if (route.kind === 'admin') return <Suspense fallback={fallback}>{!adminToken ? <AdminAuthGate onAuthenticated={setAdminToken} onBackToStore={openStore}/> : <AdminCrmView token={adminToken} onLogout={() => setAdminToken(null)} onOpenStorefront={openStore} onCatalogMutated={fetchProducts}/>}</Suspense>;
   const page = behind ?? view, shown = page.route;
   const collection = shown.kind === 'collection' ? publishedCollections(products).find(c => c.slug === shown.slug) : undefined;

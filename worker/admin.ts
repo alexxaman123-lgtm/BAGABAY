@@ -52,6 +52,21 @@ export async function storeAdmin(request: Request, path: string, db: Database, a
     await writeSetting(db, 'pricing', pricing, actor, 'Changed the price list');
     return json({ pricing });
   }
+  if (method === 'PATCH' && path === '/api/admin/seo') {
+    owner(actor);
+    const { route, title, description, reset } = await readBody<{route?:unknown;title?:unknown;description?:unknown;reset?:unknown}>(request,4096);
+    if (typeof route !== 'string' || !/^\/[a-z0-9/-]{0,119}$/.test(route) || route.startsWith('/admin') || route.startsWith('/api'))
+      throw new ApiError(400,'Choose a public store page.');
+    const site = await readSite(db);
+    if (reset === true) delete site.seo[route];
+    else {
+      if (typeof title !== 'string' || !title.trim() || title.length > 70 || typeof description !== 'string' || !description.trim() || description.length > 170)
+        throw new ApiError(400,'Use a title up to 70 characters and a description up to 170.');
+      site.seo[route] = { title:title.trim(), description:description.trim() };
+    }
+    await writeSetting(db,'site',site,actor,'Updated search listing for '+route);
+    return json({site});
+  }
   if (method === 'PUT' && path === '/api/admin/site') {
     owner(actor);
     const site = normaliseSite((await readBody<{ site?: unknown }>(request, 400 * 1024)).site);
