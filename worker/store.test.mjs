@@ -7,8 +7,13 @@ import { productPath } from '../src/utils/seo.ts';
 
 const binding = () => {
   const db = new DatabaseSync(':memory:');
-  const lazy = (sql, values) => ({ bind: (...next) => lazy(sql, next), first: async () => db.prepare(sql).get(...values) ?? null, all: async () => ({ results: db.prepare(sql).all(...values) }), run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...values).changes) } }) });
-  return { prepare: sql => lazy(sql, []), batch: async list => { db.exec('BEGIN'); try { const out = []; for (const s of list) out.push(await s.run()); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } } };
+  const lazy = (sql, values) => ({ bind: (...next) => lazy(sql, next), first: async () => db.prepare(sql).get(...values) ?? null, all: async () => ({ results: db.prepare(sql).all(...values) }), run: () => ({ meta: { changes: Number(db.prepare(sql).run(...values).changes) } }) });
+  // DatabaseSync has one connection. Keep a D1 batch atomic across concurrent scheduler calls.
+  return { prepare: sql => lazy(sql, []), batch: async list => {
+    db.exec('BEGIN');
+    try { const out = list.map(s => s.run()); db.exec('COMMIT'); return out; }
+    catch (e) { db.exec('ROLLBACK'); throw e; }
+  } };
 };
 const template = '<!doctype html><html><head><title>x</title></head><body><div id="root"></div></body></html>';
 async function fixture() {
