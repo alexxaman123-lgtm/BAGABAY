@@ -1,3 +1,4 @@
+import { syncTracking, trackingAction, withStage } from './tracking';
 import { ApiError, json, readBody } from './http';
 import { htmlRedirectTarget, isAssetPath, secureRedirectTarget } from './canonical';
 import { renderSeoHtml } from './seo';
@@ -13,7 +14,8 @@ import { checkoutStatus, createPaymentCheckout, paymentWebhook, verifyPayment, t
 import { Buffer } from 'node:buffer';
 import { randomBytes } from 'node:crypto';
 import type { AdminNotification, CartItem, Order, OrderStatus, ShippingAddress } from '../src/types/commerce';
-import { aggregateCustomersFromOrders, buildQikinkOrderPayload, validateSafeImageUrl, validateShippingAddress } from '../src/utils/commerceRules';
+import { clearInterruptedFiles, customerList, profileApi, syncCustomers } from './customers';
+import { buildQikinkOrderPayload, validateSafeImageUrl, validateShippingAddress } from '../src/utils/commerceRules';
 import { sanitizeEmail, sanitizePhone, sanitizePinCode, sanitizeText } from '../src/utils/sanitize';
 import { parseProductBody } from '../server/product';
 import { dispatchOrderToQikink, getQikinkStatusSummary, testQikinkConnection } from '../server/qikink';
@@ -27,8 +29,9 @@ interface StoredArtwork {
 }
 
 interface ArtworkBucket {
-  put(key: string, bytes: Uint8Array, options: { httpMetadata: { contentType: string } }): Promise<unknown>;
-  get(key: string): Promise<StoredArtwork | null>;
+  put(key: string, bytes: Uint8Array, options: { ssecKey?: string; httpMetadata: { contentType: string } }): Promise<unknown>;
+  get(key: string, options?: { ssecKey: string }): Promise<StoredArtwork | null>;
+  delete(key: string): Promise<void>;
   head(key: string): Promise<StoredArtwork | null>;
 }
 
@@ -54,7 +57,7 @@ const IMAGE_CONTENT_TYPES = {
   jpg: 'image/jpeg',
   webp: 'image/webp',
 } as const;
-const ORDER_STATUSES: OrderStatus[] = ['pending', 'synced_to_qikink', 'in_production', 'shipped', 'delivered', 'cancelled'];
+const ORDER_STATUSES: OrderStatus[] = ['pending', 'synced_to_qikink', 'in_production', 'ready_to_dispatch', 'shipped', 'delivered', 'cancelled'];
 const NOT_FOUND_HTML = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Page not found | Baga Bay</title><meta name="robots" content="noindex, follow"><meta name="description" content="This page has moved or is no longer here."><style>body{margin:0;min-height:100svh;display:grid;place-content:center;gap:16px;padding:24px;text-align:center;background:#e9e2d4;color:#302925;font:16px/1.6 system-ui,sans-serif}h1{margin:0;font:500 44px/1.05 Georgia,serif}p{margin:0}a{color:inherit;text-underline-offset:4px}</style></head><body><h1>This wall is empty</h1><p>The page you were looking for has moved or is no longer here.</p><p><a href="/shop">See all canvases</a></p></body></html>';
 
 // Cloudflare Pages answers a missing file with the SPA shell, which carries no
@@ -102,6 +105,7 @@ async function lookupOrder(db: Database, request: Request): Promise<Response> {
     orderNumber: order.orderNumber, status: order.status, createdAt: order.createdAt,
     totalInr: order.totalInr, gateway: order.gateway, paymentStatus: order.paymentStatus,
     shipment: order.shipment,
+    stageEvents: order.stageEvents?.map(({status,at}) => ({status,at})),
     items: order.items.map(({ title, size, quantity }) => ({ title, size, quantity })),
   });
 }
@@ -118,6 +122,10 @@ async function dashboard(env: Env): Promise<Response> {
   const { results } = await db.prepare('SELECT * FROM orders ORDER BY created_at DESC').all<StoredOrder>();
   const orders = results.map(readOrder);
   const customerOrders = orders.filter((order) => !order.isTest);
+  const contacts = await customerList(db, customerOrders).catch(() => {
+    console.error('Customer profile refresh failed');
+    return { customers: [], customerSyncError: true };
+  });
   const notifications = await db.prepare('SELECT payload, is_read FROM notifications ORDER BY created_at DESC LIMIT 30')
     .all<{ payload: string; is_read: number }>();
   // Checkouts without a confirmed payment, read-only. Who the shopper was stays out of it: no order exists yet.
@@ -134,7 +142,7 @@ async function dashboard(env: Env): Promise<Response> {
       inHousePercent: products.length ? Math.round(products.filter((p) => p.isInHouseExclusive).length / products.length * 100) : 0,
       unreadNotifications: unread?.count ?? 0,
     },
-    products, orders, customers: aggregateCustomersFromOrders(customerOrders), qikink: qikinkSummary(env),
+    products, orders, ...contacts, qikink: qikinkSummary(env),
     paymentsLive: checkoutStatus(env).enabled && checkoutStatus(env).mode === 'live',
     openPayments: open.results.map((row) => {
       const draft = JSON.parse(row.order_payload) as Order;
@@ -258,6 +266,7 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
   }
   if (!actor) throw new ApiError(401, 'Sign in to the BagaBay Admin CRM.');
   if (method === 'GET' && path === '/api/admin/dashboard') return dashboard(env);
+  if (path.startsWith('/api/admin/customers/')) return profileApi(request, path, env, actor);
   if (path === '/api/admin/integrations') return integrationApi(request, env, actor);
   const store = await storeAdmin(request, path, db, actor);
   if (store) return store;
@@ -299,7 +308,7 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
     return json({ product: saved }, method === 'POST' ? 201 : 200);
   }
 
-  const orderPath = path.match(/^\/api\/admin\/orders\/([a-z0-9-]+)\/(status|qikink-sync|qikink-payload|operations)$/i);
+  const orderPath = path.match(/^\/api\/admin\/orders\/([a-z0-9-]+)\/(status|qikink-sync|qikink-payload|operations|tracking)$/i);
   if (orderPath) {
     const [, id, action] = orderPath;
     const row = await db.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first<StoredOrder>();
@@ -307,6 +316,11 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
     const order = readOrder(row);
     if (method === 'GET' && action === 'qikink-payload') return json({ env: 'live', payload: buildQikinkOrderPayload(order, 'live') });
     if (method === 'POST' && action === 'qikink-sync') return syncLiveOrder(row, order, env);
+    if (method === 'POST' && action === 'tracking') {
+      const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
+      if (!(await env.API_RATE_LIMIT.limit({key:'admin-track:'+ip})).success) throw new ApiError(429,'Try again in a minute.');
+      return trackingAction(request,env,row,actor);
+    }
     if (method === 'PATCH' && action === 'operations') {
       const body = await readBody<{ carrier?: unknown; trackingNumber?: unknown; fulfillmentCostInr?: unknown; paymentFeeInr?: unknown; refundInr?: unknown; otherCostInr?: unknown }>(request);
       const carrier = sanitizeText(body.carrier, 80);
@@ -318,18 +332,19 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
       if (!allBlank && Number(body.refundInr) > order.totalInr) throw new ApiError(400, 'Refund cannot exceed paid order value.');
       const finance = allBlank ? null : { fulfillmentCostInr: body.fulfillmentCostInr, paymentFeeInr: body.paymentFeeInr, refundInr: body.refundInr, otherCostInr: body.otherCostInr };
       const shipment = carrier ? { carrier, trackingNumber } : null;
-      const changed = await db.prepare("UPDATE orders SET payload = json_set(payload, '$.finance', json(?), '$.shipment', json(?)) WHERE id = ? AND dispatch_state != 'sending'")
-        .bind(JSON.stringify(finance), JSON.stringify(shipment), id).run();
-      if (changed.meta.changes !== 1) throw new ApiError(409, 'Order dispatch is in progress.');
+      const changed = await db.prepare("UPDATE orders SET payload = json_set(payload, '$.finance', json(?), '$.shipment', json(?)) WHERE id = ? AND payload=? AND dispatch_state != 'sending'")
+        .bind(JSON.stringify(finance), JSON.stringify(shipment), id, row.payload).run();
+      if (changed.meta.changes !== 1) throw new ApiError(409, 'This order changed or is being dispatched. Refresh before saving.');
       return json({ ok: true });
     }
     if (method === 'PATCH' && action === 'status') {
       const { status } = await readBody<{ status: OrderStatus }>(request);
       if (!ORDER_STATUSES.includes(status)) throw new ApiError(400, 'Invalid order status.');
-      const changed = await db.prepare(`UPDATE orders SET payload = json_set(payload, '$.status', ?)
-        WHERE id = ? AND dispatch_state != 'sending'`).bind(status, id).run();
-      if (changed.meta.changes !== 1) throw new ApiError(409, 'Order dispatch is in progress.');
-      return json({ order: { ...order, status } });
+      const updated = withStage(order, status, actor.name, new Date().toISOString());
+      const changed = await db.prepare("UPDATE orders SET payload=? WHERE id=? AND payload=? AND dispatch_state!='sending'")
+        .bind(JSON.stringify(updated),id,row.payload).run();
+      if (changed.meta.changes !== 1) throw new ApiError(409, 'This order changed or is being dispatched. Refresh before saving.');
+      return json({ order: updated });
     }
   }
   throw new ApiError(404, 'API route not found.');
@@ -356,6 +371,11 @@ async function runOperations(env: Env): Promise<void> {
     const { results } = await env.DB.prepare("SELECT o.* FROM orders o LEFT JOIN order_email_delivery e ON e.order_id = o.id WHERE o.is_test = 0 AND e.order_id IS NULL AND json_extract(o.payload, '$.paymentProvider') = 'razorpay' AND json_extract(o.payload, '$.paymentStatus') = 'paid' AND json_extract(o.payload, '$.paidAt') >= ? ORDER BY o.created_at LIMIT 10").bind(emailSince).all<StoredOrder>();
     for (const row of results) await sendOrderEmail(env, readOrder(row));
   }
+  await syncTracking(env).catch(() => console.error('Tracking sync failed'));
+  try {
+    await syncCustomers(env.DB);
+    if (env.ARTWORK_MEDIA) await clearInterruptedFiles(env.DB, env.ARTWORK_MEDIA);
+  } catch { console.error('Customer profile maintenance failed'); }
 }
 
 // Sent with every response. No includeSubDomains: HSTS on subdomains that are not served over HTTPS would lock visitors out.

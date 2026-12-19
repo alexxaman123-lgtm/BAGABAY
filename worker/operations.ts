@@ -59,8 +59,8 @@ export async function sendOrderEmail(env: OperationsEnv, order: Order): Promise<
         text: ['Thank you for shopping with BagaBay. Your online payment has been confirmed.',
           'Order: ' + order.orderNumber,
           ...order.items.map(i => i.title + ' (' + i.size + ') × ' + i.quantity),
-          'Amount paid: INR ' + order.totalInr, 'Check your order using your order number and checkout contact at https://bagabay.com/',
-          'For assistance, contact hello@bagabay.in.'].join('\n') }),
+          'Amount paid: INR ' + order.totalInr, 'Track your order with your order number and checkout email or mobile number: https://bagabay.com/contact-us#track-order',
+          'For assistance, contact hello@bagabay.com.'].join('\n') }),
       signal: AbortSignal.timeout(10000),
     });
     if (response.ok) state = 'sent';

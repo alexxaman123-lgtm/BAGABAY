@@ -62,6 +62,7 @@ const VALID_ORDER_STATUSES: OrderStatus[] = [
   'pending',
   'synced_to_qikink',
   'in_production',
+  'ready_to_dispatch',
   'shipped',
   'delivered',
   'cancelled',

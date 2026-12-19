@@ -28,14 +28,14 @@ export async function analyticsConfig(env: IntegrationEnv) {
   const s = await read(env);
   return publicAnalytics({ DB:env.DB, META_PIXEL_ID:s.metaEnabled ? s.pixel : '', GA4_MEASUREMENT_ID:s.gaEnabled ? s.ga4 : '' });
 }
-const root = 'https://apiv2.shiprocket.in/v1/external/';
+export const shiprocketRoot = 'https://apiv2.shiprocket.in/v1/external/';
 async function post(path: string, body: object, token?: string) {
-  const res = await fetch(root + path, { method:'POST', redirect:'error', signal:AbortSignal.timeout(12000),
+  const res = await fetch(shiprocketRoot + path, { method:'POST', redirect:'error', signal:AbortSignal.timeout(12000),
     headers: { 'Content-Type':'application/json', ...(token ? { Authorization:'Bearer ' + token } : {}) }, body:JSON.stringify(body) });
   if (!res.ok) throw new Error('Provider request rejected');
   return await res.json() as { token?:string; order_id?:number; shipment_id?:number };
 }
-async function authenticate(env: IntegrationEnv) {
+export async function authenticate(env: IntegrationEnv) {
   if (!configured(env)) throw new ApiError(409,'Configure both Shiprocket API secrets in Cloudflare first.');
   try {
     const { token } = await post('auth/login', { email:env.SHIPROCKET_API_EMAIL!.trim(), password:env.SHIPROCKET_API_PASSWORD });

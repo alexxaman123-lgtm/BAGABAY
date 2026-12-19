@@ -62,6 +62,7 @@ function Contact() {
 
   const address = <a href={`mailto:${STORE_LEGAL_ENTITY.supportEmail}`}>{STORE_LEGAL_ENTITY.supportEmail}</a>;
   return <section aria-label="Contact BagaBay">
+    <p><a href="#track-order" className="solid-link">Track your order</a></p>
     <p>Email {address}. {STORE_LEGAL_ENTITY.responseSla}.<br />Studio hours: {STORE_LEGAL_ENTITY.supportHours}.</p>
     <h2>Send us a message</h2>
     {drafted ? <div role="status">

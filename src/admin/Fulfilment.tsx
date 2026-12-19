@@ -6,7 +6,7 @@ import { real } from './stats';
 import type { Desk } from './types';
 import { buyer, Card, Chip, Empty, Finder, moment, plural, StatusChip, Tabs, Thumb } from './ui';
 
-const STAGES = [['pending', 'To send'], ['synced_to_qikink', 'Sent to print'], ['in_production', 'In production'], ['shipped', 'Shipped']] as const;
+const STAGES = [['pending', 'To send'], ['synced_to_qikink', 'Sent to print'], ['in_production', 'Being printed'], ['ready_to_dispatch', 'Ready to dispatch'], ['shipped', 'Dispatched']] as const;
 
 export function Fulfilment({ desk }: { desk: Desk }) {
   const { data, send } = desk, orders = real(data.orders), [stage, setStage] = useState<string>('pending'), [testing, setTesting] = useState(false), [tested, setTested] = useState<{ ok: boolean; message: string } | null>(null), [query, setQuery] = useState('');

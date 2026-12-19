@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { CustomerProfile } from './CustomerProfile';
 import { Copy, Send, X } from 'lucide-react';
 import type { Order, OrderStatus } from '../types/commerce';
 import { formatInr, PRINT_SIZE_SPECS } from '../utils/commerceRules';
@@ -40,6 +41,7 @@ const MONEY = [['fulfillmentCostInr', 'Fulfilment, including shipping'], ['payme
 
 export function OrderSheet({ desk, order, onClose }: { desk: Desk; order: Order; onClose: () => void }) {
   const { data, send, refresh } = desk, [busy, setBusy] = useState(''), [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [shipId, setShipId] = useState('');
   const a = order.shippingAddress, path = '/api/admin/orders/' + encodeURIComponent(order.id), supplierOnly = order.items.every(i => i.fulfillmentProvider === 'supplier');
   const address = [buyer(order), a.address1, a.address2, a.city + ', ' + a.province + ' ' + a.zip].filter(Boolean);
   const copy = (text: string, name: string) => void navigator.clipboard.writeText(text).then(() => setNotice({ ok: true, text: name + ' copied.' }), () => setNotice({ ok: false, text: 'Your browser did not allow copying.' }));
@@ -58,6 +60,13 @@ export function OrderSheet({ desk, order, onClose }: { desk: Desk; order: Order;
     if (result.ok) { await refresh(); setNotice({ ok: true, text: 'Shipment and cost records saved.' }); } else setNotice({ ok: false, text: result.data.error || 'Could not save the records.' });
     setBusy('');
   };
+  const track = async (action: string) => {
+    setBusy('tracking'); setNotice(null);
+    const result = await send(path+'/tracking','POST',{action,orderId:shipId.trim()});
+    await refresh();
+    setNotice({ok:result.ok,text:result.data.message || result.data.error || 'Please check tracking again.'});
+    setBusy('');
+  };
   const print = async () => {
     setBusy('print'); setNotice(null);
     const result = await send(path + '/qikink-sync', 'POST', {});
@@ -68,6 +77,9 @@ export function OrderSheet({ desk, order, onClose }: { desk: Desk; order: Order;
   const blocked = supplierOnly ? 'Every item in this order is made by the canvas supplier. Arrange it with them.' : order.isTest ? 'Test orders cannot be sent.' : order.qikinkSyncState === 'synced_live' ? '' : !data.paymentsLive ? 'Sending needs Razorpay live payments.' : !data.qikink.configured ? 'Qikink is not connected yet.'
     : order.paymentProvider !== 'razorpay' || order.paymentStatus !== 'paid' || !order.razorpayOrderId || !order.razorpayPaymentId ? 'Only verified paid orders can be sent.' : order.status !== 'pending' ? 'Only pending orders can be sent.' : '';
   const steps: [string, string | undefined][] = [['Order placed', order.createdAt], ['Payment confirmed', order.paidAt], ['Sent to Qikink', order.qikinkSyncedAt]];
+  for (const e of order.stageEvents ?? []) steps.push([STATUS[e.status]+' · '+e.source,e.at]);
+  const linked = supplierOnly ? order.shiprocket?.state==='created' : order.items.every(i=>i.fulfillmentProvider!=='supplier') && !!order.qikinkOrderId;
+  const trackable = !order.isTest && order.paymentStatus==='paid' && !['cancelled','delivered'].includes(order.status);
 
   return <Sheet title={<>Order #{order.orderNumber}</>} onClose={onClose} busy={Boolean(busy)}>
     <div className="adm-sheet-body">
@@ -84,17 +96,41 @@ export function OrderSheet({ desk, order, onClose }: { desk: Desk; order: Order;
 
       <h3>Acquisition</h3>
       <Facts rows={[[ 'Channel',order.source || 'Unknown' ],['Region',a.city+', '+a.province]]}/>
-      {order.shiprocket && <><h3>Shiprocket</h3><Facts rows={[['Handoff',order.shiprocket.state==='created'?'Order created':order.shiprocket.state==='review'?'Needs review':'Sending'],['Order ID',order.shiprocket.orderId||'—'],['Shipment ID',order.shiprocket.shipmentId||'—']]}/>
+      {order.shiprocket && <><h3>Shiprocket</h3><Facts rows={[['Handoff',order.shiprocket.state==='created'?'Order created':order.shiprocket.state==='review'?'Needs review':order.shiprocket.state==='manual'?'Manual booking reserved':'Sending'],['Order ID',order.shiprocket.orderId||'—'],['Shipment ID',order.shiprocket.shipmentId||'—']]}/>
         <p className="adm-note">{order.shiprocket.message || (order.shiprocket.state==='created'?'Manage courier assignment, pickup and cancellation in Shiprocket. Changing this store status does not cancel a shipping order.':'Check Shiprocket before resending manually.')}</p></>}
+      {trackable && <section>
+        <h3>Website tracking</h3>
+        <p className="adm-note">Choose a stage above to update Track Order. Mark dispatched only after the courier picks up the parcel.</p>
+        {linked && <>
+          <p className="adm-note">{order.tracking?.paused ? 'Automatic tracking paused.' : 'Automatic checks use linked shipment data when credentials are active.'}
+            {order.tracking && ' Last action · '+order.tracking.source+' · '+moment(order.tracking.checkedAt)}</p>
+          {order.tracking?.issue && <p className="adm-notice" data-bad>{order.tracking.issue}</p>}
+          <div className="bb-track-controls">
+            <button type="button" className="adm-button" disabled={!!busy} onClick={()=>void track('refresh')}>Check tracking now</button>
+            <button type="button" className="adm-button" disabled={!!busy} onClick={()=>void track(order.tracking?.paused?'resume':'pause')}>{order.tracking?.paused?'Resume tracking':'Pause auto updates'}</button>
+          </div>
+        </>}
+        {supplierOnly && !order.shiprocket && <>
+          <p className="adm-note">For a manual booking, reserve this order first. That blocks automatic creation. Use {order.orderNumber} as the Shiprocket channel order number.</p>
+          <button type="button" className="adm-button" disabled={!!busy} onClick={()=>void track('manual')}>Reserve for manual Shiprocket booking</button>
+        </>}
+        {supplierOnly && ['manual','review'].includes(order.shiprocket?.state || '') && <>
+          <p className="adm-note">Link the existing parcel for {order.orderNumber}. Use the numeric Shiprocket order ID. No new shipment will be created.</p>
+          <div className="bb-track-controls"><label className="adm-field"><span>Shiprocket order ID</span>
+            <input inputMode="numeric" value={shipId} onChange={e=>setShipId(e.target.value)} maxLength={20}/></label>
+            <button type="button" className="adm-button" disabled={!!busy || !/^\d+$/.test(shipId.trim())} onClick={()=>void track('link')}>Verify and link</button></div>
+        </>}
+        {!supplierOnly && order.items.some(i=>i.fulfillmentProvider==='supplier') && <p className="adm-note">Mixed suppliers · review both parcels and update the order manually.</p>}
+      </section>}
       <h3>History</h3>
-      <ol className="adm-steps">{steps.filter(([, at]) => at).map(([name, at]) => <li key={name}><span>{name}</span><time dateTime={at}>{moment(at!)}</time></li>)}</ol>
+      <ol className="adm-steps">{steps.filter(([, at]) => at).map(([name, at]) => <li key={name+at}><span>{name}</span><time dateTime={at}>{moment(at!)}</time></li>)}</ol>
       <Facts rows={[['Payment', order.razorpayPaymentId ? <button type="button" className="adm-link" onClick={() => copy(order.razorpayPaymentId!, 'Payment ID')}>{order.razorpayPaymentId}</button> : order.gateway], ['Qikink order', order.qikinkOrderId || (supplierOnly ? 'Made by the canvas supplier' : 'Not sent yet')]]} />
 
       <h3>Print fulfilment</h3>
       {order.qikinkLastResponse && <p className="adm-note">{tidy(order.qikinkLastResponse)}</p>}
       {order.qikinkSyncState === 'synced_live' ? <p className="adm-note">This order is already with Qikink.</p> : <><button type="button" className="adm-button adm-primary" disabled={Boolean(blocked) || Boolean(busy)} onClick={() => void print()}><Send size={16} aria-hidden="true" />{busy === 'print' ? 'Sending' : 'Send to Qikink'}</button>{blocked && <p className="adm-note">{blocked}</p>}</>}
 
-      <form key={order.id} onSubmit={save} className="adm-form">
+      <form key={order.id+':'+(order.shipment?.trackingNumber ?? '')+':'+(order.shipment?.carrier ?? '')} onSubmit={save} className="adm-form">
         <h3>Shipment</h3>
         <div className="adm-pair"><label className="adm-field"><span>Carrier</span><input name="carrier" defaultValue={order.shipment?.carrier ?? ''} maxLength={80} /></label><label className="adm-field"><span>Tracking number</span><input name="trackingNumber" defaultValue={order.shipment?.trackingNumber ?? ''} maxLength={100} /></label></div>
         <h3>Actual costs</h3>
@@ -125,12 +161,20 @@ export function Payments({ desk }: { desk: Desk }) {
 
 export function Customers({ desk }: { desk: Desk }) {
   const [query, setQuery] = useState(''), [sort, setSort] = useState<'spent' | 'orders' | 'recent'>('spent'), q = query.trim().toLowerCase();
-  const list = desk.data.customers.filter(c => !q || [c.name, c.email, c.phone, c.city, c.province].some(text => text.toLowerCase().includes(q)))
+  const [selected, select] = useState('');
+  const profile = desk.data.customers.find(c => c.id === selected);
+  const matchesOrders = new Set(q ? desk.data.orders.filter(o=>!o.isTest && matches(o,q.replace(/^#/,''))).map(o=>o.id) : []);
+  const list = desk.data.customers.filter(c => !q || c.orderIds?.some(id=>matchesOrders.has(id)) || [c.name, c.email, c.phone, c.city, c.province].some(text => text.toLowerCase().includes(q)))
     .sort((a, b) => sort === 'orders' ? b.ordersCount - a.ordersCount || b.totalSpentInr - a.totalSpentInr : sort === 'recent' ? b.lastOrderAt.localeCompare(a.lastOrderAt) : b.totalSpentInr - a.totalSpentInr);
   return <>
-    <div className="adm-bar"><Tabs label="Sort customers" value={sort} onChange={setSort} options={[{ id: 'spent', label: 'Highest spend' }, { id: 'orders', label: 'Most orders' }, { id: 'recent', label: 'Most recent' }]} /><Finder value={query} onChange={setQuery} label="Search name, contact or city" /></div>
-    <div className="adm-card" data-flush>{list.length ? <div className="adm-scroll"><table className="adm-table"><thead><tr><th scope="col">Customer</th><th scope="col">Contact</th><th scope="col">Location</th><th scope="col">Last order</th><th scope="col" className="num">Orders</th><th scope="col" className="num">Total spent</th></tr></thead><tbody>{list.map(c => <tr key={c.email}>
-      <td data-head><b>{c.name}</b></td><td data-label="Contact"><a href={'mailto:' + c.email}>{c.email}</a><small><a href={'tel:' + c.phone}>{c.phone}</a></small></td><td data-label="Location">{c.city}, {c.province}</td><td data-label="Last order">{moment(c.lastOrderAt)}</td>
-      <td data-label="Orders" className="num"><button type="button" className="adm-row-link" aria-label={'See orders from ' + c.name} onClick={() => desk.go('orders', c.email)}>{c.ordersCount}</button></td><td data-label="Total spent" className="num"><b>{formatInr(c.totalSpentInr)}</b></td></tr>)}</tbody></table></div> : <Empty>{desk.data.customers.length ? 'No customers match.' : 'Customers appear here after their first order.'}</Empty>}</div>
+    <div className="adm-bar"><Tabs label="Sort customers" value={sort} onChange={setSort} options={[{ id: 'spent', label: 'Highest spend' }, { id: 'orders', label: 'Most orders' }, { id: 'recent', label: 'Most recent' }]} /><Finder value={query} onChange={setQuery} label="Search by name, contact, city, order or AWB" /></div>
+    {profile && <CustomerProfile key={profile.id} customer={profile} desk={desk} onClose={()=>select('')}/>}
+    {desk.data.customerSyncPending && <p role="status" className="adm-note">Importing previous purchases. Totals are partial until sync finishes.</p>}
+    {desk.data.customerSyncError ? <p role="alert" className="adm-notice" data-bad>Customer profiles are temporarily unavailable. Orders are still accessible.</p> :
+    <div className="adm-card" data-flush>{list.length ? <div className="adm-scroll"><table className="adm-table adm-table-tap"><thead><tr><th scope="col">Customer</th><th scope="col">Contact</th><th scope="col">Location</th><th scope="col">Last order</th><th scope="col" className="num">Orders</th><th scope="col" className="num">Total paid</th></tr></thead><tbody>{list.map(c => <tr key={c.id || c.email} onClick={e => {
+        if (c.id && !(e.target as HTMLElement).closest('a,button')) select(c.id);
+      }}>
+      <td data-head>{c.id ? <button type="button" className="adm-row-link" aria-label={'Open customer '+c.name} onClick={()=>select(c.id!)}>{c.name}</button> : <b>{c.name}</b>}</td><td data-label="Contact"><a href={'mailto:' + c.email}>{c.email}</a><small><a href={'tel:' + c.phone}>{c.phone}</a></small></td><td data-label="Location">{c.city}, {c.province}</td><td data-label="Last order">{moment(c.lastOrderAt)}</td>
+      <td data-label="Orders" className="num"><button type="button" className="adm-row-link" aria-label={'See orders from ' + c.name} onClick={() => c.id ? select(c.id) : desk.go('orders', c.email)}>{c.ordersCount}</button></td><td data-label="Total spent" className="num"><b>{formatInr(c.totalSpentInr)}</b></td></tr>)}</tbody></table></div> : <Empty>{desk.data.customers.length ? 'No customers match.' : 'Customers appear here after their first paid order.'}</Empty>}</div>}
   </>;
 }

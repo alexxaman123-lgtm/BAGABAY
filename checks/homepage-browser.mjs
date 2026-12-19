@@ -326,7 +326,47 @@ async function checkPrices() {
   return checked;
 }
 
+async function checkTracking(width) {
+  const page = await browser.newPage({ viewport: { width, height: 700 }, reducedMotion: 'reduce' });
+  const number = 'BB2612100001';
+  let stage = 'ready_to_dispatch';
+  await page.route('**/api/orders/lookup', async route => {
+    const request = route.request(), body = request.postDataJSON();
+    if (request.method() !== 'POST' || body.orderNumber !== number || body.contact !== 'buyer@example.test') {
+      return route.fulfill({ status: 404, json: { error: 'No matching order found.' } });
+    }
+    return route.fulfill({ json: { orderNumber:number, status:stage, createdAt:'2026-12-20T04:00:00Z',
+      totalInr:2450, gateway:'Prepaid', items:[{title:'Sample canvas',size:'20x30',quantity:1}],
+      shipment:{carrier:'Courier',trackingNumber:'AWB0123456789012345678901234567890'} } });
+  });
+  await page.goto(base + '/contact-us#track-order');
+  const dialog = page.getByRole('dialog', { name: /Order Tracking/ });
+  await dialog.getByLabel('Order Number', { exact: true }).fill('#' + number);
+  const contact = dialog.getByLabel('Checkout Email or Mobile Number');
+  await contact.fill('wrong@example.test');
+  await dialog.getByRole('button', { name: 'Check Order Status' }).click();
+  await dialog.getByRole('alert').waitFor();
+  await contact.fill('buyer@example.test');
+  await dialog.getByRole('button', { name: 'Check Order Status' }).click();
+  const current = dialog.locator('[aria-current="step"]');
+  await current.filter({ hasText: 'Ready to dispatch' }).waitFor();
+  assert.ok(!page.url().includes(number) && !page.url().includes('example.test'));
+  assert.ok(await dialog.evaluate(d => [...d.querySelectorAll('section,ol')].every(e => e.scrollWidth <= e.clientWidth + 1)));
+  stage = 'shipped';
+  await dialog.getByRole('button', { name: 'Refresh status' }).click();
+  await dialog.getByText('Your order is on the way!').waitFor();
+  await dialog.getByRole('button', { name: 'Track another order' }).click();
+  assert.equal(await contact.inputValue(), '');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state:'detached' });
+  await page.getByRole('link', { name:'Track your order', exact:true }).click();
+  await dialog.getByLabel('Order Number', { exact:true }).waitFor();
+  await page.close();
+  console.log('PASS tracking at ' + width);
+}
+
 try {
+  for (const width of [320, 1280]) await checkTracking(width);
   for (const [width, height] of [[1280, 800], [1440, 900], [1920, 1080], [768, 1024], [390, 844], [320, 640]]) {
     const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'no-preference' });
     const page = await context.newPage();
