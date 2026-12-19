@@ -197,6 +197,8 @@ export function AccountDrawer({
   onQuickAdd,
 }: AccountDrawerProps) {
   const dialog = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
   const [tab, setTab] = useState<'wishlist' | 'orders'>('wishlist');
   useEffect(() => {
     if (open) setTab(startTracking ? 'orders' : 'wishlist');
@@ -208,7 +210,26 @@ export function AccountDrawer({
     const original = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     dialog.current?.querySelector('button')?.focus({ preventScroll: true });
+    // Changing lookup views can unmount the focused control before the next key.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        close.current();
+        return;
+      }
+      if (event.key !== 'Tab' || !dialog.current) return;
+      const focusable = dialog.current.querySelectorAll<HTMLElement>('button:enabled,input:enabled,a[href]');
+      const first = focusable[0], last = focusable[focusable.length - 1];
+      if (!dialog.current.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      } else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
+    window.addEventListener('keydown', onKey, true);
     return () => {
+      window.removeEventListener('keydown', onKey, true);
       document.body.style.overflow = original;
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
@@ -225,14 +246,6 @@ export function AccountDrawer({
       aria-modal="true"
       aria-label="Account, Wishlist and Order Tracking"
       ref={dialog}
-      onKeyDown={event => {
-        if (event.key === 'Escape') { event.stopPropagation(); onClose(); }
-        if (event.key !== 'Tab') return;
-        const focusable = event.currentTarget.querySelectorAll<HTMLElement>('button:enabled,input:enabled,a[href]');
-        const first = focusable[0], last = focusable[focusable.length - 1];
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-        if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { OrderStatus, PrintSizeKey } from '../types/commerce';
 import { formatInr } from '../utils/commerceRules';
 
@@ -60,6 +60,13 @@ export function OrderTracker() {
   const [refresh, repeat] = useState(0);
   const [verified, setVerified] = useState<{orderNumber:string; contact:string}>();
   const orderField = useRef<HTMLInputElement>(null);
+  const restoringFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!result && restoringFocus.current) {
+      restoringFocus.current = false;
+      orderField.current?.focus();
+    }
+  }, [result]);
   const done = result?.status==='delivered' || result?.status==='cancelled';
   useEffect(()=>{
     if(!verified) return;
@@ -106,7 +113,7 @@ export function OrderTracker() {
         {!done && <button type="button" className="text-sm font-semibold min-h-11 text-[#D8BE91]" disabled={trackLoading} onClick={()=>repeat(x=>x+1)}>{trackLoading?'Checking…':'Refresh status'}</button>}
         <button type="button" className="text-sm min-h-11 underline" onClick={()=>{
           setVerified(undefined);setResult(undefined);fail('');setTrackLoading(false);setTrackInput('');setTrackContact('');
-          requestAnimationFrame(()=>orderField.current?.focus());
+          restoringFocus.current = true;
         }}>Track another order</button>
       </div>
     </> : (
