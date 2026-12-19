@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { useSite } from '../data/siteClient';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -113,7 +113,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
     // The page under the chosen canvas stops gliding at once, so the canvas leaves from a wall that is not moving.
     holdStill();
     if (origin) { origins.current.set(product.slug, origin); arrival.current = { slug: product.slug, time: performance.now() }; } else origins.current.delete(product.slug);
-    setSearchOpen(false); setAccountOpen(false); setShopModalOpen(false); onNavigateProduct(product);
+    setSearchOrigin(null); setAccountOpen(false); setShopModalOpen(false); onNavigateProduct(product);
   };
   const arriving = (slug: string, over: boolean) => arrival.current.slug === slug && performance.now() - arrival.current.time < 1500 ? (over ? 'open' as const : 'swap' as const) : undefined;
   useEffect(() => {
@@ -157,7 +157,11 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
   }, [scrollToTarget]);
   const [cartOpen, setCartOpen] = useState(false);
   const [buyNowItem, setBuyNowItem] = useState<CartItem | null>(null);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchOrigin, setSearchOrigin] = useState<DOMRect | null>(null);
+  const openSearch = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    setSearchOrigin(event.currentTarget.getBoundingClientRect());
+    setMobileMenuOpen(false);
+  };
   const [accountOpen, setAccountOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [shopModalOpen, setShopModalOpen] = useState(false);
@@ -216,7 +220,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
     return () => window.removeEventListener('keydown', onKey);
   }, [mobileMenuOpen]);
 
-  const closable = Boolean(over) && !cartOpen && !searchOpen && !accountOpen && !mobileMenuOpen;
+  const closable = Boolean(over) && !cartOpen && !searchOrigin && !accountOpen && !mobileMenuOpen;
   useEffect(() => {
     if (!closable) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCloseProduct(); };
@@ -431,7 +435,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
       </div>}
 
       <SiteHeader links={headerLinks} onNavigatePath={onNavigatePath} onHome={() => { setMobileMenuOpen(false); onNavigateHome(); }}
-        menuOpen={mobileMenuOpen} onMenu={() => setMobileMenuOpen(v => !v)} onSearch={() => { setMobileMenuOpen(false); setSearchOpen(true); }} onAccount={() => { setMobileMenuOpen(false); setAccountOpen(true); }}
+        menuOpen={mobileMenuOpen} onMenu={() => setMobileMenuOpen(v => !v)} onSearch={openSearch} onAccount={() => { setMobileMenuOpen(false); setAccountOpen(true); }}
         onCart={() => { setMobileMenuOpen(false); setBuyNowItem(null); setCartOpen(true); }} savedCount={wishlistIds.length} cartCount={cartCount} badge={cartBadgeRef} />
 
       {/* Bluorng-style menu panel: bold links + outlined category chips, every width */}
@@ -468,7 +472,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
                   {rail.title}
                 </button>
               ))}
-              <button type="button" onClick={() => { setMobileMenuOpen(false); setSearchOpen(true); }}>
+              <button type="button" onClick={openSearch}>
                 <Search className="w-4 h-4" /> Search
               </button>
               <button type="button" onClick={() => { setMobileMenuOpen(false); setAccountOpen(true); }}>
@@ -776,9 +780,9 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
 
       {/* Search Overlay */}
       <SearchOverlay
-        open={searchOpen}
+        origin={searchOrigin}
         products={activeProducts}
-        onClose={() => setSearchOpen(false)}
+        onClose={() => setSearchOrigin(null)}
         onSelectProduct={openProduct}
         onQuickAdd={(productId, size) => size && handleAddToCart(productId, size, 1)}
       />

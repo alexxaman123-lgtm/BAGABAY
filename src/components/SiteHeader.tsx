@@ -9,7 +9,7 @@ interface SiteHeaderProps {
   onHome: () => void;
   menuOpen: boolean;
   onMenu: () => void;
-  onSearch: () => void;
+  onSearch: (event: MouseEvent<HTMLButtonElement>) => void;
   onAccount: () => void;
   onCart: () => void;
   savedCount: number;

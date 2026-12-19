@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Download, Pencil, Plus, RotateCcw, Trash2, Upload } from 'lucide-react';
+import { HoldButton } from './HoldButton';
 import { DEFAULT_PRICING, FRAMES, margin, minimumPrice, normalisePricing, SIZES, sizePrices, STRETCHED_ONLY, type PricingRules } from '../catalog/pricing';
 import type { Coupon } from '../catalog/coupons';
 import { COLLECTIONS } from '../data/collections';
@@ -87,7 +88,7 @@ export function Pricing({ desk }: { desk: Desk }) {
           {coupons.map(c => { const fits = (!c.frames.length || c.frames.includes(r.frame)) && (!c.sizes.length || c.sizes.includes(r.size)); if (!fits && c.allItemsAboveInr === null) return <td key={c.code} className="adm-muted">Not eligible</td>; const s = sale(rules, r.key, r.after, r.after * c.value / 100); return <td key={c.code}><Money value={s.profit} rate={s.rate} />{!fits && <small className="adm-muted"> above {formatInr(c.allItemsAboveInr!)}</small>}{s.limited && <small className="adm-muted"> held at minimum</small>}</td>; })}
         </tr>; })}</tbody></table></div>
     </Card>
-    {ask && <Sheet kind="ask" title="Publish the new prices?" onClose={() => setAsk(false)} busy={busy}><div className="adm-sheet-body"><p>{plural(rows.filter(r => r.before !== r.after).length, 'option')} will change price on the store straight away. Orders already placed keep the price they were paid at. You can undo this from History.</p><div className="adm-ask"><button type="button" className="adm-button" disabled={busy} onClick={() => setAsk(false)}>Not yet</button><button type="button" className="adm-button adm-primary" disabled={busy} onClick={() => void publish()}>{busy ? 'Publishing' : 'Publish'}</button></div></div></Sheet>}
+    {ask && <Sheet kind="ask" title="Publish the new prices?" onClose={() => setAsk(false)} busy={busy}><div className="adm-sheet-body"><p>{plural(rows.filter(r => r.before !== r.after).length, 'option')} will change price on the store straight away. Orders already placed keep the price they were paid at. You can undo this from History.</p><div className="adm-ask"><button type="button" className="adm-button" disabled={busy} onClick={() => setAsk(false)}>Not yet</button><button type="button" className="adm-button adm-primary" disabled={busy} aria-busy={busy} onClick={() => void publish()}>{busy ? 'Publishing' : 'Publish'}</button></div></div></Sheet>}
   </>;
 }
 
@@ -121,7 +122,7 @@ export function Coupons({ desk }: { desk: Desk }) {
       <tbody>{store.coupons.map(c => { const [t, label] = state(c); return <tr key={c.code}><td data-head><b>{c.code}</b><br /><small className="adm-muted">{c.title}</small></td><td data-label="Discount">{c.kind === 'percent' ? c.value + '%' : formatInr(c.value)}{c.maxDiscountInr !== null && <small className="adm-muted"> up to {formatInr(c.maxDiscountInr)}</small>}</td><td data-label="Applies to">{reach(c, products)}</td><td data-label="Status"><Chip tone={t}>{label}</Chip></td><td data-label="Used">{c.used}{c.usageLimit !== null && ' of ' + c.usageLimit}</td><td data-label="Ends">{c.expiresAt ? moment(c.expiresAt) : 'No end date'}</td>
         <td className="adm-actions"><button type="button" className="adm-button" disabled={locked || busy} onClick={() => void save({ ...c, active: !c.active }, c.code)}>{c.active ? 'Turn off' : 'Turn on'}</button><button type="button" className="adm-icon" aria-label={'Edit ' + c.code} disabled={locked} onClick={() => setEditing({ coupon: { ...c }, original: c.code })}><Pencil size={16} aria-hidden="true" /></button><button type="button" className="adm-icon" aria-label={'Delete ' + c.code} disabled={locked} onClick={() => setAsked(c)}><Trash2 size={16} aria-hidden="true" /></button></td></tr>; })}</tbody></table></div> : <Empty>No coupons yet.</Empty>}</div>
     {editing && <CouponSheet coupon={editing.coupon} original={editing.original} products={products} pricing={store.pricing} busy={busy} onClose={() => setEditing(null)} onSave={c => void save(c, editing.original)} />}
-    {asked && <Sheet kind="ask" title={'Delete ' + asked.code + '?'} onClose={() => setAsked(null)} busy={busy}><div className="adm-sheet-body"><p>It stops working straight away. Orders that used it keep their discount. To pause it instead, turn it off.</p><div className="adm-ask"><button type="button" className="adm-button" disabled={busy} onClick={() => setAsked(null)}>Keep it</button><button type="button" className="adm-button adm-danger" disabled={busy} onClick={() => void remove()}>Delete</button></div></div></Sheet>}
+    {asked && <Sheet kind="ask" title={'Delete ' + asked.code + '?'} onClose={() => setAsked(null)} busy={busy}><div className="adm-sheet-body"><p>It stops working straight away. Orders that used it keep their discount. To pause it instead, turn it off.</p><div className="adm-ask"><button type="button" className="adm-button" disabled={busy} onClick={() => setAsked(null)}>Keep it</button><HoldButton action="delete" busy={busy} confirm={remove} /></div></div></Sheet>}
   </>;
 }
 
@@ -148,7 +149,7 @@ function CouponSheet({ coupon, original, products, pricing, busy, onClose, onSav
       <h3 className="adm-sub">What it does to each option</h3>
       {impact.length ? <div className="adm-scroll"><table className="adm-table adm-twin adm-tight"><thead><tr><th>Option</th><th>List</th><th>Customer pays</th><th>Profit before</th><th>Profit after</th></tr></thead><tbody>{impact.map(r => <tr key={r.key}><th scope="row">{r.size} {FRAME_NAME[r.frame].toLowerCase()}</th><td>{formatInr(r.list)}</td><td>{formatInr(r.after.price)}{r.after.limited && <small className="adm-muted"> minimum</small>}</td><td><Money value={r.before.profit} rate={r.before.rate} /></td><td><Money value={r.after.profit} rate={r.after.rate} /></td></tr>)}</tbody></table></div> : <Empty>No option matches these choices.</Empty>}
       <p className="adm-note">Artworks with their own price or cost can differ a little. The server checks every order against these rules again before taking payment.</p>
-      <div className="adm-ask"><button type="button" className="adm-button" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" className="adm-button adm-primary" disabled={busy}>{busy ? 'Saving' : 'Save coupon'}</button></div>
+      <div className="adm-ask"><button type="button" className="adm-button" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" className="adm-button adm-primary" disabled={busy} aria-busy={busy}>{busy ? 'Saving' : 'Save coupon'}</button></div>
     </form>
   </Sheet>;
 }
@@ -210,7 +211,7 @@ export function Website({ desk }: { desk: Desk }) {
     <p className="adm-lead">What the store says and shows. Publish to put changes live, with no redeploy. Every publish is kept in History, so it can be undone.</p>
     <ReadOnly store={store} />
     <div className="adm-bar"><Tabs label="Website" value={tab} onChange={setTab} options={[{ id: 'home', label: 'Home and menu' }, { id: 'contact', label: 'Contact and delivery' }, { id: 'order', label: 'Shop order' }, { id: 'collections', label: 'Collections' }, { id: 'pages', label: 'Policies and pages' }, { id: 'faq', label: 'FAQ' }, { id: 'seo', label: 'Search' }]} />
-      <span className="adm-push" /><button type="button" className="adm-button" disabled={!dirty || busy} onClick={() => setSite(store.site)}>Discard</button><button type="button" className="adm-button adm-primary" disabled={locked || !dirty || busy} onClick={() => void publish()}>{busy ? 'Publishing' : 'Publish changes'}</button></div>
+      <span className="adm-push" /><button type="button" className="adm-button" disabled={!dirty || busy} onClick={() => setSite(store.site)}>Discard</button><button type="button" className="adm-button adm-primary" disabled={locked || !dirty || busy} aria-busy={busy} onClick={() => void publish()}>{busy ? 'Publishing' : 'Publish changes'}</button></div>
     {body}
   </>;
 }
@@ -255,7 +256,7 @@ export function History({ desk }: { desk: Desk }) {
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={upload} /><button type="button" className="adm-button" disabled={locked || busy} onClick={() => file.current?.click()}><Upload size={16} aria-hidden="true" />Restore from a file</button>
       </Card>
     </div>
-    {asked && <Sheet kind="ask" title="Restore this backup?" onClose={() => setAsked(null)} busy={busy}><div className="adm-sheet-body"><p>Artworks, prices, coupons and website content go back to how they were on {moment(asked.created_at)}. The current state is backed up first, so this can be reversed.</p><div className="adm-ask"><button type="button" className="adm-button" disabled={busy} onClick={() => setAsked(null)}>Cancel</button><button type="button" className="adm-button adm-danger" disabled={busy} onClick={() => void act('/api/admin/backups/' + encodeURIComponent(asked.id) + '/restore', 'Restored.').then(ok => { if (ok) setAsked(null); })}>Restore</button></div></div></Sheet>}
+    {asked && <Sheet kind="ask" title="Restore this backup?" onClose={() => setAsked(null)} busy={busy}><div className="adm-sheet-body"><p>Artworks, prices, coupons and website content go back to how they were on {moment(asked.created_at)}. The current state is backed up first, so this can be reversed.</p><div className="adm-ask"><button type="button" className="adm-button" disabled={busy} onClick={() => setAsked(null)}>Cancel</button><HoldButton action="restore" busy={busy} confirm={() => void act('/api/admin/backups/' + encodeURIComponent(asked.id) + '/restore', 'Restored.').then(ok => { if (ok) setAsked(null); })} /></div></div></Sheet>}
   </>;
 }
 

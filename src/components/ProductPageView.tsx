@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react';
-import { ArrowLeft, ArrowRight, Check, Heart, Minus, Plus, ShoppingBag } from 'lucide-react';
+import { LiquidHeart } from './motion/LiquidHeart';
+import { ArrowLeft, ArrowRight, Check, Minus, Plus, ShoppingBag } from 'lucide-react';
 import type { CanvasFrame, CanvasSize, FrameColour, PrintSizeKey, Product } from '../types/commerce';
 import { formatInr } from '../utils/commerceRules';
 import { finishOf } from '../gallery/finish';
@@ -116,7 +117,7 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
           <div className="gp-order">
             <div className="quantity-control" role="group" aria-label="Quantity"><button type="button" aria-label="Decrease quantity" disabled={quantity === 1} onClick={() => setQuantity(q => Math.max(1, q - 1))}><Minus size={16}/></button><span>{quantity}</span><button type="button" aria-label="Increase quantity" disabled={quantity === 20} onClick={() => setQuantity(q => Math.min(20, q + 1))}><Plus size={16}/></button></div>
             <button ref={buy} className="premium-button product-add" type="button" disabled={!variant.inStock} onClick={add}>{added ? <Check size={18}/> : <ShoppingBag size={18}/>}<span>{!variant.inStock ? 'Currently unavailable' : added ? 'Added to cart' : 'Add to cart · ' + formatInr(variant.priceInr * quantity)}</span></button>
-            <button className="wishlist-toggle" type="button" onClick={() => onToggleWishlist(product.id)} aria-pressed={saved} aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}><Heart size={19} fill={saved ? 'currentColor' : 'none'}/></button>
+            <button className="wishlist-toggle" type="button" onClick={() => onToggleWishlist(product.id)} aria-pressed={saved} aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}><LiquidHeart size={19} saved={saved} /></button>
           </div>
           <button className="premium-button product-add product-buy-now" type="button" disabled={!variant.inStock} onClick={() => onBuyNow(product.id, size, quantity)}><span>Buy now</span><ArrowRight size={18}/></button>
         </div>
