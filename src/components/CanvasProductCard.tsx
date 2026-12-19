@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import { Heart } from 'lucide-react';
+import { LiquidHeart } from './motion/LiquidHeart';
 import type { Product } from '../types/commerce';
 import { formatInr } from '../utils/commerceRules';
 import { startingVariant } from '../catalog/canvasOptions';
@@ -34,6 +34,6 @@ export function CanvasProductCard({ product, isWishlisted = false, onToggleWishl
       <h3><a href={href} onClick={open}>{name}</a></h3>
       <p>From {formatInr(startingVariant(product).priceInr)}</p>
     </div>
-    {onToggleWishlist && <button className="art-card-save" type="button" aria-label={`${isWishlisted ? 'Remove' : 'Save'} ${name} ${isWishlisted ? 'from' : 'to'} wishlist`} aria-pressed={isWishlisted} onClick={() => onToggleWishlist(product.id)}><Heart size={15} fill={isWishlisted ? 'currentColor' : 'none'}/></button>}
+    {onToggleWishlist && <button className="art-card-save" type="button" aria-label={`${isWishlisted ? 'Remove' : 'Save'} ${name} ${isWishlisted ? 'from' : 'to'} wishlist`} aria-pressed={isWishlisted} onClick={() => onToggleWishlist(product.id)}><LiquidHeart size={15} saved={isWishlisted} /></button>}
   </article>;
 }

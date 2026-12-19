@@ -1,14 +1,15 @@
 import { startingVariant } from '../catalog/canvasOptions';
 import { artworkAlt, displayName, editorial } from '../catalog/editorial';
 import { canvas3q } from '../utils/mockups';
-import { useEffect, useState, type FormEvent } from 'react';
+import { expandPanel } from './motion/expandPanel';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowUpRight, Heart, Package, Plus, Search, Trash2, X } from 'lucide-react';
 import type { PrintSizeKey, Product } from '../types/commerce';
 import { formatInr } from '../utils/commerceRules';
 import { ArtworkImage } from './ArtworkImage';
 
 interface SearchOverlayProps {
-  open: boolean;
+  origin: DOMRect | null;
   products: Product[];
   onClose: () => void;
   onSelectProduct: (product: Product) => void;
@@ -16,13 +17,18 @@ interface SearchOverlayProps {
 }
 
 export function SearchOverlay({
-  open,
+  origin,
   products,
   onClose,
   onSelectProduct,
   onQuickAdd,
 }: SearchOverlayProps) {
   const [query, setQuery] = useState('');
+  const panel = useRef<HTMLDivElement>(null);
+  const open = !!origin;
+  useLayoutEffect(() => {
+    if (origin && panel.current) return expandPanel(panel.current, origin);
+  }, [origin]);
 
   useEffect(() => {
     if (!open) return;
@@ -58,7 +64,7 @@ export function SearchOverlay({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-3xl bg-[#231F1C] text-[#F7F2E9] border-2 border-[#D8BE91] rounded-[20px] shadow-sm mt-8 sm:mt-14 overflow-hidden">
+      <div ref={panel} className="w-full max-w-3xl bg-[#231F1C] text-[#F7F2E9] border-2 border-[#D8BE91] rounded-[20px] shadow-sm mt-8 sm:mt-14 overflow-hidden">
         <div className="flex items-center gap-3 px-5 sm:px-6 h-16 border-b-2 border-[#231F1C] bg-[#D8BE91] text-[#231F1C]">
           <Search className="w-5 h-5 text-[#231F1C] shrink-0" />
           <label htmlFor="bagabay-search-input" className="sr-only">
@@ -72,7 +78,7 @@ export function SearchOverlay({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search Shiva, 7 Horses, Ganesha, Krishna, Kashi, Buddha..."
-            className="flex-1 bg-transparent text-sm sm:text-base font-medium text-[#231F1C] placeholder:text-[#231F1C]/60 focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent text-sm sm:text-base font-medium text-[#231F1C] placeholder:text-[#231F1C]/60 focus:outline-none"
           />
           <button
             type="button"

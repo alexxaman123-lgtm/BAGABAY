@@ -1,4 +1,6 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { revealDrawer } from './motion';
+import { expandPanel } from '../components/motion/expandPanel';
 import { Search, X } from 'lucide-react';
 import type { Order, OrderStatus } from '../types/commerce';
 import { ArtworkImage } from '../components/ArtworkImage';
@@ -29,16 +31,44 @@ export function Finder({ value, onChange, label }: { value: string; onChange: (v
   return <label className="adm-find"><Search size={16} aria-hidden="true" /><input type="search" value={value} onChange={event => onChange(event.target.value)} placeholder={label} aria-label={label} /></label>;
 }
 export function Tabs<T extends string>({ value, onChange, options, label }: { value: T; onChange: (value: T) => void; options: { id: T; label: string; count?: number }[]; label: string }) {
-  return <div className="adm-tabs" role="group" aria-label={label}>{options.map(option => <button key={option.id} type="button" aria-pressed={option.id === value} onClick={() => onChange(option.id)}>{option.label}{option.count !== undefined && <span>{option.count}</span>}</button>)}</div>;
+  const strip = useRef<HTMLDivElement>(null);
+  const ids = options.map(option => option.id).join('|');
+  useLayoutEffect(() => {
+    const el = strip.current!, selected = el.querySelector<HTMLButtonElement>('button[aria-pressed=true]');
+    if (!selected) return;
+    // Measure in the strip's own scroll coordinates, even when the tabs overflow on phones.
+    const align = () => {
+      el.style.setProperty('--tab-x', selected.offsetLeft + 'px');
+      el.style.setProperty('--tab-w', selected.offsetWidth + 'px');
+    };
+    align();
+    const resize = new ResizeObserver(align);
+    resize.observe(el);
+    el.querySelectorAll('button').forEach(button => resize.observe(button));
+    return () => resize.disconnect();
+  }, [value, ids]);
+  return <div ref={strip} className="adm-tabs" role="group" aria-label={label}>
+    <i className="adm-glide" aria-hidden="true" />
+    {options.map(option => <button key={option.id} type="button" aria-pressed={option.id === value} onClick={() => onChange(option.id)}>
+      {option.label}{option.count !== undefined && <span>{option.count}</span>}
+    </button>)}
+  </div>;
 }
 export const Empty = ({ children }: { children: ReactNode }) => <p className="adm-empty">{children}</p>;
 export const Facts = ({ rows }: { rows: [string, ReactNode][] }) => <dl className="adm-facts">{rows.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;
 
 /** A panel or a small question over the page. The browser's own dialog keeps focus inside it and closes it with Escape. */
-export function Sheet({ title, onClose, children, kind = 'side', busy }: { title: ReactNode; onClose: () => void; children: ReactNode; kind?: 'side' | 'ask' | 'form'; busy?: boolean }) {
+export function Sheet({ title, onClose, children, kind = 'side', busy, origin }: { origin?: DOMRect; title: ReactNode; onClose: () => void; children: ReactNode; kind?: 'side' | 'ask' | 'form'; busy?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null), heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { const element = dialog.current!; if (!element.open) element.showModal(); heading.current?.focus(); return () => element.close(); }, []);
-  return <dialog ref={dialog} className={'adm-sheet adm-sheet-' + kind} aria-labelledby="adm-sheet-title" onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}
+  useLayoutEffect(() => {
+    const element = dialog.current!;
+    if (!element.open) element.showModal();
+    (element.querySelector<HTMLInputElement>('.bb-results input') ?? heading.current)?.focus({ preventScroll: true });
+    const open = kind === 'ask' ? expandPanel : revealDrawer;
+    const cancel = origin && open(element, origin);
+    return () => { cancel?.(); element.close(); };
+  }, [kind, origin]);
+  return <dialog ref={dialog} data-expand={!!origin || undefined} className={'adm-sheet adm-sheet-' + kind} aria-labelledby="adm-sheet-title" onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}
     onPointerDown={event => { if (event.target === event.currentTarget && kind !== 'form' && !busy) onClose(); }}>
     <div className="adm-sheet-in"><header><h2 id="adm-sheet-title" ref={heading} tabIndex={-1}>{title}</h2><button type="button" className="adm-icon" aria-label="Close" onClick={onClose} disabled={busy}><X size={18} aria-hidden="true" /></button></header>{children}</div>
   </dialog>;

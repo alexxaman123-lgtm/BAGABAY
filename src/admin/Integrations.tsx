@@ -9,7 +9,7 @@ function Switch({label,checked,change,disabled}:{label:string;checked:boolean;ch
 }
 
 export function Integrations({desk}:{desk:Desk}) {
-  const [config,set] = useState<Config|null>(null), [saved,remember] = useState(''), [working,busy] = useState(false);
+  const [config,set] = useState<Config|null>(null), [saved,remember] = useState(''), [working,busy] = useState<'test' | 'save' | null>(null);
   const [error,fail] = useState(''), url='/api/admin/integrations';
   const send = desk.send;
   useEffect(()=>{
@@ -22,18 +22,18 @@ export function Integrations({desk}:{desk:Desk}) {
     return ()=>{active=false;};
   },[send]);
   if (!config) return error?<p role="alert" className="adm-notice" data-bad>{error}</p>:<div className="adm-wait"><i/><i/></div>;
-  const s = config.shipping, locked = !config.editable || working, dirty=JSON.stringify(config)!==saved;
+  const s = config.shipping, locked = !config.editable || !!working, dirty=JSON.stringify(config)!==saved;
   const apply = async (test:boolean)=>{
-    busy(true); fail('');
+    busy(test ? 'test' : 'save'); fail('');
     const res = await send<Config>(url,test?'POST':'PUT',test?{}:config);
     if (res.ok && test) desk.say(res.data.message || 'Credentials verified.');
     else if (res.ok && res.data.shipping) {set(res.data);remember(JSON.stringify(res.data));desk.say('Integrations saved.');}
     else fail(res.data.error||'Could not save. Try again.');
-    busy(false);
+    busy(null);
   };
   return <form className="adm-stack bb-integrations" onSubmit={e=>{e.preventDefault();void apply(false);}}>
     <div className="adm-bar"><p className="adm-lead">{config.editable?'Manage tracking and shipping for bagabay.com.':'Only the store owner can make changes.'}</p>
-      <button className="adm-button adm-primary" disabled={locked||!dirty}><Save size={16}/>{working?'Checking…':'Save changes'}</button></div>
+      <button className="adm-button adm-primary" disabled={locked||!dirty} aria-busy={working==='save'}><Save size={16}/>{working==='save'?'Saving…':'Save changes'}</button></div>
     {error && <p className="adm-notice" role="alert" data-bad>{error}</p>}
     <div className="adm-grid-2">
       <Card title="Meta Pixel" aside={<Switch label="Enable Meta Pixel" disabled={locked} checked={config.metaEnabled} change={metaEnabled=>set({...config,metaEnabled})}/>}>
@@ -48,7 +48,7 @@ export function Integrations({desk}:{desk:Desk}) {
     <Card title="Shiprocket" aside={<Chip tone={config.credentials?'delivered':'pending'}>{config.credentials?'Credentials installed':'Setup required'}</Chip>}>
       <Truck/>
       {!config.credentials && <p className="adm-note">Add your Shiprocket API user as <code>SHIPROCKET_API_EMAIL</code> and <code>SHIPROCKET_API_PASSWORD</code> in Cloudflare Worker secrets. Return here to test the connection.</p>}
-      <button type="button" className="adm-button" disabled={locked||!config.credentials} onClick={()=>void apply(true)}><RefreshCw size={15}/>Test connection</button>
+      <button type="button" className="adm-button" disabled={locked||!config.credentials} aria-busy={working==='test'} onClick={()=>void apply(true)}><RefreshCw size={15}/>{working==='test'?'Checking…':'Test connection'}</button>
       <h3>Pickup and packing</h3>
       <label className="adm-field"><span>Pickup location name</span><input disabled={locked} value={s.pickup} placeholder="Exact name saved in Shiprocket" maxLength={80} required={s.enabled} onChange={e=>set({...config,shipping:{...s,pickup:e.target.value}})}/></label>
       <div className="bb-parcel">{(['length','breadth','height','weight'] as const).map(key=>
@@ -59,7 +59,7 @@ export function Integrations({desk}:{desk:Desk}) {
       {s.enabled && <p className="adm-notice">{s.since?'Active since '+moment(s.since):'Automation begins when you save.'}</p>}
     </Card>
     {dirty && <div className="adm-bar"><button type="button" className="adm-button" disabled={locked} onClick={()=>{set(JSON.parse(saved));fail('');}}>Discard changes</button>
-      <button className="adm-button adm-primary" disabled={locked}>Save changes</button></div>}
+      <button className="adm-button adm-primary" disabled={locked} aria-busy={working==='save'}>{working==='save'?'Saving…':'Save changes'}</button></div>}
     {error && <p className="adm-notice" data-bad>{error}</p>}
   </form>;
 }

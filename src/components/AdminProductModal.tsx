@@ -296,7 +296,7 @@ export function AdminProductModal({
             {tick('In stock', value.inStock, inStock => change(size, { inStock }))}</li>;
         })}</ul>}
       </div>
-      <footer className="adm-sheet-end"><button type="button" className="adm-button" disabled={saving} onClick={onClose}>Cancel</button><button type="submit" className="adm-button adm-primary" disabled={saving || uploading}>{saving ? 'Saving' : editingProduct ? 'Save changes' : 'Add artwork'}</button></footer>
+      <footer className="adm-sheet-end"><button type="button" className="adm-button" disabled={saving} onClick={onClose}>Cancel</button><button type="submit" className="adm-button adm-primary" disabled={saving || uploading} aria-busy={saving}>{saving ? 'Saving' : editingProduct ? 'Save changes' : 'Add artwork'}</button></footer>
     </form>
   </Sheet>;
 }
