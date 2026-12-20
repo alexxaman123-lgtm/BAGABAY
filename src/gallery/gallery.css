@@ -113,7 +113,7 @@ html { background: var(--bb-shell); }
 .storefront-shell main:has(> .gp) { padding-top: 0; }
 .gp { --panel: clamp(380px, 31vw, 480px); position: relative; color: var(--g-ink); outline: none; }
 .gp[data-over] { position: fixed; inset: 0; z-index: 42; overflow: hidden auto; overscroll-behavior: contain; }
-.gp[data-leaving], .gp[data-arriving] { overflow: hidden; }
+.gp[data-leaving], .gp[data-arriving]:not([data-over]) { overflow: hidden; }
 .gp[data-leaving] { pointer-events: none; }
 /* Their own layers while they fade, so the fade is blended by the graphics card instead of repainted every frame. */
 :is(.gp[data-arriving], .gp[data-leaving]) :is(.gp-wall, .gv-near, .gv-whole, .gp-layer, .gp-reveal) { will-change: opacity; }

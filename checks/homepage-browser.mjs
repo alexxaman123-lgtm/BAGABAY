@@ -391,16 +391,9 @@ try {
   await show(page, '#gods .art-card-frame');
   await page.waitForTimeout(1500);
   await page.locator('#gods .art-card-frame').first().tap();
-  await page.locator('.gp:not([data-arriving]) .gv[data-live]').waitFor({ timeout: 15000 });
-  await page.waitForTimeout(600);
-  const blocked = await page.evaluate(() => {
-    const art = document.querySelector('.gp img');
-    const cancel = (target, name) => !target.dispatchEvent(new Event(name, { bubbles: true, cancelable: true }));
-    return [cancel(art, 'contextmenu'), cancel(art, 'dragstart'), cancel(document.body, 'copy'),
-      !art.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true })),
-      !art.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, bubbles: true, cancelable: true }))];
-  });
-  assert.ok(blocked.every(Boolean), 'storefront deters saving, copying and zooming');
+  // The first upward swipe can start while the last product details are still fading in.
+  await page.locator('.gp[data-over] .gp-info header').waitFor({ timeout: 15000 });
+  assert.equal(await page.locator('.gp').evaluate(e => getComputedStyle(e).overflowY), 'auto');
   const touch = await phone.newCDPSession(page);
   const swipe = async (from, to) => {
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
@@ -409,6 +402,21 @@ try {
   const end = () => touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   const scrolled = () => page.locator('.gp').evaluate(e => e.scrollTop);
   const place = () => page.locator('.gv-track').evaluate(t => t.scrollLeft / t.clientWidth);
+  const behind = await page.evaluate(() => scrollY);
+  await swipe({ x: 200, y: 420 }, { x: 202, y: 180 }); await end();
+  await page.locator('.gp:not([data-arriving]) .gv[data-live]').waitFor({ timeout: 15000 });
+  await page.waitForTimeout(600);
+  assert.ok(await scrolled() > 100, 'one swipe over the first room reveals the product details');
+  assert.equal(await page.evaluate(() => scrollY), behind, 'the page behind the artwork stays put');
+  await page.locator('.gp').evaluate(e => { e.scrollTop = 0; });
+  const blocked = await page.evaluate(() => {
+    const art = document.querySelector('.gp img');
+    const cancel = (target, name) => !target.dispatchEvent(new Event(name, { bubbles: true, cancelable: true }));
+    return [cancel(art, 'contextmenu'), cancel(art, 'dragstart'), cancel(document.body, 'copy'),
+      !art.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true })),
+      !art.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, bubbles: true, cancelable: true }))];
+  });
+  assert.ok(blocked.every(Boolean), 'storefront deters saving, copying and zooming');
   for (const next of [1, 2]) {
     await swipe({ x: 320, y: 300 }, { x: 60, y: 306 }); await end();
     await page.waitForTimeout(1400);
