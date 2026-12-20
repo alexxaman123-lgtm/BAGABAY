@@ -13,6 +13,7 @@ import { Collections, Products } from '../admin/Products';
 import { Content, Media, Seo, Settings } from '../admin/Site';
 import { Coupons, History, Pricing, Website } from '../admin/Store';
 import type { Dashboard, Desk, Section } from '../admin/types';
+import { createDashboardReader } from '../admin/dashboardReader';
 import { AdminProductModal } from './AdminProductModal';
 import '../admin/admin.css';
 import '../admin/motion.css';
@@ -77,28 +78,24 @@ export function AdminCrmView({ token, onLogout, onOpenStorefront, onCatalogMutat
   },[openSearch]);
   const leave = useRef(onLogout); leave.current = onLogout;
 
-  const send = useCallback<Desk['send']>(async (path, method, body) => {
+  const send = useCallback<Desk['send']>(async (path, method, body, signal) => {
     try {
-      const response = await fetch(path, { method, headers: { Authorization: 'Bearer ' + token, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body) });
+      const response = await fetch(path, { method, signal, headers: { Authorization: 'Bearer ' + token, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body) });
       if (response.status === 401) leave.current();
       return { ok: response.ok, data: await response.json().catch(() => ({})) };
     } catch { return { ok: false, data: { error: 'No connection. Check your internet and try again.' } as never }; }
   }, [token]);
-  const requestId = useRef(0);
-  const refresh = useCallback(async () => {
-    const id = ++requestId.current;
-    const result = await send<Dashboard>('/api/admin/dashboard', 'GET');
-    if (id !== requestId.current) return;
-    if (result.ok && result.data.orders) { setData(result.data); setStale(false); } else setStale(true);
-  }, [send]);
+  const { refresh, reset } = useMemo(() => createDashboardReader(token, {
+    changed: setData, stale: setStale, expired: () => leave.current(),
+  }), [token]);
   // New orders show up by themselves. A hidden tab stays quiet and catches up when it is looked at again.
   useEffect(() => {
-    const look = () => { if (document.visibilityState === 'visible') void refresh(); };
+    const look = () => { if (document.visibilityState === 'visible') void refresh(true); };
     look();
     const timer = window.setInterval(look, 8000);
     document.addEventListener('visibilitychange', look);
-    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', look); };
-  }, [refresh]);
+    return () => { reset(); window.clearInterval(timer); document.removeEventListener('visibilitychange', look); };
+  }, [refresh, reset]);
   useEffect(() => { if (!said) return; const timer = window.setTimeout(() => setSaid(null), 5000); return () => window.clearTimeout(timer); }, [said]);
   useEffect(() => { if (!menu) return; const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenu(null); }; window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close); }, [menu]);
 

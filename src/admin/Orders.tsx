@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { CustomerProfile } from './CustomerProfile';
 import { Copy, Send, X } from 'lucide-react';
 import type { Order, OrderStatus } from '../types/commerce';
@@ -39,11 +39,40 @@ export function Orders({ desk, start }: { desk: Desk; start: string }) {
 
 const MONEY = [['fulfillmentCostInr', 'Fulfilment, including shipping'], ['paymentFeeInr', 'Payment fee'], ['refundInr', 'Refund paid'], ['otherCostInr', 'Other costs']] as const;
 
+type Delivery = Pick<Order['shippingAddress'], 'address1' | 'address2' | 'zip'> & { orderId: string };
+
+function DeliveryAddress({ order, send, copy }: { order: Order; send: Desk['send']; copy: (text: string, name: string) => void }) {
+  const [delivery, setDelivery] = useState<Delivery | null>();
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => { controller.abort(); setDelivery(null); }, 15_000);
+    setDelivery(undefined);
+    void send<Delivery>('/api/admin/orders/' + encodeURIComponent(order.id) + '/delivery', 'GET', undefined, controller.signal)
+      .then(({ ok, data }) => {
+        clearTimeout(timeout);
+        if (controller.signal.aborted) return;
+        setDelivery(ok && data?.orderId === order.id && data.address1 && data.zip ? data : null);
+      });
+    return () => { clearTimeout(timeout); controller.abort(); };
+  }, [attempt, order.id, send]);
+
+  const a = order.shippingAddress;
+  const address = delivery && delivery.orderId === order.id
+    ? [buyer(order), delivery.address1, delivery.address2, a.city + ', ' + a.province + ' ' + delivery.zip].filter(Boolean)
+    : null;
+  return <>
+    <h3>Deliver to {address && <button type="button" className="adm-link" onClick={() => copy(address.join('\n') + '\n' + a.phone, 'Address')}><Copy size={14} aria-hidden="true" />Copy address</button>}</h3>
+    {delivery === undefined && <p role="status">Loading address…</p>}
+    {delivery === null && <p role="alert">Full delivery address unavailable. <button type="button" className="adm-link" onClick={() => retry(n => n + 1)}>Try again</button></p>}
+    <address>{(address ?? [buyer(order), a.city + ', ' + a.province]).map((line, i) => <span key={i}>{line}</span>)}<a href={'tel:' + a.phone}>{a.phone}</a><a href={'mailto:' + a.email}>{a.email}</a></address>
+  </>;
+}
+
 export function OrderSheet({ desk, order, onClose }: { desk: Desk; order: Order; onClose: () => void }) {
   const { data, send, refresh } = desk, [busy, setBusy] = useState(''), [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [shipId, setShipId] = useState('');
   const a = order.shippingAddress, path = '/api/admin/orders/' + encodeURIComponent(order.id), supplierOnly = order.items.every(i => i.fulfillmentProvider === 'supplier');
-  const address = [buyer(order), a.address1, a.address2, a.city + ', ' + a.province + ' ' + a.zip].filter(Boolean);
   const copy = (text: string, name: string) => void navigator.clipboard.writeText(text).then(() => setNotice({ ok: true, text: name + ' copied.' }), () => setNotice({ ok: false, text: 'Your browser did not allow copying.' }));
 
   const move = async (status: OrderStatus) => {
@@ -91,8 +120,7 @@ export function OrderSheet({ desk, order, onClose }: { desk: Desk; order: Order;
       <ul className="adm-items">{order.items.map(item => <li key={item.productId + item.size}><Thumb src={item.imageUrl} size={64} /><span><b>{item.title}</b><small>{sizeOf(item)} × {item.quantity}</small><small>{item.fulfillmentProvider === 'supplier' ? 'Canvas supplier' : 'Qikink ' + (item.sku || 'SKU missing')}</small></span><b className="num">{formatInr(item.lineTotalInr)}</b></li>)}</ul>
       <dl className="adm-facts"><div><dt>Subtotal</dt><dd>{formatInr(order.subtotalInr)}</dd></div>{order.discountInr > 0 && <div><dt>Discount</dt><dd>−{formatInr(order.discountInr)}</dd></div>}<div><dt>Delivery</dt><dd>{order.shippingInr ? formatInr(order.shippingInr) : 'Included'}</dd></div><div><dt><b>Total</b></dt><dd><b>{formatInr(order.totalInr)}</b></dd></div></dl>
 
-      <h3>Deliver to <button type="button" className="adm-link" onClick={() => copy(address.join('\n') + '\n' + a.phone, 'Address')}><Copy size={14} aria-hidden="true" />Copy address</button></h3>
-      <address>{address.map(line => <span key={line}>{line}</span>)}<a href={'tel:' + a.phone}>{a.phone}</a><a href={'mailto:' + a.email}>{a.email}</a></address>
+      <DeliveryAddress key={order.id} order={order} send={send} copy={copy} />
 
       <h3>Acquisition</h3>
       <Facts rows={[[ 'Channel',order.source || 'Unknown' ],['Region',a.city+', '+a.province]]}/>

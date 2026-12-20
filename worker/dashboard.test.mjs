@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { syncCustomers, clearInterruptedFiles } from './customers.ts';
 import { providerStage, syncTracking } from './tracking.ts';
 import { normaliseSite } from '../src/data/site.ts';
+import { createDashboardReader } from '../src/admin/dashboardReader.ts';
 import worker from './index.ts';
 
 const binding = () => {
@@ -131,6 +132,23 @@ test('manual supplier booking links exactly one verified Shiprocket shipment, wi
   }
 });
 
+test('CRM document permissions stay separate from the public storefront', async () => {
+  const env = {
+    DB: binding(),
+    ASSETS: { fetch: async () => new Response('<html><head></head><body><div id="root"></div></body></html>') },
+  };
+  const page = path => worker.fetch(new Request('https://bagabay.com' + path), env);
+  const admin = await page('/admin');
+  assert.equal(admin.status, 200);
+  assert.equal(admin.headers.get('Referrer-Policy'), 'same-origin');
+  assert.equal(admin.headers.get('Permissions-Policy'), 'camera=(), microphone=(), geolocation=(), payment=()');
+  assert.match(admin.headers.get('Cache-Control'), /no-store/);
+  const shop = await page('/');
+  assert.equal(shop.status, 200);
+  assert.equal(shop.headers.get('Referrer-Policy'), 'strict-origin-when-cross-origin');
+  assert.equal(shop.headers.get('Permissions-Policy'), null);
+});
+
 test('CRM reads require both credentials and a current role, including after logout and rotation', async () => {
   const origin = 'https://bagabay.com';
   const env = {
@@ -215,6 +233,127 @@ async function trackingFixture() {
   const track = (id, action, orderId, user = owner) => call('/api/admin/orders/' + id + '/tracking', user, 'POST', { action, orderId });
   return { env, call, owner, staff, add, read, track, address, item };
 }
+
+test('CRM list keeps searchable fields, while street and PIN load for just the selected order', async () => {
+  const { call, owner, staff, add, read, address } = await trackingFixture();
+  const full = { ...address, lastName: 'Sample', address1: '18 Sample Lane', address2: 'Unit 31', zip: '123456' };
+  const first = await add('100001', { shippingAddress: full });
+  await add('100002', { shippingAddress: { ...full, address1: '99 Another Street', zip: '987654' } });
+  const url = '/api/admin/orders/' + first.id + '/delivery';
+  for (const user of [owner, staff]) {
+    const text = await (await call('/api/admin/dashboard', user)).text();
+    assert.ok(!text.includes(full.address1) && !text.includes(full.address2) && !text.includes('99 Another Street'));
+    for (const order of JSON.parse(text).orders) {
+      const a = order.shippingAddress;
+      assert.equal(a.zip, '');
+      assert.equal(a.city, address.city);
+      assert.equal(a.email, address.email);
+      assert.equal(a.phone, address.phone);
+    }
+    const detail = await call(url, user);
+    assert.equal(detail.status, 200);
+    assert.match(detail.headers.get('Cache-Control'), /no-store/);
+    assert.deepEqual(await detail.json(), { orderId: first.id, address1: full.address1, address2: full.address2, zip: full.zip });
+  }
+  assert.equal((await call(url)).status, 401);
+  assert.equal((await call('/api/admin/orders/unknown/delivery', owner)).status, 404);
+  assert.deepEqual(await read(first.id), first);
+});
+
+test('unchanged authenticated dashboard has no body and fresh order, status and unread totals invalidate it', async () => {
+  const { env, call, owner, add } = await trackingFixture();
+  const path = '/api/admin/dashboard';
+  const get = tag => call(path, tag ? { ...owner, 'If-None-Match': tag } : owner);
+  const first = await get();
+  const tag = first.headers.get('ETag');
+  assert.ok(tag);
+  assert.equal((await first.json()).metrics.unreadNotifications, 0);
+  const same = await get(tag);
+  assert.equal(same.status, 304);
+  assert.equal(await same.text(), '');
+  assert.equal(same.headers.get('ETag'), tag);
+  for (const response of [first, same]) assert.match(response.headers.get('Cache-Control'), /no-store/);
+  assert.equal((await call(path, { 'If-None-Match': tag })).status, 401);
+
+  const order = await add('100001');
+  const added = await get(tag);
+  assert.equal(added.status, 200);
+  assert.equal((await added.json()).orders[0].id, order.id);
+  const orderTag = added.headers.get('ETag');
+  assert.equal((await get(orderTag)).status, 304);
+  await env.DB.prepare("UPDATE orders SET payload=json_set(payload,'$.status','in_production') WHERE id=?").bind(order.id).run();
+  const changed = await get(orderTag);
+  assert.equal((await changed.json()).orders[0].status, 'in_production');
+  for (let i = 0; i < 32; i++) {
+    await env.DB.prepare('INSERT INTO notifications(id, created_at, payload) VALUES (?,?,?)')
+      .bind('event-' + i, order.createdAt, JSON.stringify({ id: 'event-' + i })).run();
+  }
+  const events = await get(changed.headers.get('ETag'));
+  const data = await events.json();
+  assert.equal(data.notifications.length, 30);
+  assert.equal(data.metrics.unreadNotifications, 32);
+  await call('/api/admin/notifications/read', owner, 'POST', {});
+  assert.equal((await (await get(events.headers.get('ETag'))).json()).metrics.unreadNotifications, 0);
+});
+
+test('CRM refresh skips overlapping ticks, honours edits and discards a late result after closing', async () => {
+  const pending = [], updates = [], states = [];
+  const reader = createDashboardReader('fixture', {
+    changed: data => updates.push(data), stale: value => states.push(value), expired: () => assert.fail('unexpected expiry'),
+  }, (path, init) => new Promise(resolve => pending.push({ path, init, resolve })));
+  const slow = reader.refresh(true);
+  await reader.refresh(true);
+  assert.equal(pending.length, 1);
+  const manual = reader.refresh();
+  assert.ok(pending[0].init.signal.aborted);
+  assert.equal(pending[1].init.cache, 'no-store');
+  pending[1].resolve(Response.json({ orders: ['updated'] }, { headers: { ETag: 'W/"new"' } }));
+  await manual;
+  pending[0].resolve(Response.json({ orders: ['old'] }));
+  await slow;
+  const unchanged = reader.refresh(true);
+  assert.equal(pending[2].init.headers.get('If-None-Match'), 'W/"new"');
+  pending[2].resolve(new Response(null, { status: 304 }));
+  await unchanged;
+  const closing = reader.refresh();
+  reader.reset();
+  assert.ok(pending[3].init.signal.aborted);
+  pending[3].resolve(Response.json({ orders: ['closed'] }));
+  await closing;
+  const resumed = reader.refresh();
+  assert.equal(pending[4].init.headers.has('If-None-Match'), false);
+  pending[4].resolve(new Response(null, { status: 503 }));
+  await resumed;
+  assert.deepEqual(updates, [{ orders: ['updated'] }]);
+  assert.deepEqual(states, [false, false, true]);
+});
+
+test('CRM reader retains the last good snapshot on a network error and honours session expiry', async () => {
+  const { owner, call, add } = await trackingFixture();
+  const states = [], snapshots = [];
+  let expired = 0, offline = false;
+  const reader = createDashboardReader(owner.Authorization.slice(7), {
+    changed: snapshot => snapshots.push(snapshot), stale: value => states.push(value), expired: () => { expired++; },
+  }, (path, init) => {
+    if (offline) throw new Error('fixture offline');
+    return call(path, { ...Object.fromEntries(init.headers), Cookie: owner.Cookie });
+  });
+  await reader.refresh();
+  offline = true;
+  await reader.refresh(true);
+  offline = false;
+  await reader.refresh(true);
+  assert.equal(snapshots.length, 1);
+  assert.deepEqual(states, [false, true, false]);
+  await add('100003');
+  await reader.refresh(true);
+  assert.equal(snapshots.length, 2);
+  assert.equal(snapshots[1].orders.length, 1);
+  await call('/api/admin/logout', owner, 'POST');
+  await reader.refresh(true);
+  assert.equal(expired, 1);
+  assert.equal(snapshots.length, 2);
+});
 
 test('D1 links paid live purchases once, preserves split contacts and rejects cross-customer notes', async () => {
   const { env, call, owner, staff, add, read, address } = await trackingFixture();
