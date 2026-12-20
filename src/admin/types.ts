@@ -7,6 +7,7 @@ export interface OpenPayment {
   items: { title: string; size: string; quantity: number; imageUrl: string }[];
 }
 export interface Dashboard {
+  customerSyncPending?: boolean; customerSyncError?: boolean;
   products: Product[]; orders: Order[]; notifications: AdminNotification[]; customers: CustomerSummary[];
   qikink: QikinkStatusSummary; paymentsLive: boolean; openPayments?: OpenPayment[];
   metrics: { unreadNotifications: number };

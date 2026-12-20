@@ -163,8 +163,21 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
     setMobileMenuOpen(false);
   };
   const [accountOpen, setAccountOpen] = useState(false);
+  const [startTracking, setStartTracking] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [shopModalOpen, setShopModalOpen] = useState(false);
+  useEffect(() => {
+    const openTracking = () => {
+      if (window.location.hash !== '#track-order') return;
+      setMobileMenuOpen(false);
+      setStartTracking(true);
+      setAccountOpen(true);
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    };
+    openTracking();
+    window.addEventListener('hashchange', openTracking);
+    return () => window.removeEventListener('hashchange', openTracking);
+  }, []);
   const [openFooterGroup, setOpenFooterGroup] = useState<string | null>(null);
   const [intro] = useState(introEnabled); // decided once per visit: the address changes while a product is open over the page
   const introHome = page === 'home' && intro;
@@ -435,7 +448,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
       </div>}
 
       <SiteHeader links={headerLinks} onNavigatePath={onNavigatePath} onHome={() => { setMobileMenuOpen(false); onNavigateHome(); }}
-        menuOpen={mobileMenuOpen} onMenu={() => setMobileMenuOpen(v => !v)} onSearch={openSearch} onAccount={() => { setMobileMenuOpen(false); setAccountOpen(true); }}
+        menuOpen={mobileMenuOpen} onMenu={() => setMobileMenuOpen(v => !v)} onSearch={openSearch} onAccount={() => { setMobileMenuOpen(false); setStartTracking(false); setAccountOpen(true); }}
         onCart={() => { setMobileMenuOpen(false); setBuyNowItem(null); setCartOpen(true); }} savedCount={wishlistIds.length} cartCount={cartCount} badge={cartBadgeRef} />
 
       {/* Bluorng-style menu panel: bold links + outlined category chips, every width */}
@@ -475,7 +488,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
               <button type="button" onClick={openSearch}>
                 <Search className="w-4 h-4" /> Search
               </button>
-              <button type="button" onClick={() => { setMobileMenuOpen(false); setAccountOpen(true); }}>
+              <button type="button" onClick={() => { setMobileMenuOpen(false); setStartTracking(false); setAccountOpen(true); }}>
                 <User className="w-4 h-4" /> Account
               </button>
             </div>
@@ -559,7 +572,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
                     <li>
                       <button
                         type="button"
-                        onClick={() => setAccountOpen(true)}
+                        onClick={() => { setStartTracking(true); setAccountOpen(true); }}
                         className="hover:text-[#D8BE91] transition-colors cursor-pointer"
                       >
                         Track an Order
@@ -789,6 +802,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
 
       {/* Account, Wishlist & Live Order Lookup Drawer */}
       <AccountDrawer
+        startTracking={startTracking}
         open={accountOpen}
         products={activeProducts}
         wishlistIds={wishlistIds}

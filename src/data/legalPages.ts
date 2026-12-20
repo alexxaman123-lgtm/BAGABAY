@@ -37,8 +37,8 @@ export interface FaqItem {
 export const STORE_LEGAL_ENTITY = {
   brandName: 'BagaBay',
   websiteUrl: 'https://bagabay.com',
-  supportEmail: 'hello@bagabay.in',
-  grievanceEmail: 'hello@bagabay.in',
+  supportEmail: 'hello@bagabay.com',
+  grievanceEmail: 'hello@bagabay.com',
   instagramHandle: '@bagabay.in',
   instagramUrl: 'https://instagram.com/bagabay.in',
   supportHours: 'Monday to Saturday, 10:00 AM – 7:00 PM IST',
@@ -465,7 +465,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: 'Orders & Refunds',
     question: 'Can I cancel or modify my order after placing it?',
     answer:
-      'Yes — orders can be cancelled or updated free of charge within 6 hours of purchase (before custom studio printing begins) by emailing hello@bagabay.in with your Order Number.',
+      'Yes — orders can be cancelled or updated free of charge within 6 hours of purchase (before custom studio printing begins) by emailing hello@bagabay.com with your Order Number.',
   },
 ];
 

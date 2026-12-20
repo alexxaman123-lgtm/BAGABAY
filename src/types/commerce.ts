@@ -105,6 +105,7 @@ export type OrderStatus =
   | 'pending'
   | 'synced_to_qikink'
   | 'in_production'
+  | 'ready_to_dispatch'
   | 'shipped'
   | 'delivered'
   | 'cancelled';
@@ -132,7 +133,9 @@ export interface Order {
   razorpayPaymentId?: string;
   paidAt?: string;
   source?: import('../utils/source').Channel;
-  shiprocket?: { state: 'sending' | 'created' | 'review'; at: string; orderId?: string; shipmentId?: string; message?: string };
+  tracking?: { checkedAt: string; source: 'Qikink' | 'Shiprocket' | 'Manual'; paused?: boolean; issue?: string };
+  stageEvents?: { status: OrderStatus; at: string; source: string }[];
+  shiprocket?: { state: 'manual' | 'sending' | 'created' | 'review'; at: string; orderId?: string; shipmentId?: string; message?: string };
   qikinkSyncState: QikinkSyncState;
   qikinkOrderId?: string;
   qikinkLastResponse?: string;
@@ -153,6 +156,9 @@ export interface AdminNotification {
 }
 
 export interface CustomerSummary {
+  /** D1 contact and exact linked purchases. Absent on the legacy local preview. */
+  id?: string;
+  orderIds?: string[];
   email: string;
   name: string;
   phone: string;

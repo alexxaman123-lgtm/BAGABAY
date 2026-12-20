@@ -30,7 +30,7 @@ export const DEFAULT_SITE: SiteSettings = {
   hero: { line1: 'Sacred art.', line2: 'Beautiful spaces.', subline: 'Vastu-inspired canvas art, ready to hang on your wall.', primaryCta: 'Shop bestsellers', secondaryCta: 'View all art' },
   home: { bestsellersTitle: 'Best sellers', showRails: true, showRoom: true, showReviews: true, rails: {} },
   navigation: [],
-  contact: { email: 'hello@bagabay.in', phone: '', whatsapp: '', instagram: 'https://instagram.com/bagabay.in', hours: 'Monday to Saturday, 10:00 AM – 7:00 PM IST' },
+  contact: { email: 'hello@bagabay.com', phone: '', whatsapp: '', instagram: 'https://instagram.com/bagabay.in', hours: 'Monday to Saturday, 10:00 AM – 7:00 PM IST' },
   footer: { note: '' },
   shipping: DEFAULT_SHIPPING,
   seo: {},
@@ -40,11 +40,11 @@ export const DEFAULT_SITE: SiteSettings = {
   productOrder: [],
 };
 
-const text = (value: unknown, fallback: string, max = 300) => typeof value === 'string' ? value.trim().slice(0, max) : fallback;
+const text = (value: unknown, fallback: string, max = 300) => typeof value === 'string' ? value.trim().replace(/\bhello@bagabay\.in\b/gi, 'hello@bagabay.com').slice(0, max) : fallback;
 const flag = (value: unknown, fallback: boolean) => typeof value === 'boolean' ? value : fallback;
 const amount = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1e6 ? Math.round(value) : fallback;
 const path = (value: unknown) => typeof value === 'string' && /^\/[a-z0-9\-/?=&_.]*$/i.test(value.trim()) ? value.trim().slice(0, 120) : '';
-const strings = (value: unknown, max: number, each = 300) => Array.isArray(value) ? value.filter((x): x is string => typeof x === 'string' && Boolean(x.trim())).map(x => x.trim().slice(0, each)).slice(0, max) : [];
+const strings = (value: unknown, max: number, each = 300) => Array.isArray(value) ? value.filter((x): x is string => typeof x === 'string' && Boolean(x.trim())).map(x => text(x, '', each)).slice(0, max) : [];
 const record = (value: unknown) => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 
 /** Fills a stored or submitted copy from the defaults and drops anything malformed. Text is kept as plain text. */

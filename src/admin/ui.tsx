@@ -5,7 +5,7 @@ import { Search, X } from 'lucide-react';
 import type { Order, OrderStatus } from '../types/commerce';
 import { ArtworkImage } from '../components/ArtworkImage';
 
-export const STATUS: Record<OrderStatus, string> = { pending: 'Pending', synced_to_qikink: 'Sent to print', in_production: 'In production', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' };
+export const STATUS: Record<OrderStatus, string> = { pending: 'Pending', synced_to_qikink: 'Sent to print', in_production: 'Being printed', ready_to_dispatch: 'Ready to dispatch', shipped: 'Dispatched', delivered: 'Delivered', cancelled: 'Cancelled' };
 export const STATUSES = Object.keys(STATUS) as OrderStatus[];
 export const Chip = ({ tone, children }: { tone: string; children: ReactNode }) => <span className="adm-chip" data-tone={tone}><i aria-hidden="true" />{children}</span>;
 export const StatusChip = ({ status }: { status: OrderStatus }) => <Chip tone={status}>{STATUS[status]}</Chip>;

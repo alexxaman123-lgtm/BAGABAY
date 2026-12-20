@@ -1,8 +1,9 @@
+import { OrderTracker } from './OrderTracker';
 import { startingVariant } from '../catalog/canvasOptions';
 import { artworkAlt, displayName, editorial } from '../catalog/editorial';
 import { canvas3q } from '../utils/mockups';
 import { expandPanel } from './motion/expandPanel';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Heart, Package, Plus, Search, Trash2, X } from 'lucide-react';
 import type { PrintSizeKey, Product } from '../types/commerce';
 import { formatInr } from '../utils/commerceRules';
@@ -174,17 +175,8 @@ export function SearchOverlay({
   );
 }
 
-interface TrackedOrderSummary {
-  orderNumber: string;
-  shipment?: { carrier: string; trackingNumber: string };
-  status: string;
-  createdAt: string;
-  totalInr: number;
-  gateway: string;
-  items: Array<{ title: string; size: PrintSizeKey; quantity: number }>;
-}
-
 interface AccountDrawerProps {
+  startTracking?: boolean;
   open: boolean;
   products: Product[];
   wishlistIds: string[];
@@ -195,6 +187,7 @@ interface AccountDrawerProps {
 }
 
 export function AccountDrawer({
+  startTracking,
   open,
   products,
   wishlistIds,
@@ -203,60 +196,48 @@ export function AccountDrawer({
   onSelectProduct,
   onQuickAdd,
 }: AccountDrawerProps) {
+  const dialog = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
   const [tab, setTab] = useState<'wishlist' | 'orders'>('wishlist');
-  const [trackInput, setTrackInput] = useState('');
-  const [trackContact, setTrackContact] = useState('');
-  const [trackLoading, setTrackLoading] = useState(false);
-  const [trackResult, setTrackResult] = useState<TrackedOrderSummary | null>(null);
-  const [trackError, setTrackError] = useState<string | null>(null);
-
   useEffect(() => {
+    if (open) setTab(startTracking ? 'orders' : 'wishlist');
+  }, [open, startTracking]);
+
+  useLayoutEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+    const trigger = document.activeElement;
+    const original = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    dialog.current?.querySelector('button')?.focus({ preventScroll: true });
+    // Changing lookup views can unmount the focused control before the next key.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        close.current();
+        return;
+      }
+      if (event.key !== 'Tab' || !dialog.current) return;
+      const focusable = dialog.current.querySelectorAll<HTMLElement>('button:enabled,input:enabled,a[href]');
+      const first = focusable[0], last = focusable[focusable.length - 1];
+      if (!dialog.current.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      } else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      document.body.style.overflow = original;
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+    };
+  }, [open]);
 
   if (!open) return null;
 
   const savedProducts = products.filter((p) => wishlistIds.includes(p.id));
-
-  const handleTrackOrder = async (e: FormEvent) => {
-    e.preventDefault();
-    const cleanedOrder = trackInput.trim().toUpperCase();
-    const cleanedContact = trackContact.trim();
-    if (!cleanedOrder || !cleanedContact) {
-      setTrackError('Enter both your order number and the email or mobile number used at checkout.');
-      return;
-    }
-    setTrackLoading(true);
-    setTrackError(null);
-    setTrackResult(null);
-    try {
-      const res = await fetch('/api/orders/lookup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          orderNumber: cleanedOrder,
-          contact: cleanedContact,
-        }),
-      });
-      const data = (await res.json()) as TrackedOrderSummary & { error?: string };
-      if (!res.ok) {
-        setTrackError(
-          data.error || 'No matching order found. Check your order number and checkout contact.'
-        );
-      } else {
-        setTrackResult(data);
-      }
-    } catch {
-      setTrackError('Could not look up order status right now.');
-    } finally {
-      setTrackLoading(false);
-    }
-  };
 
   return (
     <div
@@ -264,6 +245,7 @@ export function AccountDrawer({
       role="dialog"
       aria-modal="true"
       aria-label="Account, Wishlist and Order Tracking"
+      ref={dialog}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -284,7 +266,7 @@ export function AccountDrawer({
         <div className="grid grid-cols-2 border-b border-[#F7F2E9]/15 bg-[#302925]">
           <button
             type="button"
-            onClick={() => setTab('wishlist')}
+            aria-pressed={tab === 'wishlist'} onClick={() => setTab('wishlist')}
             className={`h-11 text-xs font-bold tracking-[0.1em] uppercase flex items-center justify-center gap-2 border-b-2 transition-colors ${
               tab === 'wishlist'
                 ? 'border-[#71342F] text-[#D8BE91]'
@@ -296,7 +278,7 @@ export function AccountDrawer({
           </button>
           <button
             type="button"
-            onClick={() => setTab('orders')}
+            aria-pressed={tab === 'orders'} onClick={() => setTab('orders')}
             className={`h-11 text-xs font-bold tracking-[0.1em] uppercase flex items-center justify-center gap-2 border-b-2 transition-colors ${
               tab === 'orders'
                 ? 'border-[#D8BE91] text-[#D8BE91]'
@@ -383,84 +365,7 @@ export function AccountDrawer({
               </div>
             )
           ) : (
-            <div className="space-y-5">
-              <p className="text-xs text-[#F7F2E9]/70 leading-relaxed">
-                Enter your BAGABAY order number and the email address or 10-digit mobile number used at checkout to verify and check your order status.
-              </p>
-
-              <form onSubmit={handleTrackOrder} className="space-y-3">
-                <div>
-                  <label htmlFor="account-order-lookup" className="block text-xs font-semibold mb-1.5">
-                    Order Number
-                  </label>
-                  <input
-                    id="account-order-lookup"
-                    type="text"
-                    required
-                    maxLength={20}
-                    value={trackInput}
-                    onChange={(e) => setTrackInput(e.target.value)}
-                    placeholder="BB2612XXXXXX"
-                    className="w-full h-11 px-3 rounded-[10px] bg-[#302925] border border-[#F7F2E9]/25 text-sm font-semibold uppercase text-[#F7F2E9] placeholder:text-[#F7F2E9]/35 focus:outline-none focus:border-[#D8BE91]"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="account-order-contact" className="block text-xs font-semibold mb-1.5">
-                    Checkout Email or Mobile Number
-                  </label>
-                  <input
-                    id="account-order-contact"
-                    type="text"
-                    required
-                    maxLength={120}
-                    value={trackContact}
-                    onChange={(e) => setTrackContact(e.target.value)}
-                    placeholder="you@example.in or 9876543210"
-                    className="w-full h-11 px-3 rounded-[10px] bg-[#302925] border border-[#F7F2E9]/25 text-sm text-[#F7F2E9] placeholder:text-[#F7F2E9]/35 focus:outline-none focus:border-[#D8BE91]"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={trackLoading}
-                  className="w-full h-11 rounded-[10px] bg-[#D8BE91] text-[#231F1C] text-xs font-bold tracking-wider uppercase hover:bg-[#71342F] hover:text-[#F7F2E9] transition-colors"
-                >
-                  {trackLoading ? 'Verifying...' : 'Check Order Status'}
-                </button>
-              </form>
-
-              {trackError && (
-                <p
-                  role="alert"
-                  className="text-xs font-medium text-[#F7F2E9] bg-[#71342F] rounded-[10px] p-3"
-                >
-                  {trackError}
-                </p>
-              )}
-
-              {trackResult && (
-                <div className="bg-[#302925] border border-[#D8BE91]/50 rounded-[14px] p-4 space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm text-[#F7F2E9]">
-                      #{trackResult.orderNumber}
-                    </span>
-                    <span className="font-bold text-[#D8BE91] capitalize">
-                      {trackResult.status === 'synced_to_qikink'
-                        ? 'Preparing Print'
-                        : trackResult.status.replace(/_/g, ' ')}
-                    </span>
-                  </div>
-                  <p className="text-[#F7F2E9]/80">
-                    {trackResult.items
-                      .map((i) => `${i.quantity}× ${i.title} (${i.size}")`)
-                      .join(', ')}
-                  </p>
-                  <p className="font-semibold text-[#F7F2E9]/65 tabular-nums pt-1 border-t border-[#F7F2E9]/12">
-                    Total {formatInr(trackResult.totalInr)} · {trackResult.gateway}
-                     {trackResult.shipment && <span className="block mt-2">{trackResult.shipment.carrier} · Tracking / AWB: {trackResult.shipment.trackingNumber}</span>}
-                  </p>
-                </div>
-              )}
-            </div>
+            <OrderTracker />
           )}
         </div>
       </div>
