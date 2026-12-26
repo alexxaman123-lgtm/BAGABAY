@@ -1,7 +1,9 @@
 // The film in the middle of the home page (public/assets/film, see docs/film.md).
 // A browser asks for a video in parts, and an iPhone does not play it at all when it gets something else. Cloudflare's file
 // server always answers with the whole file, so the parts are cut here, a small piece at a time and never the film at once.
-const FILM = /^\/assets\/film\/[\w-]+\.mp4$/;
+import { FILM_FILES } from './filmFiles';
+
+const FOLDER = '/assets/film/';
 const PIECE = 256 * 1024;
 
 interface Assets { fetch(request: Request): Promise<Response> }
@@ -11,7 +13,7 @@ interface PatientReader { readAtLeast?(least: number, piece: Uint8Array): Promis
 /** Cloudflare's own: a stream that announces its length, so the answer carries a Content-Length. */
 const Announced = (globalThis as { FixedLengthStream?: new (length: number) => TransformStream<Uint8Array, Uint8Array> }).FixedLengthStream;
 
-export const isFilm = (path: string) => FILM.test(path);
+export const isFilm = (path: string) => path.startsWith(FOLDER) && Object.hasOwn(FILM_FILES, path.slice(FOLDER.length));
 
 /** The whole film, the part of it that was asked for, or null when there is no such file or another website wants to show it. */
 export async function film(request: Request, assets: Assets): Promise<Response | null> {
@@ -23,18 +25,19 @@ export async function film(request: Request, assets: Assets): Promise<Response |
   if (whole.status !== 304 && (!whole.ok || !whole.body || (whole.headers.get('Content-Type') ?? '').includes('text/html'))) return null;
 
   const headers = new Headers({ 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=31536000, immutable', 'Cross-Origin-Resource-Policy': 'same-origin' });
-  const etag = whole.headers.get('ETag'), size = Number(whole.headers.get('Content-Length')) || 0;
+  // The file server does not say how long a file is, so the length comes from the list that is written with the films.
+  const etag = whole.headers.get('ETag'), size = FILM_FILES[new URL(request.url).pathname.slice(FOLDER.length)];
   if (etag) headers.set('ETag', etag);
   if (whole.status === 304) return new Response(null, { status: 304, headers });
 
-  const unchanged = request.headers.get('If-Range'), part = size && (!unchanged || unchanged === etag) ? partOf(request.headers.get('Range'), size) : null;
+  const unchanged = request.headers.get('If-Range'), part = !unchanged || unchanged === etag ? partOf(request.headers.get('Range'), size) : null;
   if (part === 'beyond') {
     await whole.body!.cancel();
     headers.set('Content-Range', `bytes */${size}`);
     return new Response(null, { status: 416, headers });
   }
   const [first, last] = part ?? [0, size - 1], length = last - first + 1;
-  if (size) headers.set('Content-Length', String(length));
+  headers.set('Content-Length', String(length));
   if (part) headers.set('Content-Range', `bytes ${first}-${last}/${size}`);
   const status = part ? 206 : 200;
   if (request.method === 'HEAD') { await whole.body!.cancel(); return new Response(null, { status, headers }); }

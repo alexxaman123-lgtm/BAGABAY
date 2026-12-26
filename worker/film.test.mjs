@@ -1,25 +1,31 @@
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { test } from 'node:test';
+import { FILM_FILES } from './filmFiles.ts';
 import worker from './index.ts';
 
-// A stand-in for the film: 1.1 MB in which every byte tells where it belongs.
-const SIZE = 1_100_003, bytes = Uint8Array.from({ length: SIZE }, (_, i) => (i * 7 + (i >> 8)) % 251), NAME = '/assets/film/villa-1-wide.mp4';
+// The smallest of the real films.
+const [FILE, SIZE] = Object.entries(FILM_FILES).sort((a, b) => a[1] - b[1])[0], bytes = new Uint8Array(readFileSync('public/assets/film/' + FILE)), NAME = '/assets/film/' + FILE;
 const shell = '<!doctype html><html><body><div id="root"></div></body></html>';
 function fixture() {
   const asked = [], open = new Set();
-  // Like Cloudflare's file server: always the whole file, in small chunks, and the page of the shop for anything it does not have.
+  // Like Cloudflare's file server: always the whole file, in small chunks and without saying how long it is, and the page of the shop for anything it does not have.
   const env = { ASSETS: { fetch: async (request) => {
     asked.push([request.method, request.headers.get('Range')]);
     if (new URL(request.url).pathname !== NAME) return new Response(shell, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
     if (request.headers.get('If-None-Match') === '"film"') return new Response(null, { status: 304, headers: { ETag: '"film"' } });
     let at = 0; const id = {}; open.add(id);
     const body = new ReadableStream({ type: 'bytes', pull(c) { if (at >= SIZE) { open.delete(id); c.close(); c.byobRequest?.respond(0); return; } c.enqueue(bytes.slice(at, at += 30_011)); }, cancel() { open.delete(id); } });
-    return new Response(body, { headers: { 'Content-Type': 'video/mp4', 'Content-Length': String(SIZE), ETag: '"film"', 'Cache-Control': 'public, max-age=0, must-revalidate' } });
+    return new Response(body, { headers: { 'Content-Type': 'video/mp4', ETag: '"film"', 'Cache-Control': 'public, max-age=0, must-revalidate' } });
   } } };          // no database here: the film must never need one
   const get = (headers = {}, method = 'GET', path = NAME) => worker.fetch(new Request('https://bagabay.com' + path, { method, headers }), env);
   return { asked, open, get };
 }
 const equal = async (response, from, to) => assert.ok(Buffer.from(await response.arrayBuffer()).equals(Buffer.from(bytes.subarray(from, to))), 'the right bytes, ' + from + ' to ' + to);
+
+test('the list has every film with its exact length', () => {
+  assert.deepEqual(FILM_FILES, Object.fromEntries(readdirSync('public/assets/film').filter(name => name.endsWith('.mp4')).map(name => [name, statSync('public/assets/film/' + name).size])));
+});
 
 test('the film is sent whole, says that it can be sent in parts, and is kept for a year', async () => {
   const { get } = fixture(), answer = await get();
@@ -35,7 +41,7 @@ test('every part a browser can ask for is exactly that part', async () => {
     ['bytes=0-1', 0, 1],                                 // the first question of an iPhone
     ['bytes=0-', 0, end], ['bytes=0-' + end, 0, end],    // the first question of Chrome, and of an iPhone after that
     ['bytes=262143-262144', 262143, 262144], ['bytes=262144-524287', 262144, 524287], ['bytes=700001-', 700001, end],
-    [`bytes=${end}-`, end, end], ['bytes=1000000-9999999', 1000000, end], ['bytes=-1000', SIZE - 1000, end], ['bytes=-9999999', 0, end],
+    [`bytes=${end}-`, end, end], ['bytes=1000000-99999999', 1000000, end], ['bytes=-1000', SIZE - 1000, end], ['bytes=-99999999', 0, end],
   ]) {
     const part = await get({ Range: range });
     assert.equal(part.status, 206, range);

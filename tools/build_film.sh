@@ -34,4 +34,7 @@ still() { $FF -i "$CUT" -vf "select=eq(n\,$3)$4,scale=in_color_matrix=bt709:in_r
 { av1 wide null; av1 tall $TALL; } & B=$!
 { still wide first 0; still tall first 0 ,$TALL; still wide room 600; still tall room 600 ,$TALL; } & C=$!
 wait $A; wait $B; wait $C
+# The server has to know how long the films are (worker/film.ts).
+{ echo "/** The films in public/assets/film and their length in bytes. Written by tools/build_film.sh. */"; echo "export const FILM_FILES: Record<string, number> = {"
+  for f in "$OUT"/*.mp4; do echo "  '$(basename "$f")': $(stat -c %s "$f"),"; done; echo "};"; } > "$(dirname "$0")/../worker/filmFiles.ts"
 ls -la "$OUT"
