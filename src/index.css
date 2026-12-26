@@ -1,6 +1,6 @@
 @import "tailwindcss";
 /* The wish page is a website of its own: its words must not add styles to the shop. */
-@source not "../public/wish-to-vishnuji";
+@source not "../public/wishtovishnuji";
 @source not "../worker/wish.ts";
 @source not "../worker/wish.test.mjs";
 @source not "../tools/update_wish_page.mjs";
