@@ -1,0 +1,9 @@
+/* The page gives way to the bare wall while a canvas is packed. Only the bag stays, for the box to go into. */
+.pack { position: fixed; inset: 0; z-index: 43; overflow: hidden; touch-action: none; }
+.pack::before { content: ""; position: absolute; inset: 0; opacity: var(--blank, 0); background: var(--daylight) 50% var(--wall-y, 0) / 100% var(--stretch), var(--dusk) 50% var(--wall-y, 0) / 100% var(--stretch), var(--bb-shell) var(--wall) 50% var(--wall-y, 0) / var(--wall-size); }
+.pack canvas { position: absolute; inset: 0; }
+html[data-held] .pack { right: var(--bar); }
+.storefront-shell :is(.hdr-mark, .hdr-nav, .hdr-tools > button) { transition-property: opacity, transform, background-color; transition-duration: .4s, .55s, .2s; }
+.storefront-shell:has(> .pack) :is(.promo-bar, .hdr-mark, .hdr-nav, .hdr-tools > button:not(.hdr-bag), .product-sticky-bar) { opacity: 0; pointer-events: none; }
+.storefront-shell:has(> .pack) .hdr::before, .storefront-shell:has(> .pack) .hdr::after { opacity: 0; }
+.storefront-shell:has(> .pack) .hdr.hdr, .storefront-shell:has(> .pack) .hdr .hdr-tools { color: var(--g-ink); }

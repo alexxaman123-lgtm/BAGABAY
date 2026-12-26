@@ -6,6 +6,7 @@ import { sizeChoices } from '../catalog/homeSelection';
 import { flightPose, printedSize, TIMING, type Pose } from './flight';
 import { finishOf, frameMargin, PROFILE, type Finish } from './finish';
 import { frameParts } from './frames';
+import { boxFor } from './packingPlan';
 import { between, detailView, hangIn, slidesFor, turnView, type Room } from './rooms';
 
 const viewport = { width: 1440, height: 900 };
@@ -136,4 +137,16 @@ test('a frame is built to its profile: mitred, facing outwards, a floater with f
     assert.ok(Math.abs(out - frameMargin(finish)) < 1e-4 && Math.abs(front - p.rise) < .02, finish + ' reaches ' + out + ' cm out and ' + front + ' cm forward');
   }
   assert.ok(PROFILE.floater.gap >= .6 && PROFILE.floater.gap <= 1.3, 'the gap of a real floater, 6 to 13 mm');
+});
+
+test('every canvas, framed or not, fits into its box with the lid shut, and the box fits the screen', () => {
+  for (const finish of ['stretched', ...FRAMED] as Finish[]) for (const [w, h] of [[20.3, 30.5], [45.7, 45.7], [61, 91.4], [91.4, 61], [91.4, 91.4]]) for (const [screenWidth, screenHeight] of [[320, 640], [390, 844], [844, 390], [768, 1024], [1440, 900], [1920, 1080]]) {
+    const margin = frameMargin(finish), rise = finish === 'stretched' ? 0 : PROFILE[finish.startsWith('box') ? 'box' : 'floater'].rise, behind = finish === 'stretched' ? 0 : .5;
+    const box = boxFor(w + margin * 2, h + margin * 2, screenWidth, screenHeight), name = finish + ' ' + w + ' x ' + h;
+    assert.ok(box.width - 2 * box.board > w + margin * 2 + 2 && box.height - 2 * box.board > h + margin * 2 + 2, name + ' has air round it');
+    assert.ok(box.out.bed - 1.905 / 2 - behind > -box.depth / 2 + box.board, name + ' lies on the bed, not in it');
+    assert.ok(box.out.bed + 1.905 / 2 + rise < box.depth / 2 - .5, name + ' lies below the lid');
+    assert.ok(box.out.clear - 1.905 / 2 - behind > box.depth / 2 + 5, name + ' starts clear of the box');
+    assert.ok(box.width * box.scale <= screenWidth * .57 && box.height * box.scale <= screenHeight * .57 && box.height * box.scale > 60, name + ' on ' + screenWidth);
+  }
 });

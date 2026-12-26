@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { LiquidHeart } from './motion/LiquidHeart';
 import { ArrowLeft, ArrowRight, Check, Minus, Plus, ShoppingBag } from 'lucide-react';
 import type { CanvasFrame, CanvasSize, FrameColour, PrintSizeKey, Product } from '../types/commerce';
@@ -35,6 +35,8 @@ const centimetres = (cm: string) => { const [width, height] = cm.split(' × ').m
 export function ProductPageView({ product, products, wishlistIds, onToggleWishlist, onSelectProduct, onShop, onAddToCart, onBuyNow, onClose, stage = null, origin = null, arrive }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const buy = useRef<HTMLButtonElement>(null);
+  const view = useRef<StageHandle>(null), packing = useRef(false);
+  useImperativeHandle(stage, () => view.current!, []);
   const name = displayName(product), vastu = editorial(product)?.vastu;
   const sizes = product.canvasFamily ? canvasSizes(product.canvasFamily) : Object.values(product.variants).map(v => v.size);
   // Open on the option behind the "From" price, so the first price shown is one that can be bought.
@@ -76,14 +78,21 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
   const arrival = estimatedDelivery();
   const related = pairs(products.filter(p => p.id !== product.id && p.status === 'active').sort((a, b) => Number(b.category === product.category) - Number(a.category === product.category)), 4);
   const themes = collectionsWith(product);
-  const add = () => { if (variant.inStock) { onAddToCart(product.id, size, quantity); setAdded(true); } };
+  /** The canvas is packed first, and the bag opens as its box drops in. */
+  const add = async () => {
+    if (!variant.inStock || packing.current) return;
+    packing.current = true;
+    try { await view.current?.pack(); } catch { /* the canvas goes into the bag either way */ }
+    packing.current = false;
+    onAddToCart(product.id, size, quantity); setAdded(true);
+  };
 
   return <div className="gp" ref={root} tabIndex={-1} data-over={onClose ? '' : undefined} data-lenis-prevent={onClose ? '' : undefined}
     role={onClose ? 'dialog' : undefined} aria-label={onClose ? name : undefined}>
     <div className="gp-wall" aria-hidden="true" />
     <div className="gp-main">
       <section className="gp-stage" aria-label={name + ' in your home'}>
-        <ProductStage handle={stage} imageUrl={product.imageUrl} title={name} family={product.canvasFamily ?? 'portrait'} category={product.category} nominal={centimetres(shown.cm)} reference={centimetres(largest.cm)} angleUrl={product.studioAngleUrl} closeupUrl={product.studioCloseupUrl} origin={origin} arrive={arrive} finish={finish} />
+        <ProductStage handle={view} imageUrl={product.imageUrl} title={name} family={product.canvasFamily ?? 'portrait'} category={product.category} nominal={centimetres(shown.cm)} reference={centimetres(largest.cm)} angleUrl={product.studioAngleUrl} closeupUrl={product.studioCloseupUrl} origin={origin} arrive={arrive} finish={finish} />
       </section>
       {onClose
         ? <button type="button" className="gp-back gp-reveal" onClick={onClose}><ArrowLeft size={17} aria-hidden="true" /> Back</button>

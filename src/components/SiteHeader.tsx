@@ -55,7 +55,7 @@ export function SiteHeader({ links, onNavigatePath, onHome, menuOpen, onMenu, on
       <button type="button" onClick={onAccount} aria-label={`Open account and wishlist (${savedCount} saved)`}>
         <User size={20} strokeWidth={1.6} />{savedCount > 0 && <span className="hdr-count">{savedCount}</span>}
       </button>
-      <button type="button" onClick={onCart} aria-label={`Open shopping bag with ${cartCount} items`}>
+      <button type="button" className="hdr-bag" onClick={onCart} aria-label={`Open shopping bag with ${cartCount} items`}>
         <ShoppingBag size={19} strokeWidth={1.6} /><span ref={badge} className="hdr-count" data-empty={cartCount === 0 || undefined}>{cartCount}</span>
       </button>
       <button type="button" className="hdr-menu" onClick={onMenu} aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={menuOpen}>

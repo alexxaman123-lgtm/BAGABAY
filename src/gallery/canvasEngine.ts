@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import type { Pose } from './flight';
 import { makeRear } from './rear';
 import { forgetFrameMaterials, makeFrame, type BuiltFrame, type Finish } from './frames';
+import type { Loan } from './packing';
 
 /** 0.75 inch pinewood sides, from the product specification. */
 export const CANVAS_DEPTH_CM = 1.905;
@@ -151,6 +152,7 @@ export class CanvasStage {
   private moving = 1;
   private ratio = 0;
   private slow = { last: 0, total: 0, frames: 0 };
+  private lent = false;
   private gl: WebGLRenderer;
   private lost: (event: Event) => void;
 
@@ -184,7 +186,7 @@ export class CanvasStage {
     this.camera.near = distance * .1; this.camera.far = distance * 2.4;
     this.camera.position.z = distance; // one unit on the wall is one CSS pixel
     this.camera.setViewOffset(stage.width, stage.height, 0, 0, surface.width, surface.height);
-    this.sharpen(this.moving);
+    if (!this.lent) this.sharpen(this.moving);
   }
 
   private sharpen(share: number) {
@@ -226,8 +228,21 @@ export class CanvasStage {
   /** The 4-thread tile covers 1.6 cm, so the weave keeps its real-world scale at every canvas size. */
   private setWeave(width: number, height: number) { this.material.normalMap!.repeat.set(width / 1.6, height / 1.6); }
 
+  get surface() { return this.gl; }
+  /** Lends the canvas with its frame, and the drawing surface, to another scene. The stage draws nothing until they are back. */
+  lend(): Loan {
+    this.lent = true;
+    if (this.rear) this.rear.group.visible = false;
+    return { gl: this.gl, piece: this.piece, width: this.size.width, height: this.size.height, margin: this.built?.margin ?? 0, giveBack: () => {
+      if (!this.lent) return;
+      this.lent = false;
+      this.scene.add(this.piece); this.host.append(this.gl.domElement); this.sharpen(this.moving);
+    } };
+  }
+
   /** `close` 0 to 1 brings up the surface texture. `rest` draws one final frame at full resolution. */
   draw(pose: Pose, currentHeight = this.size.height, close = 0, rest = false) {
+    if (this.lent) return;
     if (rest && this.moving < 1) this.sharpen(1); else if (!rest && this.moving < 1 && this.slow.frames === 0) this.sharpen(this.moving);
     const { width, height } = this.frame.stage, radians = Math.PI / 180;
     const resize = currentHeight / this.size.height, scale = pose.scale * resize;

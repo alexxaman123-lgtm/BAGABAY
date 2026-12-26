@@ -2,13 +2,20 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, u
 import gsap from 'gsap';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { CanvasStage } from './canvasEngine';
+import type { Packing } from './packing';
+import './packing.css';
 import { flightPose, printedSize, TILT, TIMING, type Pose, type Region } from './flight';
 import { between, detailView, hangIn, roomImage, slidesFor, turnView } from './rooms';
 import { measureOrigin, type CanvasOrigin } from './origin';
 import type { FrameColour } from '../types/commerce';
 import { FLAT_FRAME, frameMargin, PROFILE, type Finish } from './finish';
 
-export interface StageHandle { leave: () => Promise<void> }
+export interface StageHandle {
+  /** Puts the canvas back where it was hanging before the product opened. */
+  leave: () => Promise<void>;
+  /** Packs the canvas into its box and sends the box to the bag. Over at once where there is no 3D or motion is not wanted. */
+  pack: () => Promise<void>;
+}
 
 interface ProductStageProps {
   handle: Ref<StageHandle>;
@@ -30,6 +37,9 @@ interface ProductStageProps {
 }
 
 export const loadEngine = () => import('./canvasEngine');
+const loadPacking = () => import('./packing');
+/** The whole scene is worth seeing once; after that it moves on faster. */
+let packedBefore = false;
 /** The product view. Its `.gp-wall` and `.gp-reveal` children take part in the sequence. */
 const pageOf = (stage: HTMLElement) => stage.closest<HTMLElement>('.gp')!;
 /** Exact width of one slide; clientWidth is rounded, which would leave the canvas a hair off its wall. */
@@ -66,6 +76,7 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
   const drag = useRef<{ id: number; x: number; y: number; yaw: number; pitch: number; speed: number; time: number } | null>(null);
   const pull = useRef<{ id: number; x: number; from: number; moved: boolean; speed: number; last: number; time: number } | null>(null);
   const glide = useRef<gsap.core.Tween | null>(null);
+  const packing = useRef<{ running?: Packing; sheet: HTMLElement } | null>(null);
 
   const stageBox = useCallback((): Region => ({ left: 0, top: 0, width: region.current!.clientWidth, height: region.current!.clientHeight }), []);
   const fullHeight = useCallback(() => printedSize(ratio.current, reference.width, reference.height).height, [reference.width, reference.height]);
@@ -213,6 +224,7 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
       gsap.killTweensOf(state.current); gsap.killTweensOf([wall, near, whole, ...details]);
       gsap.set([wall, near, whole], { clearProps: 'opacity' }); gsap.set(details, { clearProps: 'all' });
       page.removeAttribute('data-arriving');
+      packing.current?.running?.stop(); packing.current?.sheet.remove(); packing.current = null;
       engine.current?.dispose(); engine.current = null;
       if (origin) { origin.element.style.visibility = ''; }
     };
@@ -234,9 +246,43 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
     gsap.to(s, { width: size.width, height: size.height, duration: calm() ? 0 : TIMING.resize, ease: 'power3.inOut', onUpdate: () => { if (!engine.current) layout(); schedule(); }, overwrite: 'auto' });
   }, [target, schedule, layout]);
 
+  // The box and its papers are got ready once the room has come to rest, so nobody waits for them.
+  useEffect(() => {
+    if (!live || !settled || calm()) return;
+    const timer = window.setTimeout(() => { const own = engine.current; if (own) void loadPacking().then(module => module.readyPacking(own.surface)).catch(() => {}); }, 900);
+    return () => window.clearTimeout(timer);
+  }, [live, settled]);
+
   // Closing: the same path in reverse, from whichever room the canvas is in, back to wherever it hangs now.
   useImperativeHandle(handle, () => ({
+    pack: async () => {
+      const stage = layer.current, shell = stage?.closest<HTMLElement>('.storefront-shell'), own = engine.current;
+      if (!stage || !shell || !own || calm() || flight.current || packing.current) return;
+      glide.current?.kill(); gsap.killTweensOf(state.current);
+      const module = await within(loadPacking().then(async m => { await m.readyPacking(own.surface); return m; }), 900).catch(() => null);
+      if (!module || engine.current !== own || packing.current) return;
+      const outer = stage.getBoundingClientRect(), pose = poseAt(place()), sheet = document.createElement('div'), bag = shell.querySelector<HTMLElement>('.hdr-bag');
+      sheet.className = 'pack'; sheet.setAttribute('aria-hidden', 'true');
+      // The blank wall is the very piece of wall that is behind the page now, so it stands still while everything on it goes.
+      sheet.style.setProperty('--wall-y', pageOf(stage).style.getPropertyValue('--wall-y') || `${Math.round(document.body.getBoundingClientRect().top)}px`);
+      shell.append(sheet);
+      packing.current = { sheet };
+      const running = await module.pack(own.lend(), sheet, { x: outer.left + pose.x - sheet.clientWidth / 2, y: sheet.clientHeight / 2 - outer.top - pose.y, z: pose.lift + pose.scale, yaw: turnsAway(pose.yaw), pitch: pose.pitch, roll: pose.roll, scale: pose.scale },
+        () => bag?.getBoundingClientRect(), packedBefore);
+      packedBefore = true; packing.current = { sheet, running };
+      // Anyone in a hurry can finish it with a tap, a scroll or a key.
+      const hurry = (event: Event) => { if (event.cancelable && event.type !== 'keydown') event.preventDefault(); event.stopPropagation(); running.hurry(); };
+      const armed = window.setTimeout(() => { for (const name of ['pointerdown', 'wheel', 'touchmove']) sheet.addEventListener(name, hurry, { passive: false }); window.addEventListener('keydown', hurry, true); }, 250);
+      await running.done;
+      window.clearTimeout(armed); window.removeEventListener('keydown', hurry, true);
+      if (!packing.current) return; // the page has gone meanwhile
+      packing.current = null;
+      layout(); paint(true);
+      if (bag) gsap.fromTo(bag, { scale: 1.34 }, { scale: 1, duration: .7, ease: 'elastic.out(1.1, .42)', clearProps: 'transform' });
+      gsap.to(sheet, { opacity: 0, duration: .42, ease: 'power1.inOut', onComplete: () => sheet.remove() });
+    },
     leave: () => new Promise<void>(resolve => {
+      packing.current?.running?.stop(); packing.current?.sheet.remove(); packing.current = null;
       const stage = layer.current, page = stage && pageOf(stage), s = state.current;
       const wall = page?.querySelector('.gp-wall'), details = page?.querySelectorAll('.gp-reveal');
       if (!page || !stage || !wall || calm()) { resolve(); return; }
@@ -260,7 +306,7 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
       if (first) back.to(whole, { opacity: 0, duration: .45, ease: 'sine.inOut' }, .04).to(near, { opacity: 0, duration: .5, ease: 'sine.inOut' }, .28);
       else back.to(region.current, { opacity: 0, duration: .5, ease: 'sine.inOut' }, .12);
     }),
-  }), [origin, paint, startPose, layout]);
+  }), [origin, paint, startPose, layout, poseAt]);
 
   /* ---- Moving between rooms ---- */
   const go = useCallback((next: number, speed = 1) => {

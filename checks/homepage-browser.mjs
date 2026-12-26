@@ -355,6 +355,38 @@ async function checkScroll(page) {
   assert.ok(await behind() > y, 'and it scrolls again afterwards');
 }
 
+/** Adding to the bag packs the canvas: the page goes blank, the box drops into the bag, the cart opens, and the canvas is back on its wall. */
+async function checkPacking(page) {
+  await page.goto(base + '/products/hanuman-meditation-canvas-wall-art');
+  await page.locator('.gv[data-live]').waitFor(); await page.waitForTimeout(2600);
+  await page.getByRole('group', { name: 'Finish' }).getByRole('button', { name: 'Floater frame' }).click();
+  await page.getByRole('group', { name: 'Frame colour' }).getByRole('button', { name: 'White' }).click(); await page.waitForTimeout(400);
+  const add = page.locator('.gp-buy .product-add').first(), drawn = () => page.evaluate(() => document.querySelector('.gp-gl')?.parentElement?.className);
+  const pack = async hurry => {
+    const start = Date.now(); await add.click(); await page.locator('.pack canvas').waitFor({ state: 'attached', timeout: 3000 });
+    if (hurry) { await page.waitForTimeout(500); await page.mouse.click(200, 300); }
+    else { await page.waitForTimeout(700); assert.ok(Number(await page.locator('.pack').evaluate(e => getComputedStyle(e, '::before').opacity)) > .95, 'the page has gone blank'); assert.equal(await page.locator('.hdr-bag').evaluate(e => getComputedStyle(e).opacity), '1', 'the bag stays in sight'); }
+    await bag(page).waitFor({ timeout: 9000 }); const ms = Date.now() - start;
+    await page.locator('.pack').waitFor({ state: 'detached', timeout: 3000 });
+    assert.equal(await drawn(), 'gp-layer', 'the canvas is back on its wall');
+    return ms;
+  };
+  const full = await pack(false); assert.ok(full > 2600 && full < 6500, 'packed in ' + full + ' ms');
+  assert.deepEqual((await readCart(page)).map(i => [i.size.split('-').slice(1).join('-'), i.quantity]), [['floater-white', 1]]);
+  await page.keyboard.press('Escape'); await bag(page).waitFor({ state: 'detached' });
+  const again = await pack(false); assert.ok(again < full, 'quicker the second time: ' + again);
+  await page.keyboard.press('Escape'); await bag(page).waitFor({ state: 'detached' });
+  const hurried = await pack(true); assert.ok(hurried < 2600, 'a tap finishes it: ' + hurried);
+  assert.equal((await readCart(page))[0].quantity, 3);
+  // Leaving in the middle of it neither loses the canvas nor leaves the blank wall behind.
+  await page.keyboard.press('Escape'); await bag(page).waitFor({ state: 'detached' });
+  await add.click(); await page.locator('.pack canvas').waitFor({ state: 'attached' }); await page.waitForTimeout(300);
+  await page.evaluate(() => { history.pushState(null, '', '/shop'); dispatchEvent(new PopStateEvent('popstate')); });
+  await page.locator('.pack').waitFor({ state: 'detached', timeout: 4000 });
+  assert.equal((await readCart(page))[0].quantity, 4);
+  return [full, again, hurried];
+}
+
 /** Frames look like what they are on the wall: gold is golden, black is black, white is white, and a floater leaves a dark gap round the canvas. */
 async function checkFrames() {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 3, reducedMotion: 'reduce' }), page = await context.newPage();
@@ -436,6 +468,7 @@ try {
     if (width === 1280 || width === 390) await checkViewer(page);
     await checkShopPage(page);
     await checkScroll(page);
+    if (width === 1440 || width === 768) await checkPacking(page);
     await checkPages(page);
     assert.deepEqual(errors, []);
     console.log('PASS ' + width + 'x' + height + ': hero, carousel, openings ' + JSON.stringify(times) + ' ms, history, shop, pages');

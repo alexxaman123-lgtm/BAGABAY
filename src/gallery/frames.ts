@@ -17,7 +17,7 @@ let environment: Texture | null = null;
 const SCREENS = [ // degrees: round from the viewer to the right, up from the horizon, half its width, half its height; then brightness
   [-50, 34, 22, 18, 2.3], [-66, 0, 7, 22, 1.2], [82, 12, 9, 20, 1.35], [-101, 6, 8, 24, 1.05], [117, 4, 8, 24, 1], [2, 13, 40, 13, .5], [180, 10, 30, 24, .7],
 ];
-function reflections(gl: WebGLRenderer): Texture {
+export function reflections(gl: WebGLRenderer): Texture {
   if (environment) return environment;
   const width = 256, height = 128, data = new Uint16Array(width * height * 4), half = DataUtils.toHalfFloat;
   const edge = (distance: number, reach: number) => 1 / (1 + Math.exp((Math.abs(distance) - reach) / 3.5));
@@ -59,11 +59,13 @@ function relief(): DataTexture {
 /* ---- What they are made of ---- */
 
 /** Bright reflections run towards white, as they do for the eye and the camera. Simply cut off, those of gold turn lemon. */
-const softHighlights = (shader: { fragmentShader: string }) => {
+export const softHighlights = (shader: { fragmentShader: string }) => {
   shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `float peak = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
     outgoingLight = mix(outgoingLight, vec3(peak), .45 * smoothstep(.9, 2.2, peak)) / max(1., peak);
     #include <opaque_fragment>`);
 };
+/** The colour gold gives to what it reflects. */
+export const GOLD = new Color().setRGB(.96, .655, .13, LinearSRGBColorSpace);
 let materials: { paint: Record<FrameColour, MeshStandardMaterial>; shade: MeshBasicMaterial; surface: DataTexture } | null = null;
 function frameMaterials(gl: WebGLRenderer) {
   if (materials) return materials;
@@ -76,7 +78,7 @@ function frameMaterials(gl: WebGLRenderer) {
       // Matt black: hardly any light comes back from the faces. Only the edges catch a little, see EDGE.
       black: new MeshStandardMaterial({ ...shared, color: 0x0f0f0f, roughness: .94, metalness: 0, envMapIntensity: .13, normalScale: new Vector2(.35, .35) }),
       // Gold is a metal: its colour is the colour of what it reflects.
-      gold: new MeshStandardMaterial({ ...shared, color: new Color().setRGB(.96, .655, .13, LinearSRGBColorSpace), roughness: .27, metalness: 1, envMapIntensity: 1, normalScale: new Vector2(1, 1) }),
+      gold: new MeshStandardMaterial({ ...shared, color: GOLD, roughness: .27, metalness: 1, envMapIntensity: 1, normalScale: new Vector2(1, 1) }),
       // Satin white paint, as in the owner's photograph.
       white: new MeshStandardMaterial({ ...shared, color: 0xd9dadb, roughness: .46, metalness: 0, envMapIntensity: .32, normalScale: new Vector2(.35, .35) }),
     },
@@ -97,7 +99,7 @@ interface Point { u: number; z: number; nu: number; nz: number; lit: number }
 const SIDES = [[0, 1], [1, 0], [0, -1], [-1, 0]] as const;
 
 /** Runs a cross-section round a canvas, mitred at the corners. The points go from the wall forward, across the face and back in. */
-function run(width: number, height: number, points: Point[], tone: (lit: number, side: number) => number[]): BufferGeometry {
+export function run(width: number, height: number, points: Point[], tone: (lit: number, side: number) => number[]): BufferGeometry {
   const position: number[] = [], normal: number[] = [], uv: number[] = [], color: number[] = [], index: number[] = [];
   SIDES.forEach(([ox, oy], side) => {
     const start = position.length / 3, out = (ox ? width : height) / 2, along = (ox ? height : width) / 2;
