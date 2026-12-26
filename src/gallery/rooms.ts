@@ -11,11 +11,15 @@ export interface Room {
   gap: number;
   /** Where a wide view is centred, when showing more of the room beats centring the canvas. */
   view?: number;
+  /** Shows the floor under the furniture wherever there is room for it, instead of hanging the canvas at eye level. */
+  floor?: boolean;
 }
 export interface View { kind: 'turn' | 'detail'; id: string; label: string }
 export type Slide = Room | View;
 
 const room = (id: string, label: string, alt: string, ratio: number, width: number, x: number, base: number, gap = 18): Room => ({ kind: 'room', id, label, alt, ratio, width, x, base, gap });
+/** The wall of the home page: the plaster every canvas in the shop hangs on, here with its low oak bench. */
+const HOME: Room = { ...room('home', 'Our wall', 'the plaster wall of the shop, above an oak bench', 1672 / 941, 437, .4975, .664, 20), floor: true };
 const LINEN = room('linen', 'Living room', 'a bright living room, above a linen sofa', 1200 / 896, 331, .521, .642);
 const OAK = room('oak', 'Minimal interior', 'a minimal interior, above a fluted oak sideboard', 1200 / 896, 319, .4975, .685);
 const STILLNESS = room('stillness', 'Console wall', 'a quiet room with a low console, brass bowl and morning light', 1200 / 896, 379, .50, .755, 24);
@@ -26,11 +30,11 @@ const GARDEN = room('garden', 'Garden room', 'a garden room with a spotlit wall 
 const TURN: View = { kind: 'turn', id: 'turn', label: 'Every side' };
 const DETAIL: View = { kind: 'detail', id: 'detail', label: 'Texture and edge' };
 
-/** Devotional work hangs in warm, Indian-leaning rooms; Zodiac, Vastu, nature and modern work in contemporary ones. */
+/** A canvas is first seen on the wall it was hanging on. Then devotional work hangs in warm, Indian-leaning rooms; Zodiac, Vastu, nature and modern work in contemporary ones. */
 const CONTEMPORARY = ['Astrological Artworks', 'Nature Artworks', 'Modern Artworks'];
 export const slidesFor = (category: string): Slide[] => CONTEMPORARY.includes(category)
-  ? [SLATE, OAK, TURN, CONSOLE, DETAIL, GARDEN]
-  : [LINEN, OAK, TURN, STILLNESS, DETAIL, COURTYARD];
+  ? [HOME, SLATE, OAK, TURN, CONSOLE, DETAIL, GARDEN]
+  : [HOME, LINEN, OAK, TURN, STILLNESS, DETAIL, COURTYARD];
 
 export const roomImage = (id: string, type: 'avif' | 'webp') => `/assets/rooms/${id}.${type}`;
 
@@ -48,7 +52,7 @@ export function hangIn(room: Room, stage: Region, height: number, reference: num
   const scale = Math.max(stage.width / room.width, stage.height / high, stage.height / (tall ? 186 : 218));
   const image = { width: room.width * scale, height: high * scale };
   const table = room.base * high, centre = table - room.gap - reference / 2;
-  const wanted = Math.max(INSET.top + (tall ? 26 : 10) + reference / 2 * scale, stage.height * .43);
+  const highest = INSET.top + (tall ? 26 : 10) + reference / 2 * scale, wanted = room.floor ? highest : Math.max(highest, stage.height * .43);
   const left = Math.min(0, Math.max(stage.width - image.width, stage.width / 2 - (tall ? room.x : room.view ?? room.x) * image.width));
   const top = Math.min(0, Math.max(stage.height - image.height, wanted - centre * scale));
   // A smaller canvas keeps most of the eye line and drops a little towards the furniture.

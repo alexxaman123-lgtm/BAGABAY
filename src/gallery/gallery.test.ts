@@ -55,12 +55,13 @@ test('every product opens on a price that can be bought, and only real in-stock 
 const STAGES = [{ width: 390, height: 520 }, { width: 375, height: 480 }, { width: 768, height: 640 }, { width: 900, height: 808 }, { width: 1250, height: 980 }].map(s => ({ left: 0, top: 0, ...s }));
 const ROOMS = ['God Artworks', 'Astrological Artworks'].flatMap(c => slidesFor(c)).filter((s): s is Room => s.kind === 'room');
 
-test('each gallery is six slides: rooms around one turning canvas and one close-up, starting in a room', () => {
+test('each gallery is seven slides: the wall of the shop first, then rooms around one turning canvas and one close-up', () => {
   for (const category of ['God Artworks', 'Religious Artworks', 'Astrological Artworks', 'Nature Artworks', 'Modern Artworks', 'Love Artworks']) {
     const slides = slidesFor(category);
-    assert.equal(slides.length, 6);
-    assert.equal(new Set(slides.map(s => s.id)).size, 6);
-    assert.deepEqual(slides.map(s => s.kind), ['room', 'room', 'turn', 'room', 'detail', 'room']);
+    assert.equal(slides.length, 7);
+    assert.equal(new Set(slides.map(s => s.id)).size, 7);
+    assert.equal(slides[0].id, 'home');
+    assert.deepEqual(slides.map(s => s.kind), ['room', 'room', 'room', 'turn', 'room', 'detail', 'room']);
   }
 });
 

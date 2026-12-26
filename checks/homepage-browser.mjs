@@ -154,7 +154,7 @@ async function checkGallery(page, width, limit) {
     assert.ok(times[name] <= limit, name + ' opened in ' + times[name] + ' ms');
     assert.ok(await page.locator('.gp .product-add').first().isEnabled());
     assert.match(await page.title(), / \| Baga Bay$/);
-    assert.equal(await page.locator('.gv-dots [aria-current]').getAttribute('aria-label').then(t => /, 1 of 6$/.test(t)), true, 'opens in the first room');
+    assert.equal(await page.locator('.gv-dots [aria-current]').getAttribute('aria-label').then(t => /, 1 of 7$/.test(t)), true, 'opens in the first room');
     assert.ok(await noOverflow(page), 'no sideways page scroll');
     // The in-page Back button is deliberately hidden below 760px.
     if (name === 'room') await page.keyboard.press('Escape');
@@ -191,7 +191,7 @@ async function checkGallery(page, width, limit) {
   return times;
 }
 
-/** Six places, one canvas: rooms, a full turn, a close-up. */
+/** Seven places, one canvas: the shop's own wall, rooms, a full turn, a close-up. */
 async function checkViewer(page) {
   await page.goto(base + '/products/mahadev-shiva-meditation-canvas-wall-art');
   const gallery = page.locator('.gv[data-live]'), dots = page.locator('.gv-dots button');
@@ -203,7 +203,7 @@ async function checkViewer(page) {
   for (let i = 0; i < 8; i++) { await page.waitForTimeout(400); const now = await pixels(); if (await same(now, rest)) break; rest = now; } // photographs may still be arriving
   await page.waitForTimeout(900);
   assert.ok(await same(rest, await pixels()), 'nothing moves until someone touches it');
-  assert.equal(await dots.count(), 6);
+  assert.equal(await dots.count(), 7);
 
   // Buttons, keys and dragging all reach the next room and rest exactly on it.
   await page.getByRole('button', { name: 'Next view' }).click(); await page.waitForTimeout(1300);
@@ -223,20 +223,20 @@ async function checkViewer(page) {
   await page.evaluate(() => { scrollTo({ top: 0, behavior: 'instant' }); document.querySelector('.gp').scrollTop = 0; });
 
   // The turning canvas goes all the way round and comes back to the same picture.
-  await dots.nth(2).click(); await page.waitForTimeout(1600);
+  await dots.nth(3).click(); await page.waitForTimeout(1600);
   const turn = page.locator('.gv-turn'); await turn.waitFor();
   const before = await pixels(), tb = await turn.boundingBox(), tx = tb.x + tb.width / 2, ty = tb.y + tb.height / 2;
   await page.mouse.move(tx, ty); await page.mouse.down(); await page.mouse.move(tx + 110, ty + 10, { steps: 8 }); await page.waitForTimeout(300);
   assert.ok(!await same(before, await pixels()), 'dragging turns it');
-  assert.equal(await at(), 2, 'turning does not swipe the gallery');
+  assert.equal(await at(), 3, 'turning does not swipe the gallery');
   await page.waitForTimeout(200); await page.mouse.up(); await page.waitForTimeout(1800);
   await turn.focus();
   const views = [];
   for (let i = 0; i <= 12; i++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(800); views.push(await pixels()); }
   assert.ok(await same(views[0], views[12]), 'twelve steps of 30 degrees make a full turn');
   assert.ok(!await same(views[0], views[6]), 'half way round shows the back');
-  await dots.nth(5).click(); await page.waitForTimeout(1600);
-  assert.equal(await at(), 5);
+  await dots.nth(6).click(); await page.waitForTimeout(1600);
+  assert.equal(await at(), 6);
   assert.ok(await page.getByRole('button', { name: 'Next view' }).isDisabled());
 }
 
@@ -468,7 +468,7 @@ try {
   const end = () => touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   const scrolled = () => page.locator('.gp').evaluate(e => e.scrollTop);
   const place = () => page.locator('.gv-track').evaluate(t => t.scrollLeft / t.clientWidth);
-  for (const next of [1, 2]) {
+  for (const next of [1, 2, 3]) {
     await swipe({ x: 320, y: 300 }, { x: 60, y: 306 }); await end();
     await page.waitForTimeout(1400);
     assert.ok(Math.abs(await place() - next) < .01, 'one swipe, one room: ' + await place());
@@ -477,10 +477,10 @@ try {
   await swipe({ x: 130, y: 300 }, { x: 250, y: 304 });
   assert.equal(await page.locator('.gv-turn[data-turning]').count(), 1, 'sideways drag turns the canvas');
   await end();
-  assert.ok(Math.abs(await place() - 2) < .01 && await scrolled() < 3);
+  assert.ok(Math.abs(await place() - 3) < .01 && await scrolled() < 3);
   // Use the same 260px swipe at both edges. A 198px drag only scrolls
   // 183px after touch slop, so it can snap back on a slow browser.
-  for (const [from, to, next] of [[378, 118, 3], [60, 320, 2], [12, 272, 1], [320, 60, 2]]) {
+  for (const [from, to, next] of [[378, 118, 4], [60, 320, 3], [12, 272, 2], [320, 60, 3]]) {
     await swipe({ x: from, y: 300 }, { x: to, y: 304 }); await end(); await page.waitForTimeout(1400);
     assert.ok(Math.abs(await place() - next) < .01, 'from x ' + from + ' to room ' + next + ': ' + await place());
   }
@@ -546,7 +546,7 @@ try {
   for (const index of [0, 3]) { await plain.locator('.gp .product-sizes button').nth(index).click(); await plain.waitForTimeout(1300); seen.push(await flat()); }
   assert.ok(Math.abs(seen[1].h / seen[0].h - 3) < .05, '36 inches is three times 12 inches: ' + JSON.stringify(seen));
   for (const s of seen) assert.ok(Math.abs(s.w / s.h - s.ratio) < .01, 'never stretched');
-  await plain.locator('.gv-dots button').nth(2).click(); await plain.waitForTimeout(1300);
+  await plain.locator('.gv-dots button').nth(3).click(); await plain.waitForTimeout(1300);
   assert.ok(await plain.locator('.gv-still').first().evaluate(e => e.naturalWidth > 0), 'a photograph stands in for the 3D view');
   await plain.locator('.gp .product-add').first().click();
   await bag(plain).waitFor();

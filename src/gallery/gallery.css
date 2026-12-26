@@ -1,7 +1,7 @@
 /*
  * The storefront's design layer. Loaded last, so it wins over index.css.
- * One background: --bb-shell is the colour of the hero's plaster wall around its canvas (229, 220, 205) and every section, page,
- * panel and drawer uses it. Photographs of rooms are the only other surfaces.
+ * One background: a single plaster wall (--wall) runs behind every section, page, panel and drawer, in the colour of the
+ * hero's wall around its canvas, --bb-shell (229, 220, 205). Photographs of rooms are the only other surfaces.
  */
 :root {
   --bb-shell: #e5dccd; --paper: var(--bb-shell); --paper-deep: var(--bb-shell);
@@ -10,12 +10,20 @@
   --g-settle: cubic-bezier(.22, .7, .2, 1);
   --side: max(40px, calc(50vw - 680px));
   --section: clamp(72px, 8vw, 120px);
+  /* Shown at the scale of the canvases that hang on it: a 24 x 36 card and the trowel marks beside it are the right size for each other. */
+  --wall: url("/assets/wall/plaster.webp"); --wall-size: 1200px;
+  /* Daylight from the upper left, once per stretch of wall, fading out before the next. */
+  --daylight: radial-gradient(82% 40% at 20% 27%, rgb(255 252 245 / .62), rgb(255 252 245 / .2) 48%, transparent 78%);
+  --dusk: radial-gradient(74% 42% at 92% 70%, rgb(104 78 50 / .13), rgb(104 78 50 / .05) 52%, transparent 80%);
+  --stretch: 1700px;
 }
-@media (max-width: 767px) { :root { --side: 20px; } }
-/* The wall itself: the plaster of the hero photograph (tools/build-wall-tile.mjs), repeated without a seam from the top of
-   every page to its foot. Its grain is shown at the scale it has in the hero. Everything laid over it is clear, so no section
-   or artwork sits on a patch of its own, and nothing draws a line between sections. */
-body, .lt-root, .gp-wall, .gp-pier, .storefront-shell .promo-bar, .co-panel { background: var(--bb-shell) url("/assets/wall-tile.webp") 50% 0 / 464px !important; }
+@media (max-width: 767px) { :root { --side: 20px; --wall: url("/assets/wall/plaster-small.webp"); --wall-size: 760px; --stretch: 1300px; } }
+/* The wall itself: real plaster in the colour of the hero photograph (tools/build_wall.py), repeated without a seam from the
+   top of every page to its foot. Everything laid over it is clear, so no section or artwork sits on a patch of its own, and
+   nothing draws a line between sections. */
+body, .lt-root, .gp-wall { background: var(--daylight) 50% 0 / 100% var(--stretch), var(--dusk) 50% 0 / 100% var(--stretch), var(--bb-shell) var(--wall) 50% 0 / var(--wall-size) !important; }
+.storefront-shell .promo-bar { background: var(--daylight) 50% 0 / 100% var(--stretch), var(--dusk) 50% 0 / 100% var(--stretch), var(--bb-shell) var(--wall) 50% 0 / var(--wall-size) !important; }
+.co-panel { background: var(--bb-shell) var(--wall) 50% 0 / var(--wall-size) !important; }
 /* A product opened over a page puts the same wall in front of it, lined up with the wall behind, so the other artworks
    seem to leave and the chosen canvas stays on the wall it was hanging on. */
 .gp[data-over] .gp-wall { background-position: 50% var(--wall-y, 0px) !important; }
@@ -136,6 +144,9 @@ html { background: var(--bb-shell); }
 .gv-flat { position: absolute; max-width: none; transform: translate(-50%, -50%); box-shadow: 1px 2px 4px #2c1d1066, 6px 14px 22px #2c1d103d; }
 .gv[data-live] .gv-flat, .gp[data-arriving] .gv-flat { opacity: 0; }
 .gv-still { position: absolute; inset: 100px 0 0; width: 100%; height: calc(100% - 100px); object-fit: contain; mix-blend-mode: multiply; }
+/* The first room is the wall of the shop itself, so its photograph has no edges: it runs out into the wall round it. */
+.gv-slide[data-room="home"], .seo-product > .seo-room { -webkit-mask: linear-gradient(#000 var(--floor, 80%), transparent 99.5%); mask: linear-gradient(#000 var(--floor, 80%), transparent 99.5%); }
+@media (min-width: 1024px) { .gv-slide[data-room="home"], .seo-product > .seo-room { --floor: 89%; -webkit-mask: linear-gradient(#000 var(--floor, 80%), transparent 99.5%), linear-gradient(90deg, #000 78%, transparent); mask: linear-gradient(#000 var(--floor, 80%), transparent 99.5%), linear-gradient(90deg, #000 78%, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; } }
 /* Placed over the canvas itself by the stage, so a swipe anywhere else still changes room. */
 .gv-turn { position: absolute; cursor: grab; touch-action: pan-y pinch-zoom; }
 .gv-turn:focus-visible { outline-offset: -4px !important; }
