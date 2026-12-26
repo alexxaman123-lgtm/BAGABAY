@@ -20,9 +20,19 @@
 <body>
 <canvas id="stage" role="img" aria-label="Vishnu rises from the cosmic ocean, crowned, with disc, conch, mace and lotus. His body is clear as glass: inside are stars, galaxies and nerves of light. Behind him stands the many-headed serpent Shesha, made of smoke and star dust."></canvas>
 <div id="point" aria-hidden="true"></div>
-<div id="down" aria-hidden="true"><i></i><i></i></div>
-<div id="around" aria-hidden="true"><i></i><b></b><i></i></div>
 <main id="way"></main>
+<nav id="views" aria-label="Ways to see Vishnuji">
+  <div id="rail">
+    <i id="bead" aria-hidden="true"></i>
+    <button type="button"><span>Darshan</span></button>
+    <button type="button"><span>Close-up</span></button>
+    <button type="button"><span>Universe within</span></button>
+    <button type="button"><span>Under water</span></button>
+    <button type="button"><span>Vishal Roop</span></button>
+  </div>
+  <button id="full" type="button" aria-label="Turn all the way round, 360 degrees"><svg viewBox="0 0 34 21" aria-hidden="true"><path d="M21 16.2C27.300 15.500 32 13.400 32 10.700 32 7.300 25.300 4.600 17 4.600S2 7.300 2 10.700c0 2.700 4.600 4.900 10.700 5.500"/><path d="M9.600 12.700l3.700 3.600-4 3.200"/></svg>360&deg;</button>
+</nav>
+<p id="hints"><span class="up"><i aria-hidden="true"></i>Scroll to come closer and dive under water</span><span class="round"><i aria-hidden="true"></i>Drag sideways to turn 360&deg;</span></p>
 <form id="wish" autocomplete="off">
   <button id="ask" type="button">Write a wish to Vishnuji</button>
   <div id="paper">
@@ -32,6 +42,7 @@
   </div>
 </form>
 <p id="answer" role="status"></p>
+<p id="note"><small>For entertainment only. We don&rsquo;t guarantee that wishes come true, but we hope yours does.</small></p>
 <script src="gl.js"></script>
 <script src="space.js"></script>
 <script src="figure.js"></script>
@@ -39,6 +50,7 @@
 <script src="liquid.js"></script>
 <script src="camera.js"></script>
 <script src="wish.js"></script>
+<script src="guide.js"></script>
 <script src="story.js"></script>
 </body>
 </html>
