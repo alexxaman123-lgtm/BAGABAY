@@ -1,5 +1,7 @@
 # Canvas size and pricing audit
 
+The prices below were proposals. The current list is in [prices.md](prices.md).
+
 Source: original artwork WebP headers in `public/assets/designs`, all 18 seed catalog products. These are pixel dimensions, not fulfillment sizes.
 
 | Artwork slug | Native width × height | Size family |

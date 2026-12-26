@@ -1,0 +1,11 @@
+/* The crossed-out MRP beside a price. The price's own styles stay where they are. */
+.mrp { font-weight: 400; text-decoration-thickness: 1px; white-space: nowrap; }
+.art-card .mrp { margin-left: 2px; }
+/* A card too narrow for both prices beside the wishlist heart puts the MRP on a line of its own. */
+.art-card-text { container-type: inline-size; }
+@container (max-width: 200px) { .art-card .mrp { display: block; width: fit-content; margin: 0 auto; } }
+.storefront-shell .gp .product-price:has(.mrp) { flex-wrap: wrap; gap: 6px 12px; }
+.storefront-shell .gp .product-price .mrp { color: var(--g-soft); font: 400 16px/1.2 var(--font-sans); }
+.storefront-shell .gp .product-price .mrp-off { color: var(--g-wine); font: 600 16px/1.2 var(--font-sans); white-space: nowrap; }
+.storefront-shell .gp .product-price:has(.mrp) > span { flex-basis: 100%; }
+.product-sticky-price .mrp { margin-left: 2px; font-size: 13px; }

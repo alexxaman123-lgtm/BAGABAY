@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Heart, Package, Plus, Search, Trash2, X } from 'lucide-react';
 import type { PrintSizeKey, Product } from '../types/commerce';
 import { formatInr } from '../utils/commerceRules';
+import { Mrp } from './Mrp';
 import { ArtworkImage } from './ArtworkImage';
 
 interface SearchOverlayProps {
@@ -134,7 +135,7 @@ export function SearchOverlay({
                           {displayName(product)}
                         </p>
                         <p className="text-xs font-bold text-[#F7F2E9]/75 tabular-nums">
-                          {formatInr(startPrice)}
+                          {formatInr(startPrice)}<Mrp variant={start} />
                         </p>
                       </div>
                     </button>
@@ -334,7 +335,7 @@ export function AccountDrawer({
                               {displayName(product)}
                             </p>
                             <p className="text-xs font-bold text-[#D8BE91] tabular-nums">
-                              {formatInr(startPrice)}
+                              {formatInr(startPrice)}<Mrp variant={start} />
                             </p>
                           </div>
                           <button

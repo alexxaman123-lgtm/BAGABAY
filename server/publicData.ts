@@ -6,7 +6,7 @@ export function publicCatalog(products: Product[]) {
   return products.filter(p => p.status === 'active').map(p => ({
     ...p,
     variants: Object.fromEntries(Object.entries(p.variants).map(([key, v]) => [key, {
-      size: v.size, label: v.label, dimensionsCm: v.dimensionsCm, priceInr: v.priceInr, inStock: v.inStock,
+      size: v.size, label: v.label, dimensionsCm: v.dimensionsCm, priceInr: v.priceInr, ...(v.mrpInr && { mrpInr: v.mrpInr }), inStock: v.inStock,
     }])),
   }));
 }

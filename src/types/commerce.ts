@@ -22,6 +22,8 @@ export interface SizeVariant {
   dimensionsCm: string;
   /** The price the customer sees: `customPriceInr` if set, otherwise the list price from the pricing rules. */
   priceInr: number;
+  /** MRP from the price list, set only when it is above the price. Shown crossed out. */
+  mrpInr?: number;
   /** Qikink's Store SKU, used only for options Qikink prints. */
   qikinkSku: string;
   inStock: boolean;

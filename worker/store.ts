@@ -1,6 +1,6 @@
 import { DEFAULT_COUPONS, normaliseCode, type Coupon } from '../src/catalog/coupons';
 import { normalisePricing, type PricingRules } from '../src/catalog/pricing';
-import { normaliseSite, type SiteSettings } from '../src/data/site';
+import { normaliseSite, PRICE_MESSAGE, type SiteSettings } from '../src/data/site';
 import type { Database, Statement } from './database';
 
 /** Editable business data: price list, site content, coupons, and the history and backups that protect them. */
@@ -77,6 +77,35 @@ export const redemptionStatement = (db: Database, orderId: string, paymentId: st
     .bind(new Date().toISOString(), orderId, paymentId);
 
 export const productLog = (db: Database, actor: Actor, id: string, summary: string, before: unknown, after: unknown) => logStatement(db, actor, 'product', id, summary, before ?? null, after ?? null);
+
+/**
+ * One-time step, schema version 7. The discount is part of every price now (MRP crossed out, price beside it), so the
+ * seeded New Year codes, which the checkout applied by itself, would come off a second time. They are switched off, and
+ * an offer bar saved in admin stops naming them. A backup is taken first, every change is in the history, and the owner
+ * can turn a code on again. The version row goes in last, so a second request running this at the same time changes nothing.
+ */
+export async function moveDiscountIntoPrices(db: Database) {
+  const seeded = DEFAULT_COUPONS.map(c => c.code), first = 'NOT EXISTS (SELECT 1 FROM bagabay_schema WHERE version = 7)';
+  const names = (message: string) => seeded.some(code => message.toUpperCase().includes(code));
+  const at = new Date().toISOString(), statements: Statement[] = [];
+  const log = (kind: string, ref: string, summary: string, before: unknown, after: unknown) => statements.push(
+    db.prepare('INSERT INTO change_log (at, actor, kind, ref, summary, before, after) SELECT ?, ?, ?, ?, ?, ?, ? WHERE ' + first).bind(at, 'Shop update', kind, ref, summary, JSON.stringify(before), JSON.stringify(after)));
+  for (const coupon of (await readCoupons(db)).filter(c => c.active && seeded.includes(c.code))) {
+    const { used: _used, ...payload } = { ...coupon, active: false };
+    log('coupon', coupon.code, 'Turned off coupon ' + coupon.code + ': the discount is part of the prices now', coupon, payload);
+    statements.push(db.prepare('UPDATE coupons SET payload = ? WHERE code = ? AND ' + first).bind(JSON.stringify(payload), coupon.code));
+  }
+  const saved = await readSetting(db, 'site') as { announcement?: { messages?: unknown } } | undefined, messages = saved?.announcement?.messages;
+  if (Array.isArray(messages) && messages.some(m => typeof m === 'string' && names(m))) {
+    const place = messages.findIndex(m => typeof m === 'string' && names(m));
+    const next = { ...saved, announcement: { ...saved!.announcement, messages: messages.map((m, i) => i === place ? PRICE_MESSAGE : m).filter(m => typeof m !== 'string' || !names(m)) } };
+    log('site', 'site', 'Offer bar: the New Year codes are no longer named', saved, next);
+    statements.push(db.prepare("UPDATE settings SET payload = ?, updated_at = ? WHERE key = 'site' AND " + first).bind(JSON.stringify(next), at));
+  }
+  // The history above can undo every change by itself, so a failed backup must not keep the shop from opening.
+  if (statements.length) await createBackup(db, 'Before the discount moved into the prices').catch(() => console.error('Backup before schema version 7 failed'));
+  await db.batch([...statements, db.prepare('INSERT OR IGNORE INTO bagabay_schema (version) VALUES (7)')]);
+}
 
 export interface ChangeEntry { id: number; at: string; actor: string; kind: string; ref: string; summary: string; before: unknown; after: unknown }
 export async function readHistory(db: Database, limit = 200): Promise<ChangeEntry[]> {

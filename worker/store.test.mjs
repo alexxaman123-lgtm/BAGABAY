@@ -27,6 +27,12 @@ async function fixture() {
   const as = auth => (path, method = 'GET', body) => call(path, { method, headers: { Origin: 'https://bagabay.com', ...auth, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
   return { env, call, owner: as(await login('owner-password-1')), staff: as(await login('staff-password-1')) };
 }
+/** Turns the seeded New Year codes on again, the way the owner would in admin. */
+async function codesOn(owner) {
+  const { coupons } = await (await owner('/api/admin/store')).json();
+  for (const coupon of coupons.filter(c => c.code.startsWith('NEWYEAR'))) assert.equal((await owner('/api/admin/coupons/' + coupon.code, 'PUT', { coupon: { ...coupon, active: true } })).status, 200);
+}
+const quoteWith = call => async body => (await call('/api/checkout/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
 
 test('a price list change reaches the store, the product page and checkout at once, and can be undone', async () => {
   const { env, call, owner } = await fixture();
@@ -34,30 +40,73 @@ test('a price list change reaches the store, the product page and checkout at on
   const store = await (await owner('/api/admin/store')).json();
   assert.equal(store.role, 'owner');
   assert.deepEqual(store.coupons.map(c => c.code), ['NEWYEAR10', 'NEWYEAR20', 'NEWYEAR30']);
-  assert.equal((await owner('/api/admin/pricing', 'PUT', { pricing: { ...store.pricing, base: { ...store.pricing.base, '18x18': 3000 } } })).status, 200);
+  const { prices, mrp } = store.pricing;
+  assert.equal((await owner('/api/admin/pricing', 'PUT', { pricing: { ...store.pricing, prices: { ...prices, '18x18': { ...prices['18x18'], stretched: 2600 } }, mrp: { ...mrp, '18x18': { ...mrp['18x18'], stretched: 3100 } } } })).status, 200);
   const after = (await readCatalog(env.DB)).find(p => p.id === before.id);
-  assert.equal(after.variants['18x18'].priceInr, 3000);
-  assert.equal(after.variants['18x18-box-black'].priceInr, Math.round(3000 * 1.45));
+  assert.equal(after.variants['18x18'].priceInr, 2600);
+  assert.equal(after.variants['18x18'].mrpInr, 3100);
+  assert.equal(after.variants['18x18-box-black'].priceInr, 3399);
   const html = await (await call(productPath(before))).text();
-  assert.ok(html.includes('"price":3000'));
+  assert.ok(html.includes('"price":2600'));
+  const served = (await (await call('/api/products')).json()).products.find(p => p.id === before.id).variants['18x18'];
+  assert.deepEqual([served.priceInr, served.mrpInr], [2600, 3100]);
+  assert.equal((await quoteWith(call)({ items: [{ productId: before.id, size: '18x18', quantity: 2 }] })).totalInr, 5200);
   const { history } = await (await owner('/api/admin/store')).json();
   assert.equal(history[0].summary, 'Changed the price list');
   assert.equal((await owner('/api/admin/history/' + history[0].id + '/undo', 'POST')).status, 200);
-  assert.equal((await readCatalog(env.DB)).find(p => p.id === before.id).variants['18x18'].priceInr, 2858);
+  assert.equal((await readCatalog(env.DB)).find(p => p.id === before.id).variants['18x18'].priceInr, 2499);
+});
+
+test('checkout charges the price on the product page: the New Year codes no longer come off by themselves', async () => {
+  const { env, call, owner } = await fixture();
+  const catalog = await readCatalog(env.DB), portrait = catalog.find(p => p.canvasFamily === 'portrait'), square = catalog.find(p => p.canvasFamily === 'square');
+  const quote = quoteWith(call), items = [{ productId: portrait.id, size: '24x36-floater-gold', quantity: 1 }, { productId: square.id, size: '36x36-box-black', quantity: 1 }];
+  const bag = await quote({ items });
+  assert.deepEqual([bag.subtotalInr, bag.discountInr, bag.totalInr, bag.couponCode, bag.options, bag.takesCodes], [9999 + 9999, 0, 19998, null, [], false]);
+  assert.match((await quote({ items, couponCode: 'NEWYEAR30' })).problem, /not active/);
+  const store = await (await owner('/api/admin/store')).json();
+  assert.ok(store.coupons.every(c => !c.active));
+  // A code that is only typed in still gets its field in the bag.
+  assert.equal((await owner('/api/admin/coupons', 'POST', { coupon: { code: 'FRIEND5', kind: 'percent', value: 5, listed: false } })).status, 201);
+  const hidden = await quote({ items });
+  assert.deepEqual([hidden.totalInr, hidden.options, hidden.takesCodes], [19998, [], true]);
+  assert.equal((await quote({ items, couponCode: 'friend5' })).discountInr, 1000);
+});
+
+test('moving the discount into the prices happens once, can be undone, and leaves the owner\'s own words and codes alone', async () => {
+  const { env, call, owner } = await fixture();
+  // The shop as it was before: codes on, and an offer bar saved in admin that names them.
+  await codesOn(owner);
+  assert.equal((await owner('/api/admin/coupons', 'POST', { coupon: { code: 'DIWALI15', kind: 'percent', value: 15 } })).status, 201);
+  const { site } = await (await owner('/api/admin/store')).json();
+  await owner('/api/admin/site', 'PUT', { site: { ...site, announcement: { active: true, messages: ['Our own line', 'NEWYEAR30: 30% off box and floater frames', 'NEWYEAR10: 10% off every canvas'] } } });
+  await env.DB.prepare('DELETE FROM bagabay_schema WHERE version = 7').run();
+  await Promise.all([call('/api/products'), call('/api/site')]);
+  const after = await (await owner('/api/admin/store')).json();
+  assert.deepEqual(after.coupons.map(c => [c.code, c.active]), [['NEWYEAR10', false], ['NEWYEAR20', false], ['NEWYEAR30', false], ['DIWALI15', true]]);
+  assert.deepEqual(after.site.announcement.messages, ['Our own line', 'Up to 20% off every canvas, no code needed']);
+  assert.ok(after.backups.some(b => b.note === 'Before the discount moved into the prices'));
+  const turnedOff = after.history.filter(h => h.actor === 'Shop update' && h.summary.startsWith('Turned off coupon NEWYEAR30'));
+  assert.equal((await owner('/api/admin/history/' + turnedOff[0].id + '/undo', 'POST')).status, 200);
+  await call('/api/products');
+  const undone = await (await owner('/api/admin/store')).json();
+  assert.deepEqual(undone.coupons.filter(c => c.active).map(c => c.code), ['NEWYEAR30', 'DIWALI15'], 'a code the owner turns on again stays on');
+  assert.equal(undone.history.filter(h => h.summary.startsWith('Turned off coupon NEWYEAR10')).length, 2, 'once for the new shop, once for this step, never per request');
 });
 
 test('checkout quotes recommend the best coupon, accept a chosen one, and refuse what does not apply', async () => {
-  const { env, call } = await fixture();
+  const { env, call, owner } = await fixture();
+  await codesOn(owner);
   const square = (await readCatalog(env.DB)).find(p => p.canvasFamily === 'square');
-  const quote = async body => (await call('/api/checkout/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+  const quote = quoteWith(call);
   const items = [{ productId: square.id, size: '18x18-floater-gold', quantity: 1 }];
   const best = await quote({ items });
   assert.equal(best.couponCode, 'NEWYEAR30');
-  assert.equal(best.totalInr, 8288);
+  assert.equal(best.totalInr, 4399 - 1320);
   assert.equal(best.options.length, 3);
   const chosen = await quote({ items, couponCode: 'newyear10' });
   assert.equal(chosen.couponCode, 'NEWYEAR10');
-  assert.equal(chosen.discountInr, 1184);
+  assert.equal(chosen.discountInr, 440);
   const none = await quote({ items, none: true });
   assert.equal(none.discountInr, 0);
   const stretched = await quote({ items: [{ productId: square.id, size: '18x18', quantity: 1 }], couponCode: 'NEWYEAR30' });
@@ -106,10 +155,11 @@ test('backups capture the store and restore it, keeping a backup of what they re
   const { env, owner } = await fixture();
   const { id } = await (await owner('/api/admin/backups', 'POST', { note: 'Before the sale' })).json();
   const store = await (await owner('/api/admin/store')).json();
-  await owner('/api/admin/pricing', 'PUT', { pricing: { ...store.pricing, boxMultiplier: 2 } });
+  await owner('/api/admin/pricing', 'PUT', { pricing: { ...store.pricing, prices: { ...store.pricing.prices, '18x18': { stretched: 2499, box: 4000, floater: 4399 } } } });
+  assert.equal((await readCatalog(env.DB)).find(p => p.canvasFamily === 'square').variants['18x18-box-black'].priceInr, 4000);
   assert.equal((await owner('/api/admin/backups/' + id + '/restore', 'POST')).status, 200);
   const square = (await readCatalog(env.DB)).find(p => p.canvasFamily === 'square');
-  assert.equal(square.variants['18x18-box-black'].priceInr, 4144);
+  assert.equal(square.variants['18x18-box-black'].priceInr, 3399);
   const { backups } = await (await owner('/api/admin/store')).json();
   assert.ok(backups.some(b => b.note.startsWith('Before restoring')));
   const file = await (await owner('/api/admin/backups/' + id)).json();
@@ -129,6 +179,7 @@ test('site content is saved through admin and served to the store', async () => 
 
 test('website content saved in admin reaches the first HTML, the site API and the policy pages, without a deploy', async () => {
   const { call, owner } = await fixture();
+  await codesOn(owner);
   const site = (await (await owner('/api/admin/store')).json()).site;
   site.hero.line1 = 'Divine art.';
   site.announcement.messages = ['Free gift wrap this week'];

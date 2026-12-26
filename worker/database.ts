@@ -2,7 +2,7 @@ import { upgradeCanvas } from '../src/catalog/canvasOptions';
 import { INITIAL_PRODUCTS } from '../src/catalog/products';
 import type { AdminNotification, Order, Product } from '../src/types/commerce';
 import { applyPricing } from '../src/catalog/pricing';
-import { readPricing, seedCoupons, STORE_SCHEMA } from './store';
+import { moveDiscountIntoPrices, readPricing, seedCoupons, STORE_SCHEMA } from './store';
 
 type SqlValue = string | number | null;
 
@@ -153,6 +153,8 @@ export async function initializeDatabase(db: Database): Promise<void> {
       db.prepare('INSERT OR IGNORE INTO bagabay_schema (version) VALUES (5)'),
     ]);
   }
+  // Version 6 belongs to the customer records, which install themselves (see customers.ts).
+  if (!await db.prepare('SELECT version FROM bagabay_schema WHERE version = 7').first()) await moveDiscountIntoPrices(db);
 }
 
 /** The catalogue as the store shows it: seed products, admin changes, and the live price list applied. */

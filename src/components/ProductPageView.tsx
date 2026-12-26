@@ -5,6 +5,7 @@ import type { CanvasFrame, CanvasSize, FrameColour, PrintSizeKey, Product } from
 import { formatInr } from '../utils/commerceRules';
 import { finishOf } from '../gallery/finish';
 import { FinishPhotos } from './FinishPhotos';
+import { Mrp } from './Mrp';
 import { offerFor, useSite } from '../data/siteClient';
 import { canvasSizes, colourNames, dimensions, frameNames, optionKey, startingVariant } from '../catalog/canvasOptions';
 import { displayName, editorial } from '../catalog/editorial';
@@ -89,7 +90,7 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
         <i className="gp-pier gp-reveal" aria-hidden="true" />
         <header className="gp-reveal">
           <h1 id="product-title">{name}</h1>
-          <p className="product-price" aria-live="polite">{formatInr(variant.priceInr)}<span>Delivery included</span></p>
+          <p className="product-price" aria-live="polite">{formatInr(variant.priceInr)}<Mrp variant={variant} full /><span>Delivery included</span></p>
           {offer && variant.inStock && <p className="gp-offer"><b>{offer.code}</b> {offer.title}. Applied at checkout.</p>}
         </header>
         <div className="gp-reveal">
@@ -140,7 +141,7 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
       {themes.length > 0 && <nav className="theme-links" aria-label="Collections with this artwork">{themes.map(theme => <a key={theme.slug} href={'/collections/' + theme.slug}>{theme.name}</a>)}</nav>}
     </div>
     <div className="product-sticky-bar" data-on={barOn || undefined} inert={!barOn}>
-      <div className="product-sticky-price"><span>{formatInr(variant.priceInr * quantity)}</span><small>{listed.inches}</small></div>
+      <div className="product-sticky-price"><span>{formatInr(variant.priceInr * quantity)}<Mrp variant={variant} quantity={quantity} /></span><small>{listed.inches}</small></div>
       <button type="button" disabled={!variant.inStock} onClick={add}>{variant.inStock ? 'Add to cart' : 'Unavailable'}</button>
     </div>
   </div>;

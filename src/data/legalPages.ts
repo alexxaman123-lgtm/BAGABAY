@@ -141,7 +141,7 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
     lastUpdated: STORE_LEGAL_ENTITY.lastUpdated,
     summaryPoints: [
       'All prices are listed in Indian Rupees (INR) inclusive of applicable taxes and standard delivery.',
-      'Automatic bundle savings (5%, 10%, and 15% off) apply directly in your cart.',
+      'The MRP is shown crossed out beside the price you pay. The discount is already taken off, with no code needed.',
       'All BagaBay artworks and mockups are protected original intellectual property.',
     ],
     sections: [
@@ -159,12 +159,12 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
         ],
       },
       {
-        heading: '03. Pricing, Auto-Discounts & Payments',
+        heading: '03. Pricing, Discounts & Payments',
         paragraphs: [
           'All listed prices are in Indian Rupees (₹ / INR) and include applicable GST and standard delivery unless otherwise stated. BagaBay reserves the right to adjust pricing or promotional offers prior to order confirmation.',
         ],
         bullets: [
-          'Progressive Cart Discounts: 5% off on orders above ₹999, 10% off on orders above ₹1,499, and 15% off on orders above ₹2,500 apply automatically at checkout without coupon codes.',
+          'Discounts: Where an artwork is sold below its MRP, the MRP is shown crossed out and the price beside it is the price you pay. When we run an offer code, it is entered or chosen at checkout, one code per order.',
           'Shipping Charges: Standard delivery across serviceable locations in India is included in the listed product price. No separate shipping charge is added at checkout.',
           'Payment Modes: We accept online payments through Razorpay, including the methods available in checkout. Cash on Delivery is not available.',
         ],
@@ -232,7 +232,7 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
         ],
         bullets: [
           'No separate standard delivery fee is added at checkout for serviceable orders across India.',
-          'The amount due is the product price after any eligible automatic discount.',
+          'The amount due is the price shown for your canvas, less any offer code applied at checkout.',
           'All orders are paid online; Cash on Delivery is unavailable.'
         ],
       },
@@ -363,12 +363,12 @@ export const INFO_PAGES: Record<InfoPageSlug, InfoPageMeta> = {
     kicker: 'Help Center',
     title: 'Frequently Asked Questions',
     subtitle:
-      'Everything you need to know about our stretched canvas materials, sizing, automatic discounts, shipping, and replacements.',
+      'Everything you need to know about our stretched canvas materials, sizing, prices, shipping, and replacements.',
     lastUpdated: STORE_LEGAL_ENTITY.lastUpdated,
     summaryPoints: [
       'Ready to hang right out of the box — no extra framing required.',
       'Available in 3 proportions: 8×12", 16×20", and 20×30".',
-      'Automatic 5% / 10% / 15% cart discounts; standard delivery is included on every order.',
+      'The discount off MRP is already in the price shown; standard delivery is included on every order.',
     ],
     sections: [],
   },
@@ -435,9 +435,9 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'discounts-shipping',
     category: 'Shipping & Delivery',
-    question: 'How do automatic cart discounts and delivery work?',
+    question: 'How do discounts and delivery charges work?',
     answer:
-      'Discounts unlock automatically in your cart with zero coupon codes: get 5% off above ₹999, 10% off above ₹1,499, and 15% off above ₹2,500. Standard delivery across serviceable locations in India is included in each product price, with no extra shipping charge at checkout.',
+      'The price on each artwork page is the price you pay. Where there is a discount, the MRP is shown crossed out beside it, and you need no code. Standard delivery across serviceable locations in India is included in each product price, with no extra shipping charge at checkout.',
   },
   {
     id: 'delivery-time',

@@ -1,5 +1,5 @@
 import type { CanvasFamily, CanvasFrame, CanvasSize, FrameColour, PrintSizeKey, Product, SizeVariant } from '../types/commerce';
-import { DEFAULT_PRICING, listedPrice, STRETCHED_ONLY } from './pricing';
+import { DEFAULT_PRICING, listedMrp, listedPrice, STRETCHED_ONLY } from './pricing';
 
 // Seed prices come from the default price list. The live price list is in the database and is applied when the
 // catalogue is read (see applyPricing), so a price change in admin needs no deploy.
@@ -26,14 +26,14 @@ export function makeCanvasVariants(family: CanvasFamily, previous: Product['vari
   for (const size of canvasSizes(family)) {
     const dim = dimensions(size, family);
     for (const frame of (STRETCHED_ONLY.includes(size) ? ['stretched'] : Object.keys(frameNames)) as CanvasFrame[]) {
-      const priceInr = listedPrice(DEFAULT_PRICING, optionKey(size, frame, 'black'));
+      const priceInr = listedPrice(DEFAULT_PRICING, optionKey(size, frame, 'black')), mrpInr = listedMrp(DEFAULT_PRICING, optionKey(size, frame, 'black'));
       for (const colour of (frame === 'stretched' ? ['black'] : ['black', 'gold']) as FrameColour[]) {
         const key = optionKey(size, frame, colour);
         const supplier = frame !== 'stretched' || size !== '20x30';
         const old = previous[key];
         const qikinkSku = old?.qikinkSku ?? '';
         const finish = frameNames[frame] + (frame === 'stretched' ? '' : ' · ' + colourNames[colour]);
-        variants[key] = { size: key, label: dim.inches + ' · ' + finish, dimensionsCm: dim.cm, priceInr,
+        variants[key] = { size: key, label: dim.inches + ' · ' + finish, dimensionsCm: dim.cm, priceInr, ...(mrpInr > priceInr && { mrpInr }),
           fulfillmentProvider: supplier ? 'supplier' : 'qikink',
           qikinkSku: !supplier && /^v-[A-Za-z0-9_-]{1,126}$/.test(qikinkSku) ? qikinkSku : '',
           inStock: supplier ? old?.inStock !== false : Boolean(old?.inStock && /^v-[A-Za-z0-9_-]{1,126}$/.test(qikinkSku)) };

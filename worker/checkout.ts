@@ -1,4 +1,4 @@
-import { bestCoupon, evaluateCoupon, normaliseCode } from '../src/catalog/coupons';
+import { bestCoupon, couponUnavailable, evaluateCoupon, normaliseCode } from '../src/catalog/coupons';
 import type { CartItem } from '../src/types/commerce';
 import { calculateOrderTotals, cartLines, shippingFor } from '../src/utils/commerceRules';
 import { readCatalog, type Database } from './database';
@@ -32,6 +32,8 @@ export async function quote(db: Database, request: Request): Promise<Response> {
     subtotalInr: totals.subtotalInr, discountInr: totals.discountInr, shippingInr: totals.shippingInr, totalInr: totals.totalInr,
     couponCode: totals.couponCode ?? null, lines: totals.items.map(i => ({ discountInr: i.discountInr ?? 0 })),
     options, best: best?.code ?? null, problem,
+    // Whether any code works right now, listed or not, so the bag only asks for one when there is one to enter.
+    takesCodes: coupons.some(c => couponUnavailable(c, now) === null),
     freeShippingAboveInr: site.shipping.chargeInr > 0 && site.shipping.freeAboveInr > 0 ? site.shipping.freeAboveInr : null,
     shippingIfCharged: shippingFor(site.shipping, 0),
   });

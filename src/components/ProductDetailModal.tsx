@@ -348,7 +348,7 @@ export function ProductDetailModal({
                 </button>
               </div>
               <p className="text-xs text-[#FFFFFF]/65">
-                Auto-discounts up to 15% off · Free India delivery above ₹1,499
+                Delivery included across India
               </p>
             </div>
           </div>

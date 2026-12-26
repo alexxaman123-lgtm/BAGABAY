@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Download, Pencil, Plus, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { HoldButton } from './HoldButton';
-import { DEFAULT_PRICING, FRAMES, margin, minimumPrice, normalisePricing, SIZES, sizePrices, STRETCHED_ONLY, type PricingRules } from '../catalog/pricing';
+import { costKnown, DEFAULT_PRICING, FRAMES, listedMrp, listedPrice, margin, minimumPrice, normalisePricing, percentOff, SIZES, STRETCHED_ONLY, type PricingRules } from '../catalog/pricing';
 import type { Coupon } from '../catalog/coupons';
 import { COLLECTIONS } from '../data/collections';
 import { INFO_PAGES } from '../data/legalPages';
@@ -51,8 +51,8 @@ export function Pricing({ desk }: { desk: Desk }) {
   if (!store || !draft) return <Waiting failed={failed} />;
   const locked = store.role !== 'owner', rules = normalisePricing(draft), live = store.pricing;
   const edit = (change: (d: PricingRules) => void) => setDraft(d => { const next = structuredClone(d!); change(next); return next; });
-  const rows = optionsFor().map(o => ({ ...o, before: sizePrices(live, o.size)[o.frame], after: sizePrices(rules, o.size)[o.frame] }));
-  const changed = rows.filter(r => r.before !== r.after).length + (JSON.stringify(normalisePricing(live)) !== JSON.stringify(rules) && !rows.some(r => r.before !== r.after) ? 1 : 0);
+  const rows = optionsFor().map(o => ({ ...o, before: listedPrice(live, o.key), after: listedPrice(rules, o.key), mrpBefore: listedMrp(live, o.key), mrp: listedMrp(rules, o.key) }));
+  const moved = rows.filter(r => r.before !== r.after || r.mrpBefore !== r.mrp).length, changed = JSON.stringify(normalisePricing(live)) !== JSON.stringify(rules);
   const coupons = store.coupons.filter(c => c.active && c.kind === 'percent');
   const publish = async () => {
     setBusy(true);
@@ -61,34 +61,35 @@ export function Pricing({ desk }: { desk: Desk }) {
     setBusy(false);
   };
   return <>
-    <p className="adm-lead">Every canvas price comes from this list, unless an artwork has its own price for an option. Changes go live when you publish, with no redeploy. Margins are after making, delivery, packing and payment costs.</p>
+    <p className="adm-lead">Every canvas price comes from this list, unless an artwork has its own price for an option. The store shows the MRP crossed out beside the price, with the discount. Changes go live when you publish, with no redeploy. Profit is after making, delivery, packing and payment costs.</p>
     <ReadOnly store={store} />
     <div className="adm-grid-2">
-      <Card title="How prices are worked out">
-        <div className="adm-pair"><NumberField label="Box frame = stretched ×" value={draft.boxMultiplier} step={.01} min={.1} onChange={n => edit(d => { d.boxMultiplier = n; })} disabled={locked} /><NumberField label="Floater target = box ×" value={draft.floaterTargetMultiplier} step={.01} min={.1} onChange={n => edit(d => { d.floaterTargetMultiplier = n; })} disabled={locked} /></div>
-        <div className="adm-pair"><NumberField label="Floater planned discount" value={Math.round(draft.floaterPlannedDiscount * 1000) / 10} step={1} max={90} suffix="%" onChange={n => edit(d => { d.floaterPlannedDiscount = n / 100; })} disabled={locked} /><NumberField label="Lowest margin a coupon may leave" value={Math.round(draft.minMarginRate * 1000) / 10} step={1} max={90} suffix="%" onChange={n => edit(d => { d.minMarginRate = n / 100; })} disabled={locked} /></div>
-        <div className="adm-pair"><NumberField label="Payment fee" value={Math.round(draft.paymentFeeRate * 10000) / 100} step={.01} max={50} suffix="%" onChange={n => edit(d => { d.paymentFeeRate = n / 100; })} disabled={locked} /><NumberField label="Packing per canvas" value={draft.packagingInr} suffix="₹" onChange={n => edit(d => { d.packagingInr = n; })} disabled={locked} /></div>
-        <p className="adm-note">Floater list price = target ÷ (1 − planned discount), so a {pct(rules.floaterPlannedDiscount)} coupon brings it back to its target.</p>
+      <Card title="Costs and limits">
+        <div className="adm-pair"><NumberField label="Lowest margin a coupon may leave" value={Math.round(draft.minMarginRate * 1000) / 10} step={1} max={90} suffix="%" onChange={n => edit(d => { d.minMarginRate = n / 100; })} disabled={locked} /><NumberField label="Payment fee" value={Math.round(draft.paymentFeeRate * 10000) / 100} step={.01} max={50} suffix="%" onChange={n => edit(d => { d.paymentFeeRate = n / 100; })} disabled={locked} /></div>
+        <div className="adm-pair"><NumberField label="Packing per canvas" value={draft.packagingInr} suffix="₹" onChange={n => edit(d => { d.packagingInr = n; })} disabled={locked} /></div>
+        <p className="adm-note">Coupons come off the price, on top of the discount from MRP.</p>
       </Card>
       <Card title="Publish">
-        <Facts rows={[['Options changing price', String(rows.filter(r => r.before !== r.after).length)], ['Options without a making cost', String(rows.filter(r => !margin(rules, r.key, undefined, r.after).cost.making).length)]]} />
-        <div className="adm-ask"><button type="button" className="adm-button" disabled={locked || busy} onClick={() => setDraft(store.pricing)}>Discard changes</button><button type="button" className="adm-button" disabled={locked || busy} onClick={() => setDraft(structuredClone(DEFAULT_PRICING))}>Start from the original list</button><button type="button" className="adm-button adm-primary" disabled={locked || busy || !changed} onClick={() => setAsk(true)}>Publish prices</button></div>
+        <Facts rows={[['Options changing price or MRP', String(moved)], ['Options without a making cost', String(rows.filter(r => !margin(rules, r.key, undefined, r.after).cost.making).length)]]} />
+        <div className="adm-ask"><button type="button" className="adm-button" disabled={locked || busy} onClick={() => setDraft(store.pricing)}>Discard changes</button><button type="button" className="adm-button" disabled={locked || busy} onClick={() => edit(d => { d.prices = structuredClone(DEFAULT_PRICING.prices); d.mrp = structuredClone(DEFAULT_PRICING.mrp); })}>Start from the original list</button><button type="button" className="adm-button adm-primary" disabled={locked || busy || !changed} onClick={() => setAsk(true)}>Publish prices</button></div>
       </Card>
     </div>
-    <Card title="Prices and costs by size" flush>
-      <div className="adm-scroll"><table className="adm-table adm-twin adm-edit"><thead><tr><th>Size</th><th>Stretched price</th><th>Stretched cost</th><th>Box cost</th><th>Floater cost</th><th>Delivery</th></tr></thead>
-        <tbody>{SIZES.map(size => <tr key={size}><th scope="row">{size.replace('x', ' × ')} in</th>
-          <td><input aria-label={size + ' stretched price'} type="number" min={1} value={draft.base[size]} disabled={locked} onChange={e => edit(d => { d.base[size] = Number(e.target.value); })} /></td>
-          {(['stretched', 'box', 'floater', 'delivery'] as const).map(part => <td key={part}><input aria-label={size + ' ' + part + ' cost'} type="number" min={0} value={draft.costs[size][part]} disabled={locked || (part !== 'stretched' && part !== 'delivery' && STRETCHED_ONLY.includes(size))} onChange={e => edit(d => { d.costs[size][part] = Number(e.target.value); })} /></td>)}
-        </tr>)}</tbody></table></div>
-    </Card>
-    <Card title="Preview: every option, before publishing" flush>
-      <div className="adm-scroll"><table className="adm-table adm-twin"><thead><tr><th>Option</th><th>Now</th><th>New</th><th>Minimum</th><th>Profit at list</th>{coupons.map(c => <th key={c.code}>With {c.code}</th>)}</tr></thead>
-        <tbody>{rows.map(r => { const at = sale(rules, r.key, r.after, 0); return <tr key={r.key}><th scope="row">{r.size.replace('x', ' × ')} {FRAME_NAME[r.frame].toLowerCase()}</th><td>{formatInr(r.before)}</td><td>{r.after !== r.before ? <b>{formatInr(r.after)}</b> : formatInr(r.after)}</td><td>{at.floor ? formatInr(at.floor) : <Chip tone="pending">No cost entered</Chip>}</td><td><Money value={at.profit} rate={at.rate} /></td>
-          {coupons.map(c => { const fits = (!c.frames.length || c.frames.includes(r.frame)) && (!c.sizes.length || c.sizes.includes(r.size)); if (!fits && c.allItemsAboveInr === null) return <td key={c.code} className="adm-muted">Not eligible</td>; const s = sale(rules, r.key, r.after, r.after * c.value / 100); return <td key={c.code}><Money value={s.profit} rate={s.rate} />{!fits && <small className="adm-muted"> above {formatInr(c.allItemsAboveInr!)}</small>}{s.limited && <small className="adm-muted"> held at minimum</small>}</td>; })}
+    <Card title="Prices by size and finish" flush>
+      <div className="adm-scroll"><table className="adm-table adm-twin adm-edit"><thead><tr><th>Option</th><th>MRP</th><th>Price</th><th>Discount</th><th>In the store now</th><th>Minimum</th><th>Profit</th>{coupons.map(c => <th key={c.code}>With {c.code}</th>)}</tr></thead>
+        <tbody>{rows.map(r => { const at = sale(rules, r.key, r.after, 0), off = percentOff(r.after, r.mrp), known = costKnown(rules, r.key), name = r.size.replace('x', ' × ') + ' ' + FRAME_NAME[r.frame].toLowerCase(); return <tr key={r.key}><th scope="row">{name}</th>
+          <td data-label="MRP"><input aria-label={name + ' MRP'} type="number" min={1} value={draft.mrp[r.size][r.frame]} disabled={locked} onChange={e => edit(d => { d.mrp[r.size][r.frame] = Number(e.target.value); })} /></td>
+          <td data-label="Price"><input aria-label={name + ' price'} type="number" min={1} value={draft.prices[r.size][r.frame]} disabled={locked} onChange={e => edit(d => { d.prices[r.size][r.frame] = Number(e.target.value); })} /></td>
+          <td data-label="Discount">{off ? off + '%' : <span className="adm-muted">None</span>}</td><td data-label="In the store now">{r.before !== r.after ? <b>{formatInr(r.before)}</b> : formatInr(r.before)}</td><td data-label="Minimum">{known ? formatInr(at.floor) : <Chip tone="pending">No cost entered</Chip>}</td><td data-label="Profit">{known ? <Money value={at.profit} rate={at.rate} /> : <span className="adm-muted">Not known yet</span>}</td>
+          {coupons.map(c => { const fits = (!c.frames.length || c.frames.includes(r.frame)) && (!c.sizes.length || c.sizes.includes(r.size)); if (!fits && c.allItemsAboveInr === null) return <td key={c.code} data-label={'With ' + c.code} className="adm-muted">Not eligible</td>; const s = sale(rules, r.key, r.after, r.after * c.value / 100); return <td key={c.code} data-label={'With ' + c.code}>{known ? <Money value={s.profit} rate={s.rate} /> : formatInr(s.price)}{!fits && <small className="adm-muted"> above {formatInr(c.allItemsAboveInr!)}</small>}{s.limited && <small className="adm-muted"> held at minimum</small>}</td>; })}
         </tr>; })}</tbody></table></div>
     </Card>
-    {ask && <Sheet kind="ask" title="Publish the new prices?" onClose={() => setAsk(false)} busy={busy}><div className="adm-sheet-body"><p>{plural(rows.filter(r => r.before !== r.after).length, 'option')} will change price on the store straight away. Orders already placed keep the price they were paid at. You can undo this from History.</p><div className="adm-ask"><button type="button" className="adm-button" disabled={busy} onClick={() => setAsk(false)}>Not yet</button><button type="button" className="adm-button adm-primary" disabled={busy} aria-busy={busy} onClick={() => void publish()}>{busy ? 'Publishing' : 'Publish'}</button></div></div></Sheet>}
+    <Card title="Costs by size" flush>
+      <div className="adm-scroll"><table className="adm-table adm-twin adm-edit"><thead><tr><th>Size</th><th>Stretched cost</th><th>Box cost</th><th>Floater cost</th><th>Delivery</th></tr></thead>
+        <tbody>{SIZES.map(size => <tr key={size}><th scope="row">{size.replace('x', ' × ')} in</th>
+          {(['stretched', 'box', 'floater', 'delivery'] as const).map(part => <td key={part} data-label={part === 'delivery' ? 'Delivery' : FRAME_NAME[part] + ' cost'}><input aria-label={size + ' ' + part + ' cost'} type="number" min={0} value={draft.costs[size][part]} disabled={locked || (part !== 'stretched' && part !== 'delivery' && STRETCHED_ONLY.includes(size))} onChange={e => edit(d => { d.costs[size][part] = Number(e.target.value); })} /></td>)}
+        </tr>)}</tbody></table></div>
+    </Card>
+    {ask && <Sheet kind="ask" title="Publish the new prices?" onClose={() => setAsk(false)} busy={busy}><div className="adm-sheet-body"><p>{plural(moved, 'option')} will change price or MRP on the store straight away. Orders already placed keep the price they were paid at. You can undo this from History.</p><div className="adm-ask"><button type="button" className="adm-button" disabled={busy} onClick={() => setAsk(false)}>Not yet</button><button type="button" className="adm-button adm-primary" disabled={busy} aria-busy={busy} onClick={() => void publish()}>{busy ? 'Publishing' : 'Publish'}</button></div></div></Sheet>}
   </>;
 }
 
@@ -115,7 +116,7 @@ export function Coupons({ desk }: { desk: Desk }) {
     setBusy(false);
   };
   return <>
-    <p className="adm-lead">Codes customers can use at checkout. Listed codes are offered to every shopper, and the best one is chosen for them; hidden codes work only when typed. One code per order. No coupon takes an item below its minimum price.</p>
+    <p className="adm-lead">Codes customers can use at checkout. Listed codes are offered to every shopper, and the best one is chosen for them; hidden codes work only when typed. One code per order. A code comes off the price in the store, on top of the discount from MRP that is already in it. No coupon takes an item below its minimum price.</p>
     <ReadOnly store={store} />
     <div className="adm-bar"><span /><button type="button" className="adm-button adm-primary" disabled={locked} onClick={() => setEditing({ coupon: { ...BLANK } })}><Plus size={16} aria-hidden="true" />New coupon</button></div>
     <div className="adm-card" data-flush>{store.coupons.length ? <div className="adm-scroll"><table className="adm-table"><thead><tr><th>Code</th><th>Discount</th><th>Applies to</th><th>Status</th><th>Used</th><th>Ends</th><th /></tr></thead>
@@ -132,7 +133,7 @@ function CouponSheet({ coupon, original, products, pricing, busy, onClose, onSav
   const toggle = <T extends string>(list: T[], item: T) => list.includes(item) ? list.filter(x => x !== item) : [...list, item];
   const optional = (v: string) => v === '' ? null : Math.max(0, Math.round(Number(v)));
   const impact = optionsFor().filter(o => (!c.frames.length || c.frames.includes(o.frame)) && (!c.sizes.length || c.sizes.includes(o.size))).map(o => {
-    const list = sizePrices(pricing, o.size)[o.frame], off = Math.min(c.kind === 'percent' ? list * c.value / 100 : c.value, c.maxDiscountInr ?? Infinity), before = sale(pricing, o.key, list, 0), after = sale(pricing, o.key, list, off);
+    const list = listedPrice(pricing, o.key), off = Math.min(c.kind === 'percent' ? list * c.value / 100 : c.value, c.maxDiscountInr ?? Infinity), before = sale(pricing, o.key, list, 0), after = sale(pricing, o.key, list, off);
     return { ...o, list, before, after };
   });
   return <Sheet kind="form" title={original ? 'Edit ' + original : 'New coupon'} onClose={onClose} busy={busy}>

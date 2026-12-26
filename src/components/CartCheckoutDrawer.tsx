@@ -30,6 +30,8 @@ interface Quote {
   subtotalInr: number; discountInr: number; shippingInr: number; totalInr: number; couponCode: string | null;
   lines: { discountInr: number }[]; options: { code: string; title: string; ok: boolean; discountInr: number; reason: string | null }[];
   best: string | null; problem: string | null;
+  /** Whether any code works right now, listed or not. */
+  takesCodes?: boolean;
 }
 /** Which offer the customer wants: the best one (the default), one they picked or typed, or none. */
 type Choice = { mode: 'best' } | { mode: 'code'; code: string } | { mode: 'none' };
@@ -132,6 +134,9 @@ export function CartCheckoutDrawer({ open, startAtCheckout = false, cart, produc
   // Paying waits for the server's figure for this exact bag, so the amount on the button is the amount charged.
   const settling = Boolean(breakdown) && !fresh;
   const shown = { subtotal: priced?.subtotalInr ?? breakdown?.subtotalInr ?? 0, discount: priced?.discountInr ?? 0, shipping: priced?.shippingInr ?? breakdown?.shippingInr ?? 0, total: priced?.totalInr ?? breakdown?.totalInr ?? 0 };
+  // The bag at MRP. Whatever it is above the subtotal is the discount already in the prices.
+  const mrpOf = (item: { productId: string; size: PrintSizeKey; unitPriceInr: number; quantity: number }) => (productMap.get(item.productId)?.variants[item.size]?.mrpInr ?? item.unitPriceInr) * item.quantity;
+  const mrpTotal = breakdown?.items.reduce((sum, item) => sum + mrpOf(item), 0) ?? 0, offMrp = Math.max(0, mrpTotal - shown.subtotal);
   const applied = priced?.couponCode ?? null;
   const applyTyped = () => { const code = typed.trim().toUpperCase(); if (code) setChoice({ mode: 'code', code }); };
   const set = (key: keyof Details) => (e: { target: { value: string } }) => setDetails(d => ({ ...d, [key]: e.target.value }));
@@ -220,14 +225,14 @@ export function CartCheckoutDrawer({ open, startAtCheckout = false, cart, produc
               <ul className="co-items">
                 {breakdown.items.map((item, index) => {
                   const prod = productMap.get(item.productId);
-                  const saving = priced?.lines[index]?.discountInr ?? 0, discounted = item.lineTotalInr - saving;
+                  const saving = priced?.lines[index]?.discountInr ?? 0, discounted = item.lineTotalInr - saving, full = Math.max(mrpOf(item), item.lineTotalInr);
                   return (
                     <li key={`${item.productId}-${item.size}`}>
                       <ArtworkImage src={canvas3q(item.imageUrl)} alt={item.title} category={prod?.category} className="co-thumb" />
                       <div className="co-item">
                         <div className="co-item-top">
                           <div><h3>{prod ? displayName(prod) : item.title}</h3><p>{variantOf(item)}</p></div>
-                          <p className="co-price">{formatInr(discounted)}{saving > 0 && <s>{formatInr(item.lineTotalInr)}</s>}</p>
+                          <p className="co-price">{formatInr(discounted)}{full > discounted && <s>{formatInr(full)}</s>}</p>
                         </div>
                         <div className="co-qty">
                           <span role="group" aria-label={`Quantity of ${item.title}`}>
@@ -242,7 +247,7 @@ export function CartCheckoutDrawer({ open, startAtCheckout = false, cart, produc
                   );
                 })}
               </ul>
-              {quote && (quote.options.length > 0 || applied) && (
+              {quote && (quote.options.length > 0 || applied || quote.takesCodes) && (
                 <section className="co-offers" aria-labelledby="co-offers-title">
                   <h3 id="co-offers-title"><Tag size={14} aria-hidden="true" /> Offers</h3>
                   <div role="radiogroup" aria-labelledby="co-offers-title" className="co-offer-list">
@@ -281,7 +286,9 @@ export function CartCheckoutDrawer({ open, startAtCheckout = false, cart, produc
 
             <footer className="co-foot">
               <dl className="co-totals">
-                <div><dt>Subtotal</dt><dd>{formatInr(shown.subtotal)}</dd></div>
+                {offMrp > 0
+                  ? <><div><dt>Total MRP</dt><dd>{formatInr(mrpTotal)}</dd></div><div className="co-saving"><dt>Discount on MRP</dt><dd>−{formatInr(offMrp)}</dd></div></>
+                  : <div><dt>Subtotal</dt><dd>{formatInr(shown.subtotal)}</dd></div>}
                 {shown.discount > 0 && <div className="co-saving"><dt>Offer{applied ? ' (' + applied + ')' : ''}</dt><dd>−{formatInr(shown.discount)}</dd></div>}
                 <div><dt>Delivery · by {estimatedDelivery().label}</dt><dd>{shown.shipping > 0 ? formatInr(shown.shipping) : 'Included'}</dd></div>
                 <div className="co-total"><dt>Total</dt><dd>{formatInr(shown.total)}</dd></div>
