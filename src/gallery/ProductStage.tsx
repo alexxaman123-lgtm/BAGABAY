@@ -246,10 +246,12 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
     gsap.to(s, { width: size.width, height: size.height, duration: calm() ? 0 : TIMING.resize, ease: 'power3.inOut', onUpdate: () => { if (!engine.current) layout(); schedule(); }, overwrite: 'auto' });
   }, [target, schedule, layout]);
 
-  // The box and its papers are got ready once the room has come to rest, so nobody waits for them.
+  // The box is fetched as soon as the canvas is up, and got ready on the graphics card once the room has come to rest, so
+  // nobody waits for it and the flight to the wall is not disturbed.
+  useEffect(() => { if (live && !calm()) void loadPacking().then(module => module.fetchPacking()).catch(() => {}); }, [live]);
   useEffect(() => {
     if (!live || !settled || calm()) return;
-    const timer = window.setTimeout(() => { const own = engine.current; if (own) void loadPacking().then(module => module.readyPacking(own.surface)).catch(() => {}); }, 900);
+    const timer = window.setTimeout(() => { const own = engine.current; if (own) void loadPacking().then(module => module.readyPacking(own.surface)).catch(() => {}); }, 400);
     return () => window.clearTimeout(timer);
   }, [live, settled]);
 
@@ -259,8 +261,11 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
       const stage = layer.current, shell = stage?.closest<HTMLElement>('.storefront-shell'), own = engine.current;
       if (!stage || !shell || !own || calm() || flight.current || packing.current) return;
       glide.current?.kill(); gsap.killTweensOf(state.current);
-      const module = await within(loadPacking().then(async m => { await m.readyPacking(own.surface); return m; }), 900).catch(() => null);
-      if (!module || engine.current !== own || packing.current) return;
+      // Everything but the canvas leaves the wall at once. On a slow line that is also the time the box needs to get here.
+      shell.setAttribute('data-packing', 'on');
+      const back = () => { shell.setAttribute('data-packing', 'off'); window.setTimeout(() => { if (shell.getAttribute('data-packing') === 'off') shell.removeAttribute('data-packing'); }, 450); };
+      const module = await within(loadPacking().then(async m => { await m.readyPacking(own.surface); return m; }), 3500).catch(() => null);
+      if (!module || engine.current !== own || packing.current) { back(); return; }
       const outer = stage.getBoundingClientRect(), pose = poseAt(place()), sheet = document.createElement('div'), bag = shell.querySelector<HTMLElement>('.hdr-bag');
       sheet.className = 'pack'; sheet.setAttribute('aria-hidden', 'true');
       // The blank wall is the very piece of wall that is behind the page now, so it stands still while everything on it goes.
@@ -274,7 +279,7 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
       const hurry = (event: Event) => { if (event.cancelable && event.type !== 'keydown') event.preventDefault(); event.stopPropagation(); running.hurry(); };
       const armed = window.setTimeout(() => { for (const name of ['pointerdown', 'wheel', 'touchmove']) sheet.addEventListener(name, hurry, { passive: false }); window.addEventListener('keydown', hurry, true); }, 250);
       await running.done;
-      window.clearTimeout(armed); window.removeEventListener('keydown', hurry, true);
+      window.clearTimeout(armed); window.removeEventListener('keydown', hurry, true); back();
       if (!packing.current) return; // the page has gone meanwhile
       packing.current = null;
       layout(); paint(true);

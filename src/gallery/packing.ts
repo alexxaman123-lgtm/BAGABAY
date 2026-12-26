@@ -11,8 +11,7 @@ import { boxFor, type Placed } from './packingPlan';
 export interface Loan { gl: WebGLRenderer; piece: Group; width: number; height: number; margin: number; giveBack: () => void }
 
 const RAD = Math.PI / 180;
-const loadPicture = async (url: string) => {
-  const image = new Image(); image.src = url; await image.decode();
+const papering = (image: HTMLImageElement) => {
   const texture = new Texture(image);
   texture.colorSpace = SRGBColorSpace; texture.wrapS = texture.wrapT = RepeatWrapping; texture.anisotropy = 4; texture.needsUpdate = true;
   return texture;
@@ -20,13 +19,21 @@ const loadPicture = async (url: string) => {
 
 /* ---- What the box is made of: the box of the opening film ---- */
 interface Stuff { paper: MeshStandardMaterial; lining: MeshStandardMaterial; dark: MeshBasicMaterial; ground: MeshBasicMaterial; streak: Texture }
-let stuff: Stuff | null = null, readying: Promise<Stuff> | null = null, owner: WebGLRenderer | null = null;
+let readying: Promise<Stuff> | null = null, owner: WebGLRenderer | null = null, fetching: Promise<HTMLImageElement[]> | null = null;
 
-/** Fetches the papers and gets the graphics card ready while the page is quiet, so the box is there the moment it is wanted. */
+/** The papers and the lettering, over the network and nothing else, so it can start while a canvas is still flying in. */
+export function fetchPacking(): Promise<HTMLImageElement[]> {
+  void document.fonts?.load('600 80px "Cormorant Garamond"').catch(() => []);
+  fetching ??= Promise.all(['/assets/intro/box-paper.webp', '/assets/intro/box-lining.webp'].map(async url => { const image = new Image(); image.src = url; await image.decode(); return image; }));
+  fetching.catch(() => { fetching = null; });
+  return fetching;
+}
+
+/** Gets the graphics card ready while the page is quiet, so the box is there the moment it is wanted. */
 export async function readyPacking(gl: WebGLRenderer): Promise<Stuff> {
-  if (owner !== gl) { stuff = null; readying = null; owner = gl; }
-  return readying ??= (async () => {
-    const [paper, lining] = await Promise.all([loadPicture('/assets/intro/box-paper.webp'), loadPicture('/assets/intro/box-lining.webp'), document.fonts?.load('600 80px "Cormorant Garamond"').catch(() => [])]);
+  if (owner !== gl) { readying = null; owner = gl; }
+  readying ??= (async () => {
+    const [paper, lining] = (await fetchPacking()).map(papering);
     const envMap = reflections(gl);
     const soft = document.createElement('canvas'); soft.width = soft.height = 128;
     const pen = soft.getContext('2d')!, fade = pen.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -37,7 +44,7 @@ export async function readyPacking(gl: WebGLRenderer): Promise<Stuff> {
     const ray = beam.getContext('2d')!, run = ray.createLinearGradient(0, 0, 256, 0);
     for (const [at, light] of [[0, 0], [.3, .1], [.44, .42], [.5, 1], [.56, .42], [.7, .1], [1, 0]]) run.addColorStop(at, `rgb(${Math.round(255 * light)},${Math.round(236 * light)},${Math.round(214 * light)})`);
     ray.fillStyle = run; ray.fillRect(0, 0, 256, 4);
-    stuff = {
+    const stuff: Stuff = {
       streak: new CanvasTexture(beam),
       paper: new MeshStandardMaterial({ map: paper, color: 0xf2dcd6, roughness: .66, metalness: 0, envMap, envMapIntensity: .5 }),
       lining: new MeshStandardMaterial({ map: lining, vertexColors: true, roughness: .95, metalness: 0, envMap, envMapIntensity: .12 }),
@@ -48,6 +55,8 @@ export async function readyPacking(gl: WebGLRenderer): Promise<Stuff> {
     try { gl.initTexture(paper); gl.initTexture(lining); await gl.compileAsync(trial.scene, trial.camera); } finally { trial.dispose(); }
     return stuff;
   })();
+  readying.catch(() => { readying = null; }); // a dropped connection is tried again next time
+  return readying;
 }
 
 /** Papers run on over the edges of a board, at the same scale on every side of it. */

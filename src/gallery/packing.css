@@ -3,7 +3,8 @@
 .pack::before { content: ""; position: absolute; inset: 0; opacity: var(--blank, 0); background: var(--daylight) 50% var(--wall-y, 0) / 100% var(--stretch), var(--dusk) 50% var(--wall-y, 0) / 100% var(--stretch), var(--bb-shell) var(--wall) 50% var(--wall-y, 0) / var(--wall-size); }
 .pack canvas { position: absolute; inset: 0; }
 html[data-held] .pack { right: var(--bar); }
-.storefront-shell :is(.hdr-mark, .hdr-nav, .hdr-tools > button) { transition-property: opacity, transform, background-color; transition-duration: .4s, .55s, .2s; }
-.storefront-shell:has(> .pack) :is(.promo-bar, .hdr-mark, .hdr-nav, .hdr-tools > button:not(.hdr-bag), .product-sticky-bar) { opacity: 0; pointer-events: none; }
-.storefront-shell:has(> .pack) .hdr::before, .storefront-shell:has(> .pack) .hdr::after { opacity: 0; }
-.storefront-shell:has(> .pack) .hdr.hdr, .storefront-shell:has(> .pack) .hdr .hdr-tools { color: var(--g-ink); }
+/* "on" while it lasts, "off" for the moment it takes everything to come back, and nothing at any other time, so no other animation is touched. */
+.storefront-shell[data-packing] :is(.promo-bar, .hdr-mark, .hdr-nav, .hdr-tools > button, .product-sticky-bar, .gp-info, .gp-more, .gv-foot, .gv-room, .gp-back) { transition: opacity .38s ease; }
+.storefront-shell[data-packing="on"] :is(.promo-bar, .hdr-mark, .hdr-nav, .hdr-tools > button:not(.hdr-bag), .product-sticky-bar, .gp-info, .gp-more, .gv-foot, .gv-room, .gp-back) { opacity: 0; pointer-events: none; }
+.storefront-shell[data-packing="on"] .hdr::before, .storefront-shell[data-packing="on"] .hdr::after { opacity: 0; }
+.storefront-shell[data-packing="on"] .hdr.hdr, .storefront-shell[data-packing="on"] .hdr .hdr-tools { color: var(--g-ink); }

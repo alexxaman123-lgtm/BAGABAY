@@ -385,6 +385,16 @@ async function checkPacking(page) {
   await page.evaluate(() => { history.pushState(null, '', '/shop'); dispatchEvent(new PopStateEvent('popstate')); });
   await page.locator('.pack').waitFor({ state: 'detached', timeout: 4000 });
   assert.equal((await readCart(page))[0].quantity, 4);
+  // Someone on a slow line who is quicker than the box: the page clears at once, and the canvas is still packed.
+  const slow = await page.context().browser().newPage({ viewport: page.viewportSize() });
+  await slow.route(/\/packing[-.][^/]*$/, async route => { await new Promise(resolve => setTimeout(resolve, 1500)); await route.continue(); });
+  await slow.goto(base + '/products/hanuman-meditation-canvas-wall-art'); await slow.locator('.gv[data-live]').waitFor();
+  await slow.locator('.gp-buy .product-add').first().click(); await slow.waitForTimeout(550);
+  assert.ok(Number(await slow.locator('.gp-info').evaluate(e => getComputedStyle(e).opacity)) < .05, 'the page clears at once');
+  await slow.locator('.pack canvas').waitFor({ state: 'attached', timeout: 6000 }); await bag(slow).waitFor({ timeout: 9000 });
+  await slow.waitForTimeout(600); assert.equal(await slow.locator('.gp-info').evaluate(e => getComputedStyle(e).opacity), '1', 'and comes back');
+  assert.equal(await slow.locator('.storefront-shell').getAttribute('data-packing'), null, 'and leaves no trace');
+  await slow.close();
   return [full, again, hurried];
 }
 
