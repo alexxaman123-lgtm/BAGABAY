@@ -1,3 +1,4 @@
+import { VILLA_NEEDS } from './villaNeeds';
 import { VILLA_PATH } from './villaPath';
 
 /** Made by tools/build_film.sh. Browsers keep these files for a year, so a changed film gets a new number, there and here. */
@@ -6,6 +7,14 @@ export const FILM = '/assets/film/villa-2-';
 export const PIXELS = { large: 1920, small: 1280 };
 /** The second of the film that the still picture of the room was taken from. */
 export const ROOM = 25;
+
+/**
+ * Whether the film can go on from this second without stopping. `there` is how much of it has arrived, `speed` how much arrives every second,
+ * both in seconds of its length. Lines have weak moments, so a little less than the measured speed is counted on.
+ */
+export function canGoOn(second: number, there: number, speed: number): boolean {
+  return VILLA_NEEDS.every((need, i) => i * 2 <= second || there + speed * .85 * (i * 2 - second) >= need);
+}
 
 /** The middle (from the middle of the film to the right and down), the width and the height of the painting at a given second, in thousandths of the height of the film. */
 export function paintingAt(second: number): [right: number, down: number, width: number, height: number] {

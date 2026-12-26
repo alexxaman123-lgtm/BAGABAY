@@ -38,4 +38,8 @@ wait $A; wait $B; wait $C
 # The server has to know how long the films are (worker/film.ts).
 { echo "/** The films in public/assets/film and their length in bytes. Written by tools/build_film.sh. */"; echo "export const FILM_FILES: Record<string, number> = {"
   for f in "$OUT"/*.mp4; do echo "  '$(basename "$f")': $(stat -c %s "$f"),"; done; echo "};"; } > "$(dirname "$0")/../worker/filmFiles.ts"
+# How much of a film has to be there at every second second, as seconds of its length: the greatest need of all versions (villaMotion.ts).
+{ echo "/**"; echo " * How much of the villa film a browser needs by second 0, 2, 4 and so on to go on without stopping, counted in seconds of its length."; echo " * The flight over the garden needs far more than the calm rooms after it. Written by tools/build_film.sh."; echo " */"
+  echo "export const VILLA_NEEDS = [$(for f in "$OUT"/*.mp4; do ffprobe -v error -show_entries packet=pts_time,size -of csv=p=0 "$f" | awk -F, '{b[int($1/2)]+=$2; t+=$2; if ($1>d) d=$1} END {d+=1/24; c=0; for (i=0; i<=int(d/2); i++) {printf "%d %.2f\n", i, c/t*d; c+=b[i]}}'; done | awk '{if ($2>m[$1]) m[$1]=$2; if ($1>n) n=$1} END {for (i=0;i<=n;i++) printf "%s%.1f", (i?", ":""), m[i]}')];"
+} > "$(dirname "$0")/../src/components/villaNeeds.ts"
 ls -la "$OUT"

@@ -4,7 +4,7 @@ import { artworkSources, displayName, findBySlug } from '../catalog/editorial';
 import { plainClick } from '../gallery/plainClick';
 import type { Product } from '../types/commerce';
 import { productPath } from '../utils/seo';
-import { FILM, paintingAt, PIXELS, ROOM } from './villaMotion';
+import { canGoOn, FILM, paintingAt, PIXELS, ROOM } from './villaMotion';
 import './VillaFilm.css';
 
 /** The canvas that hangs in the villa. */
@@ -53,10 +53,13 @@ export function VillaFilm({ products, onOpen, paused = false }: {
   useEffect(() => {
     const player = video.current;
     if (!player) return;
-    let seen = false, left: string[] | null = null, asked = false, over = false;
+    let seen = false, left: string[] | null = null, asked = false, over = false, patience = 0;
+    /** What had arrived when, over the last three seconds: earlier the pictures of the shop were on the same line. */
+    let marks: { time: number; there: number }[] = [];
     const put = () => {
       if (!left?.length) return;
       // Phones have fewer pixels across than the large film. A few more than the small one has make no difference to the eye.
+      marks = [{ time: performance.now(), there: 0 }];
       player.src = `${FILM}${player.clientWidth * window.devicePixelRatio > PIXELS.small * 1.02 ? 'large' : 'small'}${left[0]}.mp4`;
       run();
     };
@@ -66,26 +69,48 @@ export function VillaFilm({ products, onOpen, paused = false }: {
       const files = await formats(player);
       if (!over) { left = files; put(); }
     };
-    const run = () => {
-      if (!wishes.current.wanted || wishes.current.paused || !seen) { player.pause(); return; }
-      void fetchFilm();
-      // A phone in low power mode does not start films by itself. The button then does.
-      if (left?.length) player.play().catch(error => { if ((error as Error).name === 'NotAllowedError') setWanted(false); });
+    /** On a slow line the film would stop again and again in its first seconds, so it waits behind its first picture until it can go on. Safari does that by itself. */
+    const enough = () => {
+      if ('webkitSupportsPresentationMode' in player) return true;
+      const { buffered, currentTime } = player; let there = 0;
+      for (let i = 0; i < buffered.length; i++) if (buffered.start(i) <= currentTime + .1) there = buffered.end(i);
+      const time = performance.now();
+      marks = [...marks.filter(mark => time - mark.time < 3000), { time, there }];
+      const speed = Math.max(0, there - marks[0].there) / Math.max(.3, (time - marks[0].time) / 1000);
+      // Idle means that it has everything it wants, or, on mobile data, that it only loads on once it is told to play.
+      return player.networkState === HTMLMediaElement.NETWORK_IDLE || canGoOn(currentTime, there, speed);
     };
+    const run = (late = false) => {
+      const go = seen && wishes.current.wanted && !wishes.current.paused, wait = go && !late && !enough();
+      if (!wait) { window.clearTimeout(patience); patience = 0; }
+      if (!go) { player.pause(); return; }
+      void fetchFilm();
+      if (!left?.length || !player.paused) return;
+      if (wait) { patience ||= window.setTimeout(() => run(true), 12000); return; }
+      // A phone in low power mode does not start films by itself. The button then does.
+      const idle = player.networkState === HTMLMediaElement.NETWORK_IDLE;
+      player.play().then(() => { if (idle && !late) stuck(); }).catch(error => { if ((error as Error).name === 'NotAllowedError') setWanted(false); });
+    };
+    const more = () => run(), stuck = () => { if (!enough()) player.pause(); };
     const failed = () => { left?.shift(); if (left?.length) put(); else if (left) setFilm('broken'); };
-    const near = new IntersectionObserver(([entry]) => { if (entry.isIntersecting && wishes.current.wanted) void fetchFilm(); }, { rootMargin: '80% 0px' });
+    const near = new IntersectionObserver(([entry]) => { if (entry.isIntersecting && wishes.current.wanted) void fetchFilm(); }, { rootMargin: '150% 0px' });
     // It starts when a good part of it is in view, so nobody misses the flight, and goes on until it has left the screen.
     const onScreen = new IntersectionObserver(([entry]) => { seen = entry.intersectionRatio >= .4 || (seen && entry.isIntersecting); run(); }, { threshold: [0, .4] });
     // Back from another app or tab: phones have paused it meanwhile.
     const back = () => { if (!document.hidden) run(); };
     const resized = () => { setWidest(sharpest()); hang(); };
     near.observe(player); onScreen.observe(player);
-    player.addEventListener('error', failed); document.addEventListener('visibilitychange', back); window.addEventListener('resize', resized);
+    player.addEventListener('error', failed); player.addEventListener('waiting', stuck);
+    for (const name of ['progress', 'suspend', 'canplaythrough']) player.addEventListener(name, more);
+    document.addEventListener('visibilitychange', back); window.addEventListener('resize', resized);
     apply.current = run;
     return () => {
       over = true; apply.current = () => {};
       near.disconnect(); onScreen.disconnect();
-      player.removeEventListener('error', failed); document.removeEventListener('visibilitychange', back); window.removeEventListener('resize', resized);
+      window.clearTimeout(patience);
+      player.removeEventListener('error', failed); player.removeEventListener('waiting', stuck);
+      for (const name of ['progress', 'suspend', 'canplaythrough']) player.removeEventListener(name, more);
+      document.removeEventListener('visibilitychange', back); window.removeEventListener('resize', resized);
       // Lets go of the connection and the decoder at once, instead of whenever the browser tidies up.
       player.pause(); player.removeAttribute('src'); player.load();
     };

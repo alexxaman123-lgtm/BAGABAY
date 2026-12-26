@@ -449,7 +449,7 @@ async function checkVillaFilm() {
     assert.ok(Math.abs(film.width / film.height - 16 / 9) < .01 && film.width * deviceScaleFactor <= 1921 && film.height <= height - 120 && film.width <= width, 'sharp and whole: ' + JSON.stringify(film));
     assert.match(asked[0], new RegExp('^villa-\\d+-' + shape + '(-av1)?$')); assert.match(await picture(), new RegExp('^villa-\\d+-' + shape + '-first\\.'));
     assert.ok(await page.locator('.vf video').evaluate(v => v.muted && v.loop && v.playsInline), 'silent, in its place, again and again');
-    let at = await time(); await page.waitForTimeout(700); assert.ok(await time() > at + .2, 'it runs');
+    let at = await time(); await page.waitForFunction(from => { const now = document.querySelector('.vf video').currentTime; return now > from + .2 || now < from; }, at, { timeout: 15000 }); // it runs
     await page.getByRole('button', { name: 'Pause the film' }).click(); await state('resting');
     at = await time(); await page.waitForTimeout(400); assert.equal(await time(), at, 'the button holds it');
     await page.getByRole('button', { name: 'Play the film' }).click(); await state('running');
