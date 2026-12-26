@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import worker from './index.ts';
-import { readCatalog } from './database.ts';
+import { readCatalog, readRawCatalog, writeCatalogOverride } from './database.ts';
 import { productPath } from '../src/utils/seo.ts';
 
 const binding = () => {
@@ -71,6 +71,16 @@ test('checkout charges the price on the product page: the New Year codes no long
   const hidden = await quote({ items });
   assert.deepEqual([hidden.totalInr, hidden.options, hidden.takesCodes], [19998, [], true]);
   assert.equal((await quote({ items, couponCode: 'friend5' })).discountInr, 1000);
+});
+
+test('a white frame can be bought for a product that was saved before white frames existed', async () => {
+  const { env, call } = await fixture();
+  const product = (await readRawCatalog(env.DB)).find(p => p.canvasFamily === 'landscape');
+  await writeCatalogOverride(env.DB, product.id, { ...product, variants: Object.fromEntries(Object.entries(product.variants).filter(([key]) => !key.endsWith('-white'))) });
+  const served = (await (await call('/api/products')).json()).products.find(p => p.id === product.id);
+  assert.deepEqual([served.variants['24x36-floater-white'].priceInr, served.variants['24x36-floater-white'].mrpInr], [9999, 12000]);
+  const bag = await quoteWith(call)({ items: [{ productId: product.id, size: '24x36-floater-white', quantity: 1 }, { productId: product.id, size: '24x36-box-white', quantity: 1 }] });
+  assert.equal(bag.totalInr, 9999 + 7999);
 });
 
 test('moving the discount into the prices happens once, can be undone, and leaves the owner\'s own words and codes alone', async () => {

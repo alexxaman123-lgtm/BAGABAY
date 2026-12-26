@@ -1,6 +1,6 @@
 export type CanvasSize = '8x12' | '16x20' | '18x18' | '24x24' | '36x36' | '20x30' | '24x36';
 export type CanvasFrame = 'stretched' | 'box' | 'floater';
-export type FrameColour = 'black' | 'gold';
+export type FrameColour = 'black' | 'gold' | 'white';
 export type CanvasFamily = 'square' | 'portrait' | 'landscape';
 /** The bare dimension identifies stretched canvas, including historical sizes. */
 export type PrintSizeKey = '8x12' | '16x20' | CanvasSize | `${CanvasSize}-${Exclude<CanvasFrame, 'stretched'>}-${FrameColour}`;
@@ -68,7 +68,7 @@ export interface Product {
   updatedAt?: string;
 }
 
-export interface GalleryImage { url: string; finish?: 'stretched' | 'box-black' | 'box-gold' | 'floater-black' | 'floater-gold'; label?: string }
+export interface GalleryImage { url: string; finish?: 'stretched' | `${Exclude<CanvasFrame, 'stretched'>}-${FrameColour}`; label?: string }
 
 export interface CartItem {
   productId: string;

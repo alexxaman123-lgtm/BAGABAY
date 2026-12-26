@@ -69,7 +69,7 @@ export function parseProductBody(
     for (const item of body.gallery.slice(0, 24) as { url?: unknown; finish?: unknown; label?: unknown }[]) {
       const url = typeof item?.url === 'string' ? item.url.trim() : '';
       if (!url || !validateSafeImageUrl(url)) return { error: 'One of the gallery images has an address that cannot be used.' };
-      const finish = typeof item.finish === 'string' && /^(stretched|box-black|box-gold|floater-black|floater-gold)$/.test(item.finish) ? item.finish as GalleryImage['finish'] : undefined;
+      const finish = typeof item.finish === 'string' && /^(stretched|(box|floater)-(black|gold|white))$/.test(item.finish) ? item.finish as GalleryImage['finish'] : undefined;
       gallery.push({ url, ...(finish && { finish }), ...(typeof item.label === 'string' && item.label.trim() && { label: sanitizeText(item.label, 60) }) });
     }
   }

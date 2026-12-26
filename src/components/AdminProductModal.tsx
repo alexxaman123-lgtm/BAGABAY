@@ -6,7 +6,7 @@ import { makeCanvasVariants } from '../catalog/canvasOptions';
 import { DEFAULT_PRICING, defaultSku, listedPrice, margin, minimumPrice, normalisePricing, type PricingRules } from '../catalog/pricing';
 import { formatInr, PRINT_SIZE_SPECS } from '../utils/commerceRules';
 
-const FINISH_NAMES: Record<NonNullable<GalleryImage['finish']>, string> = { stretched: 'Stretched', 'box-black': 'Black box frame', 'box-gold': 'Gold box frame', 'floater-black': 'Black floater', 'floater-gold': 'Gold floater' };
+const FINISH_NAMES: Record<NonNullable<GalleryImage['finish']>, string> = { stretched: 'Stretched', 'box-black': 'Black box frame', 'box-gold': 'Gold box frame', 'box-white': 'White box frame', 'floater-black': 'Black floater', 'floater-gold': 'Gold floater', 'floater-white': 'White floater' };
 const VIEWS = [['studioAngleUrl', 'Side view'], ['studioCloseupUrl', 'Close-up'], ['roomMockupUrl', 'Room'], ['roomMockup2Url', 'Second room']] as const;
 type ViewKey = typeof VIEWS[number][0];
 

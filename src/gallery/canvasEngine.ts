@@ -208,7 +208,7 @@ export class CanvasStage {
     this.dropRear();
     this.buildFrame();
   }
-  /** Shows the canvas stretched, or in a black or gold box or floater frame. */
+  /** Shows the canvas stretched, or in a black, gold or white box or floater frame. */
   setFinish(finish: Finish) {
     if (finish === this.finish) return;
     this.finish = finish;
@@ -273,7 +273,7 @@ export class CanvasStage {
   /** Compiles everything a product page draws, including the back, off to one side. */
   async compile() {
     this.addRear();
-    // Both frame finishes too, so the first change of finish does not wait for a shader.
+    // Both kinds of frame too, so the first change of finish does not wait for a shader. Every colour shares these.
     const black = makeFrame(this.gl, this.size.width, this.size.height, CANVAS_DEPTH_CM, 'floater-black'), gold = makeFrame(this.gl, this.size.width, this.size.height, CANVAS_DEPTH_CM, 'box-gold');
     this.piece.add(black.group, gold.group);
     try { await this.gl.compileAsync(this.scene, this.camera); } finally { this.piece.remove(black.group, gold.group); black.dispose(); gold.dispose(); }

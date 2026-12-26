@@ -1,0 +1,7 @@
+/* A product over a page. It scrolls from its first moment, also while the canvas is still on its way to the wall. */
+.gp[data-over][data-arriving] { overflow: hidden auto; }
+/* The page behind holds still. Its scrollbar makes room for the product's, in the same place, and nothing moves sideways. */
+html[data-held] { overflow: hidden; }
+html[data-held] body { padding-right: var(--bar); }
+html[data-held] :is(.hdr, .gp-wall) { right: var(--bar); }
+html[data-held] .storefront-shell .bb-menu-panel { right: calc(max(12px, calc(var(--side) - 34px)) + var(--bar)); }

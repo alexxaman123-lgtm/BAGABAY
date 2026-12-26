@@ -5,7 +5,7 @@ import { DEFAULT_PRICING, listedMrp, listedPrice, STRETCHED_ONLY } from './prici
 // catalogue is read (see applyPricing), so a price change in admin needs no deploy.
 
 export const frameNames = { stretched: 'Stretched canvas', box: 'Box frame', floater: 'Floater frame' };
-export const colourNames = { black: 'Black', gold: 'Gold' };
+export const colourNames: Record<FrameColour, string> = { black: 'Black', gold: 'Gold', white: 'White' };
 export const canvasSizes = (family: CanvasFamily): CanvasSize[] =>
   family === 'square' ? ['18x18', '24x24', '36x36']
   : family === 'portrait' ? ['8x12', '16x20', '20x30', '24x36']
@@ -27,7 +27,7 @@ export function makeCanvasVariants(family: CanvasFamily, previous: Product['vari
     const dim = dimensions(size, family);
     for (const frame of (STRETCHED_ONLY.includes(size) ? ['stretched'] : Object.keys(frameNames)) as CanvasFrame[]) {
       const priceInr = listedPrice(DEFAULT_PRICING, optionKey(size, frame, 'black')), mrpInr = listedMrp(DEFAULT_PRICING, optionKey(size, frame, 'black'));
-      for (const colour of (frame === 'stretched' ? ['black'] : ['black', 'gold']) as FrameColour[]) {
+      for (const colour of (frame === 'stretched' ? ['black'] : Object.keys(colourNames)) as FrameColour[]) {
         const key = optionKey(size, frame, colour);
         const supplier = frame !== 'stretched' || size !== '20x30';
         const old = previous[key];
@@ -49,14 +49,25 @@ export function startingVariant(product: Product): SizeVariant {
   return (available.length ? available : variants).reduce((a, b) => a.priceInr <= b.priceInr ? a : b);
 }
 
-export function upgradeCanvas(product: Product, seed?: Product): Product {
-  if (product.canvasFamily === 'portrait') {
-    // Stored overrides predate the 8x12 / 16x20 vertical sizes: add any that are
-    // missing at the seed price, keep every stored price/stock/SKU untouched.
-    const fresh = makeCanvasVariants('portrait');
-    const variants = { '8x12': fresh['8x12'], '16x20': fresh['16x20'], ...product.variants };
-    return { ...product, variants };
+/** Options that came after some products were stored: the two small vertical sizes, and white frames. */
+const cameLater = (key: string) => key === '8x12' || key === '16x20' || key.endsWith('-white');
+/**
+ * Adds the options a stored product predates, in the order the shop lists them. Every stored price, stock and SKU is
+ * kept. A white frame can be ordered wherever the same frame can be ordered in another colour.
+ */
+function withLaterOptions(product: Product, family: CanvasFamily): Product {
+  const fresh = makeCanvasVariants(family), stored = product.variants;
+  const offered = (key: string) => { const alike = Object.keys(colourNames).map(colour => stored[key.replace('-white', '-' + colour)]).filter(Boolean); return !alike.length || alike.some(v => v.inStock); };
+  const variants: Product['variants'] = {};
+  for (const key of new Set([...Object.keys(fresh), ...Object.keys(stored)])) {
+    if (stored[key]) variants[key] = stored[key];
+    else if (cameLater(key)) variants[key] = key.endsWith('-white') ? { ...fresh[key], inStock: offered(key) } : fresh[key];
   }
-  if (product.canvasFamily || !seed?.canvasFamily) return product;
+  return { ...product, variants };
+}
+
+export function upgradeCanvas(product: Product, seed?: Product): Product {
+  if (product.canvasFamily) return withLaterOptions(product, product.canvasFamily);
+  if (!seed?.canvasFamily) return product;
   return { ...product, canvasFamily: seed.canvasFamily, description: product.description.replace(/ready to hang in three sizes/gi, 'ready to hang'), variants: makeCanvasVariants(seed.canvasFamily, product.variants) };
 }

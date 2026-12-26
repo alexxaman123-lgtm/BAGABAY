@@ -11,6 +11,7 @@ import {
   validateShippingAddress,
 } from './commerceRules';
 import { INITIAL_PRODUCTS } from '../catalog/products';
+import { upgradeCanvas } from '../catalog/canvasOptions';
 import type { Order, Product } from '../types/commerce';
 
 const sampleProducts: Product[] = [
@@ -265,7 +266,7 @@ test('bundled INITIAL_PRODUCTS catalog ships all 58 active canvases with pure de
     }
 
     const options = Object.values(product.variants);
-    const expectedOptions = { square: 15, portrait: 12, landscape: 10 } as const;
+    const expectedOptions = { square: 21, portrait: 16, landscape: 14 } as const;
     assert.equal(options.length, expectedOptions[product.canvasFamily!]);
     assert.ok(options.every(v => v.qikinkSku === '' && v.inStock === (v.fulfillmentProvider === 'supplier')));
   }
@@ -280,6 +281,22 @@ test('square options keep colour, size, supplier mapping and delivered margin to
   assert.notEqual(totals.items[0].variantLabel, totals.items[1].variantLabel);
   assert.equal(totals.shippingInr, 0);
   assert.ok(!product.variants['20x30'] && !product.variants['36x36-stretched-gold']);
+});
+
+test('white frames cost what the same frame costs in black or gold, and reach products stored before there were any', () => {
+  for (const product of INITIAL_PRODUCTS) for (const [key, variant] of Object.entries(product.variants)) if (key.endsWith('-white')) for (const colour of ['black', 'gold']) {
+    const same = product.variants[key.replace('white', colour)];
+    assert.deepEqual([variant.priceInr, variant.mrpInr, variant.inStock, variant.fulfillmentProvider], [same.priceInr, same.mrpInr, same.inStock, same.fulfillmentProvider], product.title + ' ' + key);
+    assert.equal(variant.label, same.label.replace(colour === 'gold' ? 'Gold' : 'Black', 'White'));
+  }
+  const fresh = INITIAL_PRODUCTS.find(p => p.canvasFamily === 'portrait')!, plain = Object.fromEntries(Object.entries(fresh.variants).filter(([key]) => !key.endsWith('-white')));
+  const stored = { ...fresh, variants: { ...plain, '20x30-box-black': { ...plain['20x30-box-black'], customPriceInr: 5555, supplierSku: 'S-1' }, '24x36-floater-black': { ...plain['24x36-floater-black'], inStock: false }, '24x36-floater-gold': { ...plain['24x36-floater-gold'], inStock: false } } };
+  const upgraded = upgradeCanvas(stored, fresh);
+  assert.deepEqual(Object.keys(upgraded.variants), Object.keys(fresh.variants), 'same options in the same order');
+  for (const [key, variant] of Object.entries(stored.variants)) assert.equal(upgraded.variants[key], variant, key + ' is untouched');
+  assert.equal(upgraded.variants['24x36-box-white'].inStock, true);
+  assert.equal(upgraded.variants['24x36-floater-white'].inStock, false, 'not offered while the same frame is sold out in every colour');
+  assert.equal(calculateOrderTotals([{ productId: fresh.id, size: '24x36-box-white', quantity: 1 }], [upgraded]).totalInr, 7999);
 });
 
 test('mixed orders send only Qikink lines and their share of the paid total to Qikink', () => {

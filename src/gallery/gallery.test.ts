@@ -4,6 +4,8 @@ import { INITIAL_PRODUCTS } from '../catalog/products';
 import { startingVariant } from '../catalog/canvasOptions';
 import { sizeChoices } from '../catalog/homeSelection';
 import { flightPose, printedSize, TIMING, type Pose } from './flight';
+import { finishOf, frameMargin, PROFILE, type Finish } from './finish';
+import { frameParts } from './frames';
 import { between, detailView, hangIn, slidesFor, turnView, type Room } from './rooms';
 
 const viewport = { width: 1440, height: 900 };
@@ -106,4 +108,31 @@ test('a canvas turned by hand clears the controls at every angle', () => {
       assert.ok(top >= (height < 600 ? 118 : 144) && bottom <= height, `${width}x${height} ${w}x${h} at ${yaw}: ${top} to ${bottom}`);
     }
   }
+});
+
+const FRAMED = (['box', 'floater'] as const).flatMap(frame => (['black', 'gold', 'white'] as const).map(colour => finishOf(frame, colour) as Exclude<Finish, 'stretched'>));
+test('a frame is built to its profile: mitred, facing outwards, a floater with free air round the canvas and a box frame just over its edge', () => {
+  assert.equal(new Set(FRAMED).size, 6);
+  assert.equal(frameMargin('stretched'), 0);
+  for (const finish of FRAMED) for (const [width, height] of [[61, 91.4], [91.4, 61], [45.7, 45.7]]) {
+    const depth = 1.905, p = PROFILE[finish.startsWith('box') ? 'box' : 'floater'], solid = frameParts(width, height, depth, finish).filter(part => part.made !== 'shade');
+    let front = -Infinity, out = 0;
+    for (const { geometry } of solid) {
+      const at = geometry.getAttribute('position'), facing = geometry.getAttribute('normal'), order = geometry.index!;
+      for (let i = 0; i < at.count; i++) {
+        const u = Math.abs(at.getX(i)) - width / 2, v = Math.abs(at.getY(i)) - height / 2, z = at.getZ(i);
+        assert.ok(Math.abs(u - v) < 1e-4, finish + ' corners meet on the diagonal');
+        assert.ok(Math.abs(Math.hypot(facing.getX(i), facing.getY(i), facing.getZ(i)) - 1) < 1e-5, finish + ' normals');
+        if (z > -depth) assert.ok(u >= (finish.startsWith('floater') ? .85 : -.25), finish + ' at ' + u + ' cm from the edge, ' + z + ' cm deep');
+        front = Math.max(front, z); out = Math.max(out, u);
+      }
+      for (let i = 0; i < order.count; i += 3) {
+        const [a, b, c] = [0, 1, 2].map(k => { const n = order.getX(i + k); return { p: [at.getX(n), at.getY(n), at.getZ(n)], n: [facing.getX(n), facing.getY(n), facing.getZ(n)] }; });
+        const e = b.p.map((v, k) => v - a.p[k]), f = c.p.map((v, k) => v - a.p[k]), way = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+        assert.ok(way.reduce((sum, v, k) => sum + v * (a.n[k] + b.n[k] + c.n[k]), 0) > 0, finish + ' faces outwards');
+      }
+    }
+    assert.ok(Math.abs(out - frameMargin(finish)) < 1e-4 && Math.abs(front - p.rise) < .02, finish + ' reaches ' + out + ' cm out and ' + front + ' cm forward');
+  }
+  assert.ok(PROFILE.floater.gap >= .6 && PROFILE.floater.gap <= 1.3, 'the gap of a real floater, 6 to 13 mm');
 });

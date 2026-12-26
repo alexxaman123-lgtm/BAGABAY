@@ -304,7 +304,7 @@ async function checkPrices() {
     await page.locator('.gp h1').waitFor();
     const title = await page.locator('.gp h1').textContent();
     const finishes = page.getByRole('group', { name: 'Finish' }).getByRole('button'), sizes = page.locator('.gp .product-sizes button'), colours = page.getByRole('group', { name: 'Frame colour' }).getByRole('button');
-    for (let s = 0; s < await sizes.count(); s++) for (let f = 0; f < 3; f++) for (let c = 0; c < (f ? 2 : 1); c++) {
+    for (let s = 0; s < await sizes.count(); s++) for (let f = 0; f < 3; f++) for (let c = 0; c < (f ? 3 : 1); c++) {
       await finishes.nth(f).click();
       await sizes.nth(s).click();
       if (await finishes.nth(f).getAttribute('aria-pressed') !== 'true') continue; // the small sizes are stretched only
@@ -328,6 +328,60 @@ async function checkPrices() {
     }
   } await page.close(); }));
   return checked;
+}
+
+/** A product opened over a page scrolls from its first moment, and nothing done to it moves the page behind. */
+async function checkScroll(page) {
+  await page.goto(base + '/shop');
+  const { width, height } = page.viewportSize(), card = page.locator('.art-card-frame').nth(5);
+  await card.scrollIntoViewIfNeeded(); await page.waitForTimeout(700);
+  const behind = () => page.evaluate(() => Math.round(scrollY)), product = () => page.locator('.gp').evaluate(e => Math.round(e.scrollTop)), y = await behind();
+  const wheel = async (left, top) => { await page.mouse.move(left, top); await page.mouse.wheel(0, 240); };
+  await card.click();
+  await page.locator('.gp[data-arriving]').waitFor();
+  await wheel(width * .8, height * .6); await page.waitForTimeout(300);
+  assert.ok(await product() > 100, 'scrolls while the canvas is still on its way: ' + await product());
+  await page.waitForFunction(() => !document.querySelector('.gp[data-arriving]'), null, { timeout: 4000 });
+  for (const bar of ['.promo-bar', '.hdr-mark']) {
+    const from = await product(), box = await page.locator(bar).boundingBox();
+    await wheel(box.x + Math.min(40, box.width / 2), box.y + box.height / 2); await page.waitForTimeout(700);
+    assert.ok(await product() > from + 150, bar + ' scrolls the product: ' + from + ' to ' + await product());
+  }
+  assert.equal(await behind(), y, 'the page behind has not moved');
+  await page.keyboard.press('Escape'); await page.locator('.gp').waitFor({ state: 'detached', timeout: 6000 });
+  assert.equal(await behind(), y);
+  assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-held')), false);
+  await wheel(width / 2, height * .6); await page.waitForTimeout(900);
+  assert.ok(await behind() > y, 'and it scrolls again afterwards');
+}
+
+/** Frames look like what they are on the wall: gold is golden, black is black, white is white, and a floater leaves a dark gap round the canvas. */
+async function checkFrames() {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 3, reducedMotion: 'reduce' }), page = await context.newPage();
+  await page.goto(base + '/products/saraswati-veena-canvas-wall-art');
+  await page.locator('.gv[data-live]').waitFor();
+  await page.locator('.gp .product-sizes button', { hasText: '24 × 36' }).click();
+  /** Average colour of a line above the canvas, so many centimetres from its edge. */
+  const above = async cm => {
+    const box = await page.locator('.gv-flat').first().boundingBox(), left = Math.round(box.x + box.width * .3), top = Math.floor(box.y - 20);
+    const shot = (await page.screenshot({ clip: { x: left, y: top, width: Math.round(box.width * .4), height: 24 } })).toString('base64');
+    return lens.evaluate(async ([shot, row]) => {
+      const image = new Image(); image.src = 'data:image/png;base64,' + shot; await image.decode();
+      const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }), pen = canvas.getContext('2d'); pen.drawImage(image, 0, 0);
+      const line = pen.getImageData(0, Math.round(row), image.width, 1).data, sum = [0, 0, 0]; for (let i = 0; i < line.length; i++) if (i % 4 < 3) sum[i % 4] += line[i];
+      return sum.map(v => Math.round(v / image.width));
+    }, [shot, (box.y - cm * box.height / 91.44 - top) * 3]);
+  };
+  const looks = { Black: ([r, g, b]) => Math.max(r, g, b) < 60, Gold: ([r, g, b]) => r > 200 && g / r > .68 && g / r < .9 && b / r < .62, White: ([r, g, b]) => Math.min(r, g, b) > 205 && Math.max(r, g, b) - Math.min(r, g, b) < 16 };
+  for (const [finish, face] of [['Box frame', .9], ['Floater frame', 1.5]]) for (const [colour, right] of Object.entries(looks)) {
+    await page.getByRole('group', { name: 'Finish' }).getByRole('button', { name: finish }).click();
+    await page.getByRole('group', { name: 'Frame colour' }).getByRole('button', { name: colour }).click();
+    await page.waitForTimeout(500);
+    const seen = await above(face); assert.ok(right(seen), colour + ' ' + finish + ' looks rgb(' + seen + ')');
+    if (finish === 'Floater frame') { const gap = await above(.45); assert.ok(Math.max(...gap) < 40, 'the gap of the ' + colour + ' floater is dark: rgb(' + gap + ')'); }
+  }
+  await context.close();
+  return 'frames: black, gold and white, with a gap round the floater';
 }
 
 async function checkTracking(width) {
@@ -381,6 +435,7 @@ try {
     const times = await checkGallery(page, width, Number(process.env.OPEN_LIMIT ?? 4000));
     if (width === 1280 || width === 390) await checkViewer(page);
     await checkShopPage(page);
+    await checkScroll(page);
     await checkPages(page);
     assert.deepEqual(errors, []);
     console.log('PASS ' + width + 'x' + height + ': hero, carousel, openings ' + JSON.stringify(times) + ' ms, history, shop, pages');
@@ -445,7 +500,18 @@ try {
   const editing = await page.locator('#checkout-form input[name="name"]').evaluate(field =>
     ['copy', 'paste', 'contextmenu'].every(name => field.dispatchEvent(new Event(name, { bubbles: true, cancelable: true }))));
   assert.ok(editing, 'checkout fields keep their normal editing controls');
-  console.log('PASS touch: rooms, turn, scroll, sticky bar, buy now');
+  // A thumb that moves at once scrolls the product that has just opened, also from the menu, and never the page behind it.
+  await page.goto(base + '/shop');
+  await page.locator('.art-card-frame').nth(4).scrollIntoViewIfNeeded(); await page.waitForTimeout(700);
+  const y = await page.evaluate(() => scrollY);
+  await page.locator('.art-card-frame').nth(4).tap();
+  await page.locator('.gp[data-arriving]').waitFor();
+  await swipe({ x: 200, y: 640 }, { x: 204, y: 380 }); await end(); await page.waitForTimeout(500);
+  const first = await scrolled(); assert.ok(first > 100, 'a swipe right after opening scrolls: ' + first);
+  await swipe({ x: 90, y: 74 }, { x: 92, y: 14 }); await end(); await page.waitForTimeout(300);
+  assert.ok(await scrolled() > first + 30, 'a swipe that starts on the menu scrolls the product too');
+  assert.equal(await page.evaluate(() => scrollY), y, 'the page behind has not moved');
+  console.log('PASS touch: rooms, turn, scroll, sticky bar, buy now, scroll right after opening');
   await phone.close();
 
   // A slow phone still gets there in time.
@@ -499,4 +565,5 @@ try {
   await calm.close();
 
   console.log('PASS ' + await checkPrices() + ' product options matched in the cart');
+  console.log('PASS ' + await checkFrames());
 } finally { await browser.close(); }

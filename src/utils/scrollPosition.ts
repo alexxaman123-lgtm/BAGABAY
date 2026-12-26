@@ -10,6 +10,9 @@ export function setSmoothing(lenis: Lenis | null) { smooth = lenis; }
 /** Ends a wheel glide where it is, so a page that something is about to open over holds perfectly still beneath it. */
 export function holdStill(): void { smooth?.scrollTo(window.scrollY, { immediate: true, force: true }); }
 
+/** Wheel smoothing rests while something lies over the page, so that page cannot be moved from above it. */
+export function pauseSmoothing(paused: boolean): void { if (paused) smooth?.stop(); else smooth?.start(); }
+
 export type ScrollPlace = { y: number } | { target: string };
 /** Space kept above a section for the header. */
 export const HEADER_SPACE = 84;

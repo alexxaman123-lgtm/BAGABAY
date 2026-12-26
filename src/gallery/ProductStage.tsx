@@ -5,7 +5,8 @@ import type { CanvasStage } from './canvasEngine';
 import { flightPose, printedSize, TILT, TIMING, type Pose, type Region } from './flight';
 import { between, detailView, hangIn, roomImage, slidesFor, turnView } from './rooms';
 import { measureOrigin, type CanvasOrigin } from './origin';
-import { frameMargin, type Finish } from './finish';
+import type { FrameColour } from '../types/commerce';
+import { FLAT_FRAME, frameMargin, PROFILE, type Finish } from './finish';
 
 export interface StageHandle { leave: () => Promise<void> }
 
@@ -24,7 +25,7 @@ interface ProductStageProps {
   origin: CanvasOrigin | null;
   /** 'open' flies in over the page behind; 'swap' flies in from another product; undefined is a direct visit. */
   arrive?: 'open' | 'swap';
-  /** The finish chosen: stretched, or a black or gold box or floater frame. Drawn in every room. */
+  /** The finish chosen: stretched, or a black, gold or white box or floater frame. Drawn in every room. */
   finish?: Finish;
 }
 
@@ -119,9 +120,9 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
       }
       if (flat) {
         // Without WebGL the frame is drawn around the flat picture, to the same proportions.
-        const rim = frameMargin(finishNow.current) * pose.scale, gold = finishNow.current.endsWith('gold'), gap = finishNow.current.startsWith('floater') ? Math.max(1, .65 * pose.scale) : 0;
+        const rim = frameMargin(finishNow.current) * pose.scale, look = FLAT_FRAME[finishNow.current.split('-')[1] as FrameColour], gap = finishNow.current.startsWith('floater') ? Math.max(1, PROFILE.floater.gap * pose.scale) : 0;
         Object.assign(flat.style, { left: `${pose.x}px`, top: `${pose.y}px`, width: `${s.width * pose.scale}px`, height: `${s.height * pose.scale}px`,
-          boxShadow: rim ? `0 0 0 ${gap.toFixed(1)}px #0d0b0a, 0 0 0 ${rim.toFixed(1)}px ${gold ? '#b8914a' : '#161412'}, 0 ${(rim * .6).toFixed(1)}px ${(rim * 2.4).toFixed(1)}px #1c120a59` : '' });
+          boxShadow: rim ? `0 0 0 ${gap.toFixed(1)}px #080503, 0 0 0 ${rim.toFixed(1)}px ${look.face}, 0 0 0 ${(rim + .7).toFixed(1)}px ${look.edge}, 0 ${(rim * .6).toFixed(1)}px ${(rim * 2.4).toFixed(1)}px #1c120a59` : '' });
       }
     });
     // Only the canvas itself turns under a finger. Everything around it, and at least 14% at each side, swipes to the next room.
@@ -198,12 +199,13 @@ export function ProductStage({ handle, imageUrl, title, family, category, nomina
     const hurry = () => flight.current?.timeline?.timeScale(7);
     const events = ['pointerdown', 'wheel', 'keydown'] as const;
     const armed = window.setTimeout(() => events.forEach(name => window.addEventListener(name, hurry, { passive: true })), 250);
+    page.addEventListener('scroll', hurry, { passive: true });
     const observer = new ResizeObserver(() => { const keep = Math.round(place()); layout(); if (!pull.current && !glide.current && track.current && Math.abs(place() - keep) > .002) track.current.scrollLeft = keep * slideWidth(track.current); paint(); });
     observer.observe(layer.current!); observer.observe(region.current!);
     return () => {
       cancelled = true;
       window.clearTimeout(armed); window.clearTimeout(resting.current);
-      events.forEach(name => window.removeEventListener(name, hurry));
+      events.forEach(name => window.removeEventListener(name, hurry)); page.removeEventListener('scroll', hurry);
       observer.disconnect();
       cancelAnimationFrame(frame.current); frame.current = 0;
       flight.current?.timeline?.kill(); flight.current = null;

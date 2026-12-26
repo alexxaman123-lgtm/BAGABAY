@@ -32,6 +32,7 @@ import { ReviewsMarquee } from './ReviewsMarquee';
 import { useHomeMotion } from './motion/useHomeMotion';
 import { CartCheckoutDrawer } from './CartCheckoutDrawer';
 import { holdStill } from '../utils/scrollPosition';
+import { useHeldPage } from '../utils/heldPage';
 import { AccountDrawer, SearchOverlay } from './AccountSearchOverlays';
 import { ShopCatalogModal } from './ShopCatalogModal';
 import { INFO_PAGES, type InfoPageSlug } from '../data/legalPages';
@@ -130,6 +131,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
   const selectedProduct = findBySlug(products.filter(p => p.status === 'active'), productSlug);
   // A product opened over a page outlives its route by one animation: the canvas goes back to its place first.
   const over = page !== 'product' ? selectedProduct : undefined;
+  useHeldPage(Boolean(over));
   const stage = useRef<StageHandle>(null);
   const [held, setHeld] = useState<{ product: Product; turn: number; closing: boolean; origin: CanvasOrigin | null; arrive?: 'open' | 'swap' } | null>(null);
   if (over && (!held || held.closing || held.product.id !== over.id)) setHeld({ product: over, turn: (held?.turn ?? 0) + 1, closing: false, origin: origins.current.get(over.slug) ?? null, arrive: arriving(over.slug, !held || held.closing) });

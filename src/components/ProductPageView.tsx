@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Check, Minus, Plus, ShoppingBag } from 'lucide-r
 import type { CanvasFrame, CanvasSize, FrameColour, PrintSizeKey, Product } from '../types/commerce';
 import { formatInr } from '../utils/commerceRules';
 import { finishOf } from '../gallery/finish';
+import '../gallery/frames.css';
 import { FinishPhotos } from './FinishPhotos';
 import { Mrp } from './Mrp';
 import { offerFor, useSite } from '../data/siteClient';
@@ -14,6 +15,7 @@ import { plainClick } from '../gallery/plainClick';
 import type { CanvasOrigin } from '../gallery/origin';
 import { ProductStage, type StageHandle } from '../gallery/ProductStage';
 import { estimatedDelivery } from '../utils/delivery';
+import { useScrollFromAbove } from '../utils/heldPage';
 import { ArtGrid } from '../gallery/ArtGrid';
 import { pairs } from '../gallery/arrange';
 
@@ -39,7 +41,7 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
   const [first] = useState(() => startingVariant(product).size.split('-'));
   const [dimension, setDimension] = useState<PrintSizeKey>(product.canvasFamily ? first[0] as PrintSizeKey : startingVariant(product).size);
   const [frame, setFrame] = useState<CanvasFrame>(first[1] && first[1] in frameNames ? first[1] as CanvasFrame : 'stretched');
-  const [colour, setColour] = useState<FrameColour>(first[2] === 'gold' ? 'gold' : 'black');
+  const [colour, setColour] = useState<FrameColour>(first[2] && first[2] in colourNames ? first[2] as FrameColour : 'black');
   const selected = sizes.includes(dimension as CanvasSize) ? dimension : sizes[0];
   const keyFor = (value: PrintSizeKey) => product.canvasFamily ? optionKey(value as CanvasSize, frame, colour) : value;
   const size = keyFor(selected);
@@ -56,6 +58,7 @@ export function ProductPageView({ product, products, wishlistIds, onToggleWishli
   useEffect(() => { if (arrive) root.current?.focus({ preventScroll: true }); }, []);
   // Over a page, the product's wall starts exactly where the page's wall is, so the two read as one surface.
   useLayoutEffect(() => { if (onClose) root.current?.style.setProperty('--wall-y', `${Math.round(document.body.getBoundingClientRect().top)}px`); }, []);
+  useScrollFromAbove(root, Boolean(onClose));
   // The bar at the foot of a phone screen appears once the main button has scrolled away.
   const [barOn, setBarOn] = useState(false);
   useEffect(() => {

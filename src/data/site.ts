@@ -28,7 +28,7 @@ export interface SiteSettings {
 /** The offer bar line for the discount that is part of the prices. */
 export const PRICE_MESSAGE = 'Up to 20% off every canvas, no code needed';
 export const DEFAULT_SITE: SiteSettings = {
-  announcement: { active: true, messages: ['Delivery included on every order', PRICE_MESSAGE, 'Ready-to-hang gallery-wrapped canvases', 'Box and floater frames in black or gold'] },
+  announcement: { active: true, messages: ['Delivery included on every order', PRICE_MESSAGE, 'Ready-to-hang gallery-wrapped canvases', 'Box and floater frames in black, gold or white'] },
   hero: { line1: 'Sacred art.', line2: 'Beautiful spaces.', subline: 'Vastu-inspired canvas art, ready to hang on your wall.', primaryCta: 'Shop bestsellers', secondaryCta: 'View all art' },
   home: { bestsellersTitle: 'Best sellers', showRails: true, showRoom: true, showReviews: true, rails: {} },
   navigation: [],

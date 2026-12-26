@@ -1,4 +1,4 @@
-import type { CanvasFrame, CanvasSize, PrintSizeKey, Product, SizeVariant } from '../types/commerce';
+import type { CanvasFrame, CanvasSize, FrameColour, PrintSizeKey, Product, SizeVariant } from '../types/commerce';
 
 /** Rupees per size and finish. Sizes made only as stretched canvas carry 0 for the frames. */
 export type PriceTable = Record<CanvasSize, Record<CanvasFrame, number>>;
@@ -92,9 +92,9 @@ export function normalisePricing(input: unknown): PricingRules {
 }
 
 /** Size and finish of an option key: '24x24', '24x24-box-black', '24x36-floater-gold'. */
-export function parseOption(key: string): { size: CanvasSize; frame: CanvasFrame; colour: 'black' | 'gold' } {
+export function parseOption(key: string): { size: CanvasSize; frame: CanvasFrame; colour: FrameColour } {
   const [size, frame, colour] = key.split('-');
-  return { size: size as CanvasSize, frame: (frame === 'box' || frame === 'floater' ? frame : 'stretched'), colour: colour === 'gold' ? 'gold' : 'black' };
+  return { size: size as CanvasSize, frame: (frame === 'box' || frame === 'floater' ? frame : 'stretched'), colour: colour === 'gold' || colour === 'white' ? colour : 'black' };
 }
 
 const listed = (table: PriceTable, key: string): number => { const { size, frame } = parseOption(key); return table[size]?.[frame] ?? 0; };
