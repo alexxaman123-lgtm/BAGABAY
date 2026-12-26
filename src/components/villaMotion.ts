@@ -1,7 +1,9 @@
 import { VILLA_PATH } from './villaPath';
 
 /** Made by tools/build_film.sh. Browsers keep these files for a year, so a changed film gets a new number, there and here. */
-export const FILM = '/assets/film/villa-1-';
+export const FILM = '/assets/film/villa-2-';
+/** The film's own width in pixels, large and small. It is never shown wider than that. */
+export const PIXELS = { large: 1920, small: 1280 };
 /** The second of the film that the still picture of the room was taken from. */
 export const ROOM = 25;
 

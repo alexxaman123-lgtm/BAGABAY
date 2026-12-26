@@ -438,11 +438,15 @@ async function checkVillaFilm() {
     const film = page.locator('.vf video');
     return { page, asked, errors, state: name => page.locator(`.vf[data-film-state="${name}"]`).waitFor({ timeout: 15000 }), time: () => film.evaluate(v => v.currentTime), picture: () => page.locator('.vf picture img').evaluate(i => i.currentSrc.split('/').pop()) };
   };
-  await Promise.all([[1440, 900, 'wide'], [390, 844, 'tall']].map(async ([width, height, shape]) => {
-    const { page, asked, errors, state, time, picture } = await watch({ viewport: { width, height } });
+  await Promise.all([[1440, 900, 1, 'large'], [1536, 730, 1.25, 'large'], [1440, 900, 2, 'large'], [390, 844, 3, 'small']].map(async ([width, height, deviceScaleFactor, shape]) => {
+    const { page, asked, errors, state, time, picture } = await watch({ viewport: { width, height }, deviceScaleFactor });
     await page.waitForTimeout(6000); // past the quiet moment in which the page prepares its 3D view
     assert.deepEqual(asked, [], 'nothing of the film is fetched at the top of the page');
     await show(page, '.vf-window'); await state('running');
+    // Between Divine art and Zodiac, the whole picture, clear from edge to edge, never larger than its own pixels and never higher than the screen.
+    const film = await page.evaluate(() => { const view = document.querySelector('.vf-window'), section = view.closest('.vf'), look = getComputedStyle(view), box = view.getBoundingClientRect(); return { before: section.previousElementSibling.id, after: section.nextElementSibling.id, look: [look.maskImage, look.opacity, look.filter, look.borderRadius].join(), width: box.width, height: box.height, over: [...view.children].filter(e => !e.matches('.vf-canvas, picture, video')).length }; });
+    assert.deepEqual([film.before, film.after, film.look, film.over], ['divine', 'zodiac', 'none,1,none,0px', 0]);
+    assert.ok(Math.abs(film.width / film.height - 16 / 9) < .01 && film.width * deviceScaleFactor <= 1921 && film.height <= height - 120 && film.width <= width, 'sharp and whole: ' + JSON.stringify(film));
     assert.match(asked[0], new RegExp('^villa-\\d+-' + shape + '(-av1)?$')); assert.match(await picture(), new RegExp('^villa-\\d+-' + shape + '-first\\.'));
     assert.ok(await page.locator('.vf video').evaluate(v => v.muted && v.loop && v.playsInline), 'silent, in its place, again and again');
     let at = await time(); await page.waitForTimeout(700); assert.ok(await time() > at + .2, 'it runs');
@@ -462,7 +466,7 @@ async function checkVillaFilm() {
     (async () => { // Less motion: a still picture of the room, and the film only for those who start it.
       const { page, asked, state, picture } = await watch({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
       await show(page, '.vf-window'); await page.waitForTimeout(1500);
-      assert.deepEqual(asked, []); assert.match(await picture(), /^villa-\d+-tall-room\./); await state('waiting');
+      assert.deepEqual(asked, []); assert.match(await picture(), /^villa-\d+-small-room\./); await state('waiting');
       await page.getByRole('button', { name: 'Play the film' }).click(); await state('running'); await page.context().close();
     })(),
     (async () => { // Without the film its first picture stays, without a button that does nothing.

@@ -23,11 +23,11 @@ test('before the start and after the end it stays where it is', () => {
 });
 
 test('every file of the film is there, small enough for Cloudflare, and has the number the tool writes', () => {
-  for (const shape of ['wide', 'tall']) {
+  for (const shape of ['large', 'small']) {
     for (const ending of ['.mp4', '-av1.mp4', '-first.avif', '-first.webp', '-room.avif', '-room.webp']) assert.ok(existsSync('public' + FILM + shape + ending), shape + ending);
     for (const ending of ['.mp4', '-av1.mp4']) assert.ok(statSync('public' + FILM + shape + ending).size < 25 * 1024 * 1024, 'Cloudflare takes files up to 25 MB');
   }
   const tool = readFileSync('tools/build_film.sh', 'utf8');
   assert.equal(FILM, `/assets/film/villa-${/^V=(\d+);/m.exec(tool)![1]}-`);
-  assert.equal(ROOM * 24, Number(/still wide room (\d+)/.exec(tool)![1]));
+  assert.equal(ROOM * 24, Number(/still large room (\d+)/.exec(tool)![1]));
 });

@@ -1,17 +1,16 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { ArrowRight, Pause, Play } from 'lucide-react';
 import { artworkSources, displayName, findBySlug } from '../catalog/editorial';
 import { plainClick } from '../gallery/plainClick';
-import { useLit } from '../gallery/useLit';
 import type { Product } from '../types/commerce';
 import { productPath } from '../utils/seo';
-import { FILM, paintingAt, ROOM } from './villaMotion';
+import { FILM, paintingAt, PIXELS, ROOM } from './villaMotion';
 import './VillaFilm.css';
 
 /** The canvas that hangs in the villa. */
 const ARTWORK = 'pichwai-kamdhenu-cow-lotus-canvas';
-/** Upright phones get the middle of the picture, 4:5. On their side they show the wide film like everything else. */
-const PHONE = '(max-width: 767px) and (orientation: portrait)';
+/** The width at which the film is as sharp as it can be: one of its pixels for every pixel of the screen. */
+const sharpest = () => PIXELS.large / (window.devicePixelRatio || 1);
 
 /** Visitors who asked for less motion or less data see a still picture, and the film only if they start it. */
 function wantsStill(): boolean {
@@ -35,7 +34,8 @@ export function VillaFilm({ products, onOpen, paused = false }: {
   /** Holds still while a product lies over the page. */
   paused?: boolean;
 }) {
-  const root = useLit<HTMLElement>(), video = useRef<HTMLVideoElement>(null), canvas = useRef<HTMLImageElement>(null);
+  const video = useRef<HTMLVideoElement>(null), canvas = useRef<HTMLImageElement>(null);
+  const [widest, setWidest] = useState(sharpest);
   const [still] = useState(wantsStill);
   const [wanted, setWanted] = useState(!still);
   const [film, setFilm] = useState<'waiting' | 'running' | 'resting' | 'broken'>('waiting');
@@ -46,21 +46,18 @@ export function VillaFilm({ products, onOpen, paused = false }: {
   const hang = useCallback(() => {
     const player = video.current, art = canvas.current, view = player?.parentElement;
     if (!player || !art || !view) return;
-    const { clientWidth: width, clientHeight: height } = view, aspect = window.matchMedia(PHONE).matches ? 4 / 5 : 16 / 9;
-    const unit = Math.max(height, width / aspect) / 1000, [right, down, wide, high] = paintingAt(player.currentSrc ? player.currentTime : still ? ROOM : 0);
+    const { clientWidth: width, clientHeight: height } = view, unit = height / 1000, [right, down, wide, high] = paintingAt(player.currentSrc ? player.currentTime : still ? ROOM : 0);
     Object.assign(art.style, { left: `${width / 2 + (right - wide / 2) * unit}px`, top: `${height / 2 + (down - high / 2) * unit}px`, width: `${wide * unit}px`, height: `${high * unit}px` });
   }, [still]);
 
   useEffect(() => {
     const player = video.current;
     if (!player) return;
-    const phone = window.matchMedia(PHONE);
     let seen = false, left: string[] | null = null, asked = false, over = false;
     const put = () => {
       if (!left?.length) return;
-      const at = player.currentTime;
-      player.src = `${FILM}${phone.matches ? 'tall' : 'wide'}${left[0]}.mp4`;
-      if (at) player.currentTime = at;
+      // Phones have fewer pixels across than the large film. A few more than the small one has make no difference to the eye.
+      player.src = `${FILM}${player.clientWidth * window.devicePixelRatio > PIXELS.small * 1.02 ? 'large' : 'small'}${left[0]}.mp4`;
       run();
     };
     const fetchFilm = async () => {
@@ -81,15 +78,14 @@ export function VillaFilm({ products, onOpen, paused = false }: {
     const onScreen = new IntersectionObserver(([entry]) => { seen = entry.intersectionRatio >= .4 || (seen && entry.isIntersecting); run(); }, { threshold: [0, .4] });
     // Back from another app or tab: phones have paused it meanwhile.
     const back = () => { if (!document.hidden) run(); };
+    const resized = () => { setWidest(sharpest()); hang(); };
     near.observe(player); onScreen.observe(player);
-    player.addEventListener('error', failed); phone.addEventListener('change', put);
-    document.addEventListener('visibilitychange', back); window.addEventListener('resize', hang);
+    player.addEventListener('error', failed); document.addEventListener('visibilitychange', back); window.addEventListener('resize', resized);
     apply.current = run;
     return () => {
       over = true; apply.current = () => {};
       near.disconnect(); onScreen.disconnect();
-      player.removeEventListener('error', failed); phone.removeEventListener('change', put);
-      document.removeEventListener('visibilitychange', back); window.removeEventListener('resize', hang);
+      player.removeEventListener('error', failed); document.removeEventListener('visibilitychange', back); window.removeEventListener('resize', resized);
       // Lets go of the connection and the decoder at once, instead of whenever the browser tidies up.
       player.pause(); player.removeAttribute('src'); player.load();
     };
@@ -97,17 +93,16 @@ export function VillaFilm({ products, onOpen, paused = false }: {
   useEffect(() => { wishes.current = { wanted, paused }; apply.current(); }, [wanted, paused]);
 
   if (!product) return null;
-  const href = productPath(product), picture = FILM + '%-' + (still ? 'room' : 'first');
+  const href = productPath(product), picture = (size: keyof typeof PIXELS, type: string) => `${FILM}${size}-${still ? 'room' : 'first'}.${type}`, both = (type: string) => `${picture('small', type)} ${PIXELS.small}w, ${picture('large', type)} ${PIXELS.large}w`;
+  const sizes = `(max-width: 767px) 100vw, min(1360px, ${Math.round(widest)}px)`;
   const open = (event: MouseEvent) => { if (plainClick(event)) { event.preventDefault(); onOpen(product); } };
-  return <section className="vf" ref={root} aria-labelledby="vf-heading" data-film-state={film}>
+  return <section className="vf" aria-labelledby="vf-heading" data-film-state={film} style={{ '--sharpest': widest + 'px' } as CSSProperties}>
     <figure onPointerDownCapture={hang} onClickCapture={hang}>
       <a className="vf-window" href={href} onClick={open} aria-label={'View ' + displayName(product)} tabIndex={-1}>
         <img className="vf-canvas" ref={canvas} src={product.imageUrl} srcSet={artworkSources(product.imageUrl, product.canvasFamily)} sizes="240px" alt="" loading="lazy" decoding="async" />
         <picture>
-          <source media={PHONE} type="image/avif" srcSet={picture.replace('%', 'tall') + '.avif'} />
-          <source media={PHONE} srcSet={picture.replace('%', 'tall') + '.webp'} />
-          <source type="image/avif" srcSet={picture.replace('%', 'wide') + '.avif'} />
-          <img src={picture.replace('%', 'wide') + '.webp'} alt="" loading="lazy" decoding="async" width={1920} height={1080} />
+          <source type="image/avif" srcSet={both('avif')} sizes={sizes} />
+          <img src={picture('large', 'webp')} srcSet={both('webp')} sizes={sizes} alt="" loading="lazy" decoding="async" width={1920} height={1080} />
         </picture>
         <video ref={video} muted loop playsInline preload="auto" disablePictureInPicture disableRemotePlayback tabIndex={-1}
           onPlaying={() => setFilm('running')} onPause={() => { hang(); setFilm(state => state === 'running' ? 'resting' : state); }} />

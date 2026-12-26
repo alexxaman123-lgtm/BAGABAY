@@ -515,7 +515,7 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
         {site.home.showRails && <div id="collections">
           {RAILS.slice(1).map((rail) => (
             <Fragment key={rail.key}>
-              {rail.key === 'nature' && <VillaFilm products={activeProducts} onOpen={openProduct} paused={Boolean(held)} />}
+              {rail.key === 'zodiac' && <VillaFilm products={activeProducts} onOpen={openProduct} paused={Boolean(held)} />}
               <GalleryWall id={rail.key} title={railTitle(rail.key, rail.title)} products={activeProducts.filter(rail.match)} featuredElsewhere={hungElsewhere} onOpen={openProduct} onViewAll={() => onNavigateShop(rail.key)} />
             </Fragment>
           ))}
