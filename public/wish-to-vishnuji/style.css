@@ -1,0 +1,47 @@
+:root { --foot: max(18px, env(safe-area-inset-bottom)); --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "Noto Serif", Georgia, serif; }
+html, body { margin: 0; background: #02040e; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+#stage { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100lvh; display: block; opacity: 0; transition: opacity .9s; }
+.ready #stage { opacity: 1; }
+
+/* the length of the journey: this empty strip is what you scroll */
+#way { height: 760vh; pointer-events: none; }
+
+/* before everything there was one point of light */
+#point { position: fixed; left: 50%; bottom: 15vh; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: #e6f2ff; box-shadow: 0 0 14px 5px #7fb2ff, 0 0 60px 18px #3f7bff66; animation: breathe 1.5s ease-in-out infinite alternate; transition: opacity .6s; }
+.ready #point, .plain #point { opacity: 0; animation: none; }
+@keyframes breathe { from { transform: scale(.55); opacity: .45; } to { transform: scale(1.15); opacity: 1; } }
+
+/* two small arrows: it goes on below */
+#down { position: fixed; left: 50%; bottom: calc(var(--foot) + 58px); width: 26px; margin-left: -13px; opacity: 0; transition: opacity 1.2s; pointer-events: none; }
+.here #down { opacity: 1; }
+.moved #down, .wishing #down, .offered #down { opacity: 0; transition-duration: .4s; }
+#down i { display: block; width: 15px; height: 15px; margin: -5px auto 0; border: solid #cfe2ff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); filter: drop-shadow(0 0 7px #5f9bff); animation: fall 1.7s ease-in-out infinite; }
+#down i + i { animation-delay: .22s; }
+@keyframes fall { 0%, 100% { opacity: .15; translate: 0 -4px; } 50% { opacity: 1; translate: 0 5px; } }
+
+/* a device that cannot draw this in space sees a picture of it */
+.plain #stage, .plain #down { display: none; }
+.plain { background: #02040e url(still.jpg) center / cover no-repeat fixed; }
+.plain #way { height: 100vh; }
+@media (orientation: landscape) { .plain { background-image: url(cover.jpg); } }
+@media (prefers-reduced-motion: reduce) { #point, #down i { animation: none; } #down i { opacity: .8; } }
+/* a small sign: you can turn everything */
+html, body { touch-action: pan-y; } body { cursor: grab; } body:active { cursor: grabbing; }
+#around { position: fixed; left: 50%; bottom: calc(var(--foot) + 104px); width: 96px; margin-left: -48px; display: flex; align-items: center; justify-content: space-between; opacity: 0; transition: opacity 1.2s; pointer-events: none; }
+.here #around { opacity: .9; } .turned #around, .moved #around, .wishing #around, .offered #around { opacity: 0; transition-duration: .4s; }
+#around i { width: 10px; height: 10px; border: solid #cfe2ff; border-width: 0 0 2px 2px; transform: rotate(45deg); filter: drop-shadow(0 0 6px #5f9bff); animation: turn 1.9s ease-in-out infinite; } #around i:last-child { transform: rotate(225deg); }
+#around b { width: 38px; height: 13px; border: 2px solid #cfe2ffaa; border-top-color: transparent; border-radius: 50%; filter: drop-shadow(0 0 6px #5f9bff); } @keyframes turn { 50% { opacity: .35; } } .plain #around { display: none; }
+
+/* the wish: one button; then a line to write on, in the middle of the light */
+#wish { --lift: 0px; position: fixed; z-index: 2; left: 50%; bottom: calc(var(--foot) + var(--lift)); width: min(560px, 92vw); transform: translateX(-50%); text-align: center; font: 18px/1.35 var(--serif); color: #f8ebcf; opacity: 0; visibility: hidden; transition: opacity 1.1s, visibility 0s 1.1s; cursor: auto; touch-action: manipulation; }
+.here #wish { opacity: 1; visibility: visible; transition: opacity 1.1s; } .offered #wish { opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; } .plain #answer { top: 62%; } .plain #answer b::before { content: "\0924\0925\093E\0938\094D\0924\0941"; display: block; font-size: 62px; line-height: 1.5; letter-spacing: 0; color: #ffdf9a; }
+#wish button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; } #wish button:focus-visible, #words:focus-visible { outline: 2px solid #ffd98c; outline-offset: 4px; }
+#wish #ask { padding: 11px 25px 12px; border: 1px solid #f3d08a99; border-radius: 99px; background: #060e28b8; text-shadow: 0 0 14px #ffc96a88; box-shadow: 0 0 26px #ecb95a40, inset 0 0 20px #7fb2ff26; animation: call 3.6s ease-in-out infinite; } #wish #ask:hover { background: #0c1a44d9; border-color: #ffdf9f; }
+@keyframes call { 50% { box-shadow: 0 0 40px #ecb95a80, inset 0 0 20px #7fb2ff40; } }
+#paper { display: none; padding: 20px 20px 14px; background: radial-gradient(closest-side, #030819e6 0%, #030819c4 58%, #03081900 100%); } .wishing #paper { display: block; } .wishing #ask { display: none; }
+#words { box-sizing: border-box; display: block; width: 100%; min-height: 46px; padding: 6px 8px 9px; resize: none; overflow: hidden; border: 0; border-bottom: 1px solid; border-image: linear-gradient(90deg, #ffd98c00, #ffd98ce6 22% 78%, #ffd98c00) 1; border-radius: 0; background: none; color: #fff3da; caret-color: #ffd98c; font: 21px/1.35 var(--serif); text-align: center; text-shadow: 0 0 16px #ffc05acc; } #words:focus-visible { outline: none; } #words::placeholder { color: #f1e2c4a6; text-shadow: none; }
+#paper > div { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 14px; } #wish #later { padding: 10px 16px; color: #cfdcf6; } #wish #give { padding: 10px 26px 11px; border-radius: 99px; background: linear-gradient(#ffedc2, #dca64e); color: #2b1b06; box-shadow: 0 0 26px #f0bb5a66; transition: opacity .3s; } #wish #give:disabled { opacity: .42; box-shadow: none; cursor: default; }
+#secret { margin: 11px 0 0; font-size: 14.5px; color: #c6d4f0; }
+#answer { position: fixed; z-index: 2; left: 0; right: 0; top: 80.5%; margin: 0; text-align: center; font: 21px/1.4 var(--serif); color: #fff0d2; text-shadow: 0 0 18px #ffbe58cc, 0 1px 12px #02040ecc; opacity: 0; transition: opacity 1.5s; pointer-events: none; } #answer b { display: block; font-size: 25px; font-weight: 400; letter-spacing: .16em; margin-right: -.16em; } .granted #answer { opacity: 1; }
+@media (orientation: landscape) { #answer { top: 84%; } } @media (prefers-reduced-motion: reduce) { #wish #ask { animation: none; } }
+@media (orientation: landscape) and (max-height: 480px) { #answer { top: 81%; font-size: 17px; line-height: 1.25; } #answer b { font-size: 19px; } #paper { padding: 8px 16px 6px; } #paper > div { margin-top: 8px; } #secret { margin-top: 6px; } }
