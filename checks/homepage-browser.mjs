@@ -357,6 +357,7 @@ async function checkScroll(page) {
 
 /** Adding to the bag packs the canvas: the page goes blank, the box drops into the bag, the cart opens, and the canvas is back on its wall. */
 async function checkPacking(page) {
+  await page.evaluate(() => sessionStorage.removeItem('bagabay_cart_v1')).catch(() => {}); // a fresh page has no storage yet
   await page.goto(base + '/products/hanuman-meditation-canvas-wall-art');
   await page.locator('.gv[data-live]').waitFor(); await page.waitForTimeout(2600);
   await page.getByRole('group', { name: 'Finish' }).getByRole('button', { name: 'Floater frame' }).click();
