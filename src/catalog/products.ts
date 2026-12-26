@@ -1,5 +1,6 @@
 import type { Product } from '../types/commerce';
 import { makeCanvasVariants } from './canvasOptions';
+import { createStoreDesigns } from './storeDesigns';
 
 function buildArtworkMedia(slug: string) {
   return {
@@ -15,7 +16,8 @@ const STRETCHED_CANVAS_SPEC =
   '380 GSM Gallery-Wrapped Stretched Canvas · Design Wrapped Around Sleek 0.75" Solid Pinewood Sides · Ready to Hang';
 
 /**
- * Shared source-of-truth catalog of BagaBay's 18 primary gallery-wrapped stretched canvases.
+ * Shared source-of-truth catalog of BagaBay's gallery-wrapped stretched canvases: the 18 the shop opened with, and the
+ * Store Design Collection (storeDesigns.ts) after them.
  * - imageUrl: pure edge-to-edge design artwork only (zero background) for the storefront grid.
  * - studioAngleUrl: crisp white-studio angled view showing full stretched canvas & sleek slim edges.
  * - studioCloseupUrl: crisp white-studio corner macro highlighting the slim gallery-wrapped edge.
@@ -384,6 +386,7 @@ export function createInitialProducts(): Product[] {
       canvasFamily: 'portrait',
       variants: makeCanvasVariants('portrait'),
     },
+    ...createStoreDesigns(STRETCHED_CANVAS_SPEC),
   ];
 }
 

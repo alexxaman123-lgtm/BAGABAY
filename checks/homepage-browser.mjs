@@ -11,6 +11,8 @@ const noOverflow = page => page.evaluate(() => document.documentElement.scrollWi
 const path = page => new URL(page.url()).pathname;
 const bag = page => page.getByRole('dialog', { name: 'Shopping cart and checkout' });
 const lens = await browser.newPage();
+/** Active products in src/catalog/products.ts. */
+const ON_SALE = 56;
 /** Whether two screenshots look the same. Graphics chips round the odd pixel by one step, which nobody can see. */
 const same = (a, b) => lens.evaluate(async shots => {
   const [x, y] = await Promise.all(shots.map(async shot => { const image = new Image(); image.src = 'data:image/png;base64,' + shot; await image.decode(); const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }), ink = canvas.getContext('2d', { willReadFrequently: true }); ink.drawImage(image, 0, 0); return ink.getImageData(0, 0, image.width, image.height).data; }));
@@ -242,7 +244,7 @@ async function checkShopPage(page) {
   await page.goto(base + '/shop');
   const cards = page.locator('.art-card');
   await cards.first().waitFor();
-  assert.equal(await cards.count(), 18);
+  assert.equal(await cards.count(), ON_SALE);
   // Every row: one centre line for the artworks, one baseline for the names.
   const rows = await cards.evaluateAll(list => { const rows = {}; for (const card of list) { const c = card.getBoundingClientRect(), a = card.querySelector('.wc').getBoundingClientRect(), n = card.querySelector('h3').getBoundingClientRect(); (rows[Math.round(c.top)] ??= []).push([a.top + a.height / 2, n.top, a.left + a.width / 2 - c.left - c.width / 2]); } return Object.values(rows); });
   for (const row of rows) for (const [centre, name, off] of row) assert.ok(Math.abs(centre - row[0][0]) < 2 && Math.abs(name - row[0][1]) < 1 && Math.abs(off) < 2, 'aligned: ' + JSON.stringify(row));
@@ -266,7 +268,7 @@ async function checkShopPage(page) {
 
 /** Collections, journal, policies and the empty wall: no sideways scroll, no broken images, links that stay in the app. */
 async function checkPages(page) {
-  for (const address of ['/collections/god-paintings', '/collections/seven-horses-paintings', '/journal', '/journal/choosing-the-right-canvas-size', '/privacy-policy', '/terms-and-conditions', '/shipping-policy', '/refund-policy', '/contact-us', '/about-us', '/faq', '/nothing-here']) {
+  for (const address of ['/collections/god-paintings', '/collections/seven-horses-paintings', '/collections/mandala-wall-art', '/collections/animal-and-bird-paintings', '/journal', '/journal/choosing-the-right-canvas-size', '/privacy-policy', '/terms-and-conditions', '/shipping-policy', '/refund-policy', '/contact-us', '/about-us', '/faq', '/nothing-here']) {
     await page.goto(base + address);
     await page.locator('.storefront-shell h1').waitFor();
     await page.waitForTimeout(350);
@@ -289,12 +291,15 @@ async function checkPages(page) {
 
 /** Every product, size and finish: the price on the page is the price in the cart. */
 async function checkPrices() {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
-  await page.goto(base + '/shop');
-  const links = await page.locator('.art-card-frame').evaluateAll(list => [...new Set(list.map(a => a.getAttribute('href')))]);
-  assert.equal(links.length, 18);
+  const open = () => browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+  const shop = await open();
+  await shop.goto(base + '/shop');
+  const links = await shop.locator('.art-card-frame').evaluateAll(list => [...new Set(list.map(a => a.getAttribute('href')))]);
+  assert.equal(links.length, ON_SALE);
+  await shop.close();
   let checked = 0;
-  for (const link of links) {
+  // A page has its own session storage and so its own cart: four can be filled side by side.
+  await Promise.all(Array.from({ length: 4 }, async () => { const page = await open(); for (let link; (link = links.shift());) {
     await page.goto(base + link);
     await page.locator('.gp h1').waitFor();
     const title = await page.locator('.gp h1').textContent();
@@ -321,8 +326,7 @@ async function checkPrices() {
       await bag(page).waitFor({ state: 'detached' });
       checked++;
     }
-  }
-  await page.close();
+  } await page.close(); }));
   return checked;
 }
 

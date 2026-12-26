@@ -54,7 +54,7 @@ const STAGES = [{ width: 390, height: 520 }, { width: 375, height: 480 }, { widt
 const ROOMS = ['God Artworks', 'Astrological Artworks'].flatMap(c => slidesFor(c)).filter((s): s is Room => s.kind === 'room');
 
 test('each gallery is six slides: rooms around one turning canvas and one close-up, starting in a room', () => {
-  for (const category of ['God Artworks', 'Religious Artworks', 'Astrological Artworks']) {
+  for (const category of ['God Artworks', 'Religious Artworks', 'Astrological Artworks', 'Nature Artworks', 'Modern Artworks', 'Love Artworks']) {
     const slides = slidesFor(category);
     assert.equal(slides.length, 6);
     assert.equal(new Set(slides.map(s => s.id)).size, 6);

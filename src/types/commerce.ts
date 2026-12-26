@@ -8,7 +8,10 @@ export type PrintSizeKey = '8x12' | '16x20' | CanvasSize | `${CanvasSize}-${Excl
 export type ZodiacCategory =
   | 'Astrological Artworks'
   | 'Religious Artworks'
-  | 'God Artworks';
+  | 'God Artworks'
+  | 'Nature Artworks'
+  | 'Modern Artworks'
+  | 'Love Artworks';
 
 export type FulfillmentProvider = 'qikink' | 'supplier';
 

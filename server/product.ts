@@ -8,6 +8,9 @@ const VALID_CATEGORIES: ZodiacCategory[] = [
   'Astrological Artworks',
   'Religious Artworks',
   'God Artworks',
+  'Nature Artworks',
+  'Modern Artworks',
+  'Love Artworks',
 ];
 
 function slugify(text: string): string {

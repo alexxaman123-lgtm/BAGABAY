@@ -64,6 +64,8 @@ const RAILS: { key: string; title: string; all: string; match: (p: Product) => b
   { key: 'gods', title: 'Gods', all: 'All gods', match: (p) => p.category === 'God Artworks' },
   { key: 'divine', title: 'Divine art', all: 'All divine art', match: (p) => p.category === 'Religious Artworks' },
   { key: 'zodiac', title: 'Zodiac', all: 'All zodiac', match: (p) => p.category === 'Astrological Artworks' },
+  { key: 'nature', title: 'Nature', all: 'All nature', match: (p) => p.category === 'Nature Artworks' },
+  { key: 'modern', title: 'Modern art', all: 'All modern art', match: (p) => p.category === 'Modern Artworks' },
 ];
 
 const HEADER_LINKS = [{ label: 'Shop all', path: '/shop' }, ...RAILS.slice(1).map(rail => ({ label: rail.title, path: `/shop?c=${rail.key}` })), { label: 'Journal', path: JOURNAL.path }];

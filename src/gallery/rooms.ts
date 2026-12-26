@@ -26,8 +26,9 @@ const GARDEN = room('garden', 'Garden room', 'a garden room with a spotlit wall 
 const TURN: View = { kind: 'turn', id: 'turn', label: 'Every side' };
 const DETAIL: View = { kind: 'detail', id: 'detail', label: 'Texture and edge' };
 
-/** Devotional work hangs in warm, Indian-leaning rooms; Zodiac and Vastu work in contemporary ones. */
-export const slidesFor = (category: string): Slide[] => category === 'Astrological Artworks'
+/** Devotional work hangs in warm, Indian-leaning rooms; Zodiac, Vastu, nature and modern work in contemporary ones. */
+const CONTEMPORARY = ['Astrological Artworks', 'Nature Artworks', 'Modern Artworks'];
+export const slidesFor = (category: string): Slide[] => CONTEMPORARY.includes(category)
   ? [SLATE, OAK, TURN, CONSOLE, DETAIL, GARDEN]
   : [LINEN, OAK, TURN, STILLNESS, DETAIL, COURTYARD];
 

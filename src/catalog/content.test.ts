@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { COLLECTIONS, collectionPath, publishedCollections, worksIn } from '../data/collections';
+import { COLLECTIONS, collectionPath, collectionsWith, publishedCollections, worksIn } from '../data/collections';
 import { ARTICLES, articlePath, findArticle, JOURNAL } from '../data/journal';
 import { ARTICLE_TEXT, type Block } from '../data/journalArticles';
 import { resolveInfoPageFromPath } from '../data/legalPages';
@@ -57,6 +57,12 @@ test('collections hold real products and appear only while they have at least th
   const few = PRODUCTS.filter(p => !COLLECTIONS.find(c => c.slug === 'seven-horses-paintings')!.works.includes(p.slug));
   assert.ok(!publishedCollections(few).some(c => c.slug === 'seven-horses-paintings'));
   assert.equal(pageSeo('/collections/seven-horses-paintings', few).notFound, true);
+});
+
+test('every artwork hangs in at least one collection, and each collection is shown by a work of its own', () => {
+  for (const p of PRODUCTS) assert.ok(collectionsWith(p).length, p.slug + ' is in no collection');
+  for (const c of COLLECTIONS) assert.ok(c.works.includes(c.cover), c.slug);
+  unique(COLLECTIONS.map(c => c.cover), 'collection cover');
 });
 
 test('twelve articles are complete, with covers, sources and links that lead somewhere', () => {

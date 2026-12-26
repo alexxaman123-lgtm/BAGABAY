@@ -1,0 +1,12 @@
+/* The collections at the head of the shop. Wide screens show all of them in one line; smaller ones scroll the row sideways. */
+.col-index { margin: 0 0 40px; }
+.col-index h2 { margin: 0 0 18px; color: var(--g-ink); font: 600 26px/1.15 var(--font-display); letter-spacing: -.01em; }
+.col-index ul { display: flex; gap: 16px; margin: 0; padding: 2px 2px 14px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--g-edge) transparent; }
+.col-index li { flex: 0 0 112px; min-width: 0; scroll-snap-align: start; }
+.col-index a { display: block; color: var(--g-ink); text-decoration: none; }
+.col-index img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 2px; box-shadow: 0 1px 2px rgb(44 29 16 / .3), 0 9px 16px -9px rgb(44 29 16 / .5); }
+.col-index strong { display: block; margin-top: 12px; font: 500 14px/1.3 var(--font-sans); text-wrap: balance; }
+.col-index a:hover strong { text-decoration: underline; text-decoration-color: var(--g-edge); text-underline-offset: 4px; }
+.col-index span { display: block; margin-top: 3px; font: 400 13px/1.4 var(--font-sans); opacity: .78; }
+.storefront-shell .col-index a:focus-visible { outline: 2px solid var(--g-ink); outline-offset: 3px; }
+@media (min-width: 1200px) { .col-index ul { gap: clamp(10px, 1.2vw, 18px); overflow: visible; padding-bottom: 0; } .col-index li { flex: 1 1 0; } }

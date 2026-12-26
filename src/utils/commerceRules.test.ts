@@ -222,9 +222,9 @@ test('aggregateCustomersFromOrders combines repeat customer spend', () => {
   assert.equal(customers[0].totalSpentInr, 3397);
 });
 
-test('bundled INITIAL_PRODUCTS catalog ships all 18 active canvases with pure designs plus 4 sleek stretched-canvas mockups each', () => {
-  assert.equal(INITIAL_PRODUCTS.length, 18);
-  assert.equal(INITIAL_PRODUCTS.filter((p) => p.status === 'active').length, 18);
+test('bundled INITIAL_PRODUCTS catalog ships all 56 active canvases with pure designs plus 4 sleek stretched-canvas mockups each', () => {
+  assert.equal(INITIAL_PRODUCTS.length, 56);
+  assert.equal(INITIAL_PRODUCTS.filter((p) => p.status === 'active').length, 56);
   assert.equal(INITIAL_PRODUCTS.filter((p) => p.isFeatured).length, 8);
   const publicDir = path.resolve(process.cwd(), 'public');
   for (const product of INITIAL_PRODUCTS) {

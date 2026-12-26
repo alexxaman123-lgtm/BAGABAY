@@ -22,6 +22,9 @@ const CATEGORIES: ZodiacCategory[] = [
   'Astrological Artworks',
   'Religious Artworks',
   'God Artworks',
+  'Nature Artworks',
+  'Modern Artworks',
+  'Love Artworks',
 ];
 
 const STUDIO_SLOT_PRESETS = [

@@ -224,7 +224,7 @@ export function loadStore(): StoreDatabase {
       if (parsed && Array.isArray(parsed.products) && Array.isArray(parsed.orders)) {
         parsed.qikinkEnv = 'live';
         // Auto-migrate legacy placeholder catalog to the 18 primary stretched canvases
-        const validCats = new Set(['Astrological Artworks', 'Religious Artworks', 'God Artworks']);
+        const validCats = new Set(['Astrological Artworks', 'Religious Artworks', 'God Artworks', 'Nature Artworks', 'Modern Artworks', 'Love Artworks']);
         const hasLegacyCatalog =
           parsed.products.some((p) => !validCats.has(p.category)) ||
           parsed.products.some(

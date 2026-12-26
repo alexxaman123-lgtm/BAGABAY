@@ -113,7 +113,8 @@ export async function storeAdmin(request: Request, path: string, db: Database, a
       const next: Product = { ...p, updatedAt: new Date().toISOString() };
       if (changes.status === 'active' || changes.status === 'draft' || changes.status === 'archived') next.status = changes.status;
       for (const flag of ['isBestSeller', 'isFeatured', 'isHotSelling'] as const) if (typeof changes[flag] === 'boolean') next[flag] = changes[flag] as boolean;
-      if (changes.category === 'God Artworks' || changes.category === 'Religious Artworks' || changes.category === 'Astrological Artworks') next.category = changes.category;
+      const shelf = (['God Artworks', 'Religious Artworks', 'Astrological Artworks', 'Nature Artworks', 'Modern Artworks', 'Love Artworks'] as const).find(name => name === changes.category);
+      if (shelf) next.category = shelf;
       if (typeof changes.inStock === 'boolean') next.variants = Object.fromEntries(Object.entries(p.variants).map(([k, v]) => [k, { ...v, inStock: changes.inStock as boolean && (v.fulfillmentProvider === 'supplier' || Boolean(v.qikinkSku)) }]));
       const before = await overrideOf(db, p.id);
       statements.push(putOverride(db, p.id, next), productLog(db, actor, p.id, 'Bulk change to ' + p.title, before, next));

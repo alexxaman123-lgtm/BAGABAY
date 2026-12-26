@@ -1,4 +1,5 @@
 import type { Product } from '../types/commerce';
+import { STORE_EDITORIAL } from './storeDesigns';
 
 /**
  * How each catalogue design is presented: the short name on cards and pages, and the descriptive title, summary and
@@ -136,6 +137,7 @@ const EDITORIAL: Record<string, Editorial> = {
     seoDescription: 'Two faces sharing one outline in ochre, cream, black and blue. A modern cubist canvas for studios, hallways and mid-century rooms.',
     alt: 'Two overlapping faces in cubist planes of ochre, cream, black and blue',
   },
+  ...STORE_EDITORIAL,
 };
 
 type Named = Pick<Product, 'slug' | 'title'>;

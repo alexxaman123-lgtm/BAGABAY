@@ -19,6 +19,9 @@ const CATEGORIES: Array<'All' | ProductCategory> = [
   'Astrological Artworks',
   'Religious Artworks',
   'God Artworks',
+  'Nature Artworks',
+  'Modern Artworks',
+  'Love Artworks',
 ];
 
 export function ShopCatalogModal({
