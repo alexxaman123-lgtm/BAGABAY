@@ -427,6 +427,53 @@ async function checkFrames() {
   return 'frames: black, gold and white, with a gap round the floater';
 }
 
+/** The film in the middle of the home page: fetched only when someone comes near, runs only while it can be seen, and leads to the canvas it shows. */
+async function checkVillaFilm() {
+  const watch = async (options, prepare) => {
+    const context = await browser.newContext(options), page = await context.newPage(), asked = [], errors = [];
+    page.on('request', request => { const name = /\/assets\/film\/(.+)\.mp4$/.exec(request.url())?.[1]; if (name) asked.push(name); });
+    page.on('pageerror', error => errors.push(error.message));
+    await prepare?.(page);
+    await page.goto(base + '/?intro=0'); await page.locator('.vf').waitFor({ state: 'attached' });
+    const film = page.locator('.vf video');
+    return { page, asked, errors, state: name => page.locator(`.vf[data-film-state="${name}"]`).waitFor({ timeout: 15000 }), time: () => film.evaluate(v => v.currentTime), picture: () => page.locator('.vf picture img').evaluate(i => i.currentSrc.split('/').pop()) };
+  };
+  await Promise.all([[1440, 900, 'wide'], [390, 844, 'tall']].map(async ([width, height, shape]) => {
+    const { page, asked, errors, state, time, picture } = await watch({ viewport: { width, height } });
+    await page.waitForTimeout(6000); // past the quiet moment in which the page prepares its 3D view
+    assert.deepEqual(asked, [], 'nothing of the film is fetched at the top of the page');
+    await show(page, '.vf-window'); await state('running');
+    assert.match(asked[0], new RegExp('^villa-\\d+-' + shape + '(-av1)?$')); assert.match(await picture(), new RegExp('^villa-\\d+-' + shape + '-first\\.'));
+    assert.ok(await page.locator('.vf video').evaluate(v => v.muted && v.loop && v.playsInline), 'silent, in its place, again and again');
+    let at = await time(); await page.waitForTimeout(700); assert.ok(await time() > at + .2, 'it runs');
+    await page.getByRole('button', { name: 'Pause the film' }).click(); await state('resting');
+    at = await time(); await page.waitForTimeout(400); assert.equal(await time(), at, 'the button holds it');
+    await page.getByRole('button', { name: 'Play the film' }).click(); await state('running');
+    // A tap on the film opens the canvas in it. The film waits behind it and goes on afterwards, in the same place.
+    await show(page, '.vf-window'); const y = await page.evaluate(() => scrollY), box = await page.locator('.vf-window').boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.locator('.gp[data-arriving]').waitFor({ timeout: 5000 }); // the painting flies out of the film
+    await page.locator('.gp[data-over] h1').waitFor(); assert.equal(await page.locator('.gp h1').textContent(), await page.locator('.vf h2').textContent()); await state('resting');
+    await page.waitForFunction(() => !document.querySelector('.gp[data-arriving]')); await page.keyboard.press('Escape'); await page.locator('.gp').waitFor({ state: 'detached', timeout: 6000 });
+    assert.ok(Math.abs(await page.evaluate(() => scrollY) - y) < 2); await state('running');
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await state('resting');
+    assert.ok(await noOverflow(page)); assert.deepEqual(errors, []); await page.context().close();
+  }).concat([
+    (async () => { // Less motion: a still picture of the room, and the film only for those who start it.
+      const { page, asked, state, picture } = await watch({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+      await show(page, '.vf-window'); await page.waitForTimeout(1500);
+      assert.deepEqual(asked, []); assert.match(await picture(), /^villa-\d+-tall-room\./); await state('waiting');
+      await page.getByRole('button', { name: 'Play the film' }).click(); await state('running'); await page.context().close();
+    })(),
+    (async () => { // Without the film its first picture stays, without a button that does nothing.
+      const { page, state } = await watch({ viewport: { width: 1280, height: 800 } }, page => page.route('**/assets/film/*.mp4', route => route.fulfill({ status: 404, body: '' })));
+      await show(page, '.vf-window'); await state('broken');
+      assert.equal(await page.locator('.vf-label button').count(), 0); assert.ok(await page.locator('.vf picture img').evaluate(i => i.naturalWidth > 0 && getComputedStyle(document.querySelector('.vf video')).opacity === '0')); await page.context().close();
+    })(),
+  ]));
+  return 'the film: fetched when near, runs while seen, opens its canvas, stays a picture for less motion';
+}
+
 async function checkTracking(width) {
   const page = await browser.newPage({ viewport: { width, height: 700 }, reducedMotion: 'reduce' });
   const number = 'BB2612100001';
@@ -610,4 +657,5 @@ try {
 
   console.log('PASS ' + await checkPrices() + ' product options matched in the cart');
   console.log('PASS ' + await checkFrames());
+  console.log('PASS ' + await checkVillaFilm());
 } finally { await browser.close(); }

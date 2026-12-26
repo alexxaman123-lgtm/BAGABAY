@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { useSite } from '../data/siteClient';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -25,6 +25,7 @@ import { collectionPath, publishedCollections } from '../data/collections';
 import { JOURNAL } from '../data/journal';
 import type { ShopActions } from './ContentPages';
 import { ParallaxRoom } from './ParallaxRoom';
+import { VillaFilm } from './VillaFilm';
 import { loadEngine, type StageHandle } from '../gallery/ProductStage';
 import { takeOrigin, trackArtworkClicks, type CanvasOrigin } from '../gallery/origin';
 import { SiteHeader } from './SiteHeader';
@@ -513,7 +514,10 @@ function StorefrontInner({ products, loading, page, shopKey, productSlug, onNavi
 
         {site.home.showRails && <div id="collections">
           {RAILS.slice(1).map((rail) => (
-            <GalleryWall key={rail.key} id={rail.key} title={railTitle(rail.key, rail.title)} products={activeProducts.filter(rail.match)} featuredElsewhere={hungElsewhere} onOpen={openProduct} onViewAll={() => onNavigateShop(rail.key)} />
+            <Fragment key={rail.key}>
+              {rail.key === 'nature' && <VillaFilm products={activeProducts} onOpen={openProduct} paused={Boolean(held)} />}
+              <GalleryWall id={rail.key} title={railTitle(rail.key, rail.title)} products={activeProducts.filter(rail.match)} featuredElsewhere={hungElsewhere} onOpen={openProduct} onViewAll={() => onNavigateShop(rail.key)} />
+            </Fragment>
           ))}
         </div>}
 

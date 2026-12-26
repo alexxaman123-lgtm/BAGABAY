@@ -1,0 +1,9 @@
+# The film in the middle of the home page
+
+Between Zodiac and Nature: a drone comes in low over the garden of a villa, through the open arch, to *Kamdhenu Vatsalya* (36 x 36, white box frame) on the wall, then close-ups, the room and the curtain. Silent, 32 seconds, without an end. The owner asked for it on 27 December 2026 and had the first 3 seconds taken off, because the drone came from too high up.
+
+- **Files.** `tools/build_film.sh` makes everything in `public/assets/film` from the lossless pieces of the finished film (they are on the owner's PC, `D:\BagaBay-work\whiteroom`). Wide for computers, the middle of the picture (4:5) for upright phones, each as AV1 and as H.264, and still pictures. **A changed film needs a new number** (`V` in the tool, `FILM` in `src/components/villaMotion.ts`), because browsers keep the files for a year.
+- **On the page.** `src/components/VillaFilm.tsx`. Nothing is fetched until someone comes near. It starts when 40% of it is in view, stops when it has left the screen or a product lies over it, and has a button to hold it. Less motion or a data saver: a still picture of the room, and the film only for those who start it. AV1 only where a chip plays it, otherwise H.264. If the film does not load, its first picture stays.
+- **The painting flies out of the film.** `villaPath.ts` knows where it hangs in every picture (`tools/film_path.py` reads it off the camera of the render). An unseen canvas is kept in that place, and the shop's own flight from page to product does the rest, there and back.
+- **On the server.** `worker/film.ts` sends the film in parts. iPhones do not play a video otherwise, and Cloudflare's file server only sends whole files.
+- **Checks.** `worker/film.test.mjs`, `src/components/villaMotion.test.ts` and `checkVillaFilm` in `checks/homepage-browser.mjs`.

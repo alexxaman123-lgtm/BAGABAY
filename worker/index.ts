@@ -2,6 +2,7 @@ import { syncTracking, trackingAction, withStage } from './tracking';
 import { ApiError, json, readBody } from './http';
 import { htmlRedirectTarget, isAssetPath, secureRedirectTarget } from './canonical';
 import { isWishPath, wishPage } from './wish';
+import { film, isFilm } from './film';
 import { renderSeoHtml } from './seo';
 import { buildLlmsTxt, buildSitemap, pageSeo, SITE_URL } from '../src/utils/seo';
 import { quote } from './checkout';
@@ -419,6 +420,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       }
       if (path.startsWith('//') || /\/(?:\.|%2e)(?!well-known\/)/i.test(path)) return notFoundResponse(request.method);
       if (isWishPath(path)) return await wishPage(request, url, env.ASSETS) ?? notFoundResponse(request.method);
+      if (isFilm(path)) return await film(request, env.ASSETS) ?? notFoundResponse(request.method);
       if (kind === 'image' || artwork) {
         const direct = imageNavigation(request);
         if (offsiteImage(request, url) || (direct && !await canReadAdminAsset(request, env))) {

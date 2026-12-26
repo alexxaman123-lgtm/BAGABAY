@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "node --import ./checks/resolve-typescript.mjs --test worker/operations.test.mjs worker/seo.test.mjs worker/canonical.test.mjs worker/wish.test.mjs worker/payments.test.mjs src/data/legalPages.test.ts src/utils/commerceRules.test.ts server/security.test.ts server/product.test.ts server/qikink.test.ts src/components/bestsellerCylinder.test.ts src/gallery/gallery.test.ts src/catalog/content.test.ts src/utils/delivery.test.ts src/admin/stats.test.ts worker/dashboard.test.mjs src/catalog/pricing.test.ts worker/store.test.mjs src/admin/csv.test.ts"
+    "test": "node --import ./checks/resolve-typescript.mjs --test worker/operations.test.mjs worker/seo.test.mjs worker/canonical.test.mjs worker/wish.test.mjs worker/film.test.mjs worker/payments.test.mjs src/data/legalPages.test.ts src/utils/commerceRules.test.ts server/security.test.ts server/product.test.ts server/qikink.test.ts src/components/bestsellerCylinder.test.ts src/components/villaMotion.test.ts src/gallery/gallery.test.ts src/catalog/content.test.ts src/utils/delivery.test.ts src/admin/stats.test.ts worker/dashboard.test.mjs src/catalog/pricing.test.ts worker/store.test.mjs src/admin/csv.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
