@@ -12,6 +12,8 @@ interface Design {
   /** Name on cards and pages: at most four words and 28 characters. */
   name: string; path: string; subject: string; subtitle: string;
   text: string; seoTitle: string; seoDescription: string; alt: string; vastu?: string;
+  /** A free-to-use picture the owner has cleared, not a design of the studio. */
+  freeToUse?: true;
 }
 
 const CANVAS = [
@@ -356,6 +358,24 @@ const DESIGNS: Design[] = [
     alt: 'Illustration of an Indian couple in a saree and kurta smiling at each other under a pink blossom tree',
   },
 
+
+  // Free-to-use pictures, cleared by the owner. New entries go to the end: the closing sentence and the date follow the order.
+  {
+    key: 'king-and-knight-chess', page: '34', family: 'portrait', category: 'Modern Artworks', freeToUse: true,
+    name: 'King and Knight', path: 'chess-board-canvas-wall-art', subject: 'Chess', subtitle: 'Mid-Game in Black and Ivory',
+    text: 'A chess game caught in the middle, photographed at an angle so the board runs off every edge. The ivory king stands beside a black knight, sharp in the centre, while other pieces soften in front and behind. Black, white and ivory only, which suits a study, an office or a games room.',
+    seoTitle: 'Chess Board Canvas Wall Art, Black & Ivory | Baga Bay',
+    seoDescription: 'An ivory king and a black knight face off mid-game, seen close and at an angle. A graphic chess canvas for studies, offices and games rooms.',
+    alt: 'A chess board seen at an angle, an ivory king beside a black knight with other pieces around them',
+  },
+  {
+    key: 'pagoda-in-spring', page: '38', family: 'portrait', category: 'Nature Artworks', freeToUse: true,
+    name: 'Pagoda in Spring', path: 'japanese-pagoda-canvas-wall-art', subject: 'Japanese Landscape', subtitle: 'Five Roofs, One Cedar, Blossom',
+    text: 'A five-storey pagoda rises behind a tall cedar, its red beams and grey roofs drawn in clean outlines. Cherry blossom leans in from the right, yellow flowers cover the slope below, and the sky is a flat, soft green. It follows the manner of Japanese woodblock prints, with few colours and no hard shadows. It suits a study, a hallway or a calm bedroom.',
+    seoTitle: 'Japanese Pagoda Canvas Wall Art | Baga Bay',
+    seoDescription: 'A five-storey pagoda behind a tall cedar, with cherry blossom and yellow flowers, in woodblock style. A calm Japanese canvas for studies and hallways.',
+    alt: 'A red five-storey Japanese pagoda behind a tall cedar with cherry blossom and yellow flowers, in woodblock print style',
+  },
 ];
 
 const slugOf = (design: Design) => design.key + '-canvas';
@@ -383,7 +403,7 @@ export function createStoreDesigns(paperSpec: string): Product[] {
       studioCloseupUrl: `/assets/mockups/${slug}-closeup.webp`,
       roomMockupUrl: `/assets/mockups/${slug}-room1.webp`,
       roomMockup2Url: `/assets/mockups/${slug}-room2.webp`,
-      isInHouseExclusive: true,
+      isInHouseExclusive: !design.freeToUse,
       isFeatured: false,
       isBestSeller: false,
       isHotSelling: false,

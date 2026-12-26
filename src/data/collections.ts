@@ -45,7 +45,7 @@ export const COLLECTIONS: Collection[] = [
     seoTitle: 'Spiritual Wall Art on Canvas, Buddha to Kashi | Baga Bay',
     seoDescription: 'Buddha, Kashi, lotus rivers and meditation in ink. Spiritual wall art on canvas for prayer corners, bedrooms and yoga rooms across India.',
     intro: 'Quieter pieces for rooms where you sit still: a marble Buddha, the ghats of Varanasi at first light, one lotus on a quiet river, a figure in meditation.',
-    works: ['serene-marble-buddha-mandala-canvas', 'sacred-kashi-ghats-sunrise-canvas', 'sacred-lotus-river-yantra-rays-canvas', 'kundalini-awakening-ink-meditation-canvas', 'neem-karoli-baba-kainchi-dham-canvas', 'mahadev-dhyana-stretched-canvas', 'buddha-radiant-colour-canvas', 'meditation-colour-flow-canvas', 'golden-om-lotus-canvas', 'hanuman-meditation-mandala-canvas'],
+    works: ['serene-marble-buddha-mandala-canvas', 'sacred-kashi-ghats-sunrise-canvas', 'sacred-lotus-river-yantra-rays-canvas', 'kundalini-awakening-ink-meditation-canvas', 'neem-karoli-baba-kainchi-dham-canvas', 'mahadev-dhyana-stretched-canvas', 'buddha-radiant-colour-canvas', 'meditation-colour-flow-canvas', 'golden-om-lotus-canvas', 'hanuman-meditation-mandala-canvas', 'pagoda-in-spring-canvas'],
     cover: 'serene-marble-buddha-mandala-canvas',
     sections: [
       { heading: 'For a meditation corner', paragraphs: [
@@ -170,11 +170,11 @@ export const COLLECTIONS: Collection[] = [
     seoTitle: 'Modern and Abstract Canvas Wall Art | Baga Bay',
     seoDescription: 'Ink portraits, teal and ochre geometry, marbled blue and a little pop art. Modern canvas wall art for apartments, studios and offices across India.',
     intro: 'Pieces without a deity or a tradition behind them. Some are nearly black and white, some are loud on purpose.',
-    works: ['abstract-essence-ink-canvas', 'modern-geometry-teal-ochre-canvas', 'crescent-blue-ink-canvas', 'dual-reflections-cubist-portrait-canvas', 'cosmic-balance-galaxy-canvas', 'stay-positive-spectrum-canvas', 'curious-goose-pop-art-canvas', 'crimson-giraffe-turquoise-canvas'],
+    works: ['abstract-essence-ink-canvas', 'modern-geometry-teal-ochre-canvas', 'crescent-blue-ink-canvas', 'dual-reflections-cubist-portrait-canvas', 'cosmic-balance-galaxy-canvas', 'stay-positive-spectrum-canvas', 'curious-goose-pop-art-canvas', 'crimson-giraffe-turquoise-canvas', 'king-and-knight-chess-canvas'],
     cover: 'modern-geometry-teal-ochre-canvas',
     sections: [
       { heading: 'Start with how much colour you want', paragraphs: [
-        'Abstract Essence and Cosmic Balance use black on cream and go with almost any furniture. Modern Geometry brings teal and ochre together, so a cushion or a chair in either colour is enough to tie it to the room. Crescent in Blue Ink is one strong colour from edge to edge.',
+        'Abstract Essence, Cosmic Balance and King and Knight stay with black, white and cream and go with almost any furniture. Modern Geometry brings teal and ochre together, so a cushion or a chair in either colour is enough to tie it to the room. Crescent in Blue Ink is one strong colour from edge to edge.',
         'Stay Positive Spectrum, The Curious Goose and Crimson Giraffe Reverie are the bright ones. Give each a plain wall and let it be the only bold thing on it.'] },
       { heading: 'Where modern pieces work best', paragraphs: [
         'All of these are upright canvases. They suit the wall between two windows, a desk corner, a stairwell or the end of a hallway. Two of them side by side, in the same size and with a hand’s width between them, can fill the wall above a sofa.'] },

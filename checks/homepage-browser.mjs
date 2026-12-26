@@ -12,7 +12,7 @@ const path = page => new URL(page.url()).pathname;
 const bag = page => page.getByRole('dialog', { name: 'Shopping cart and checkout' });
 const lens = await browser.newPage();
 /** Active products in src/catalog/products.ts. */
-const ON_SALE = 56;
+const ON_SALE = 58;
 /** Whether two screenshots look the same. Graphics chips round the odd pixel by one step, which nobody can see. */
 const same = (a, b) => lens.evaluate(async shots => {
   const [x, y] = await Promise.all(shots.map(async shot => { const image = new Image(); image.src = 'data:image/png;base64,' + shot; await image.decode(); const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }), ink = canvas.getContext('2d', { willReadFrequently: true }); ink.drawImage(image, 0, 0); return ink.getImageData(0, 0, image.width, image.height).data; }));
