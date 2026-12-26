@@ -1,0 +1,17 @@
+This website was made from scratch. It uses three things made by others. Thank you.
+
+==================== The body (figure.bin) ====================
+Vishnu began as the realistic male and female bodies of the "Human Base Meshes" bundle by Blender Studio:
+https://www.blender.org/download/demo-files/
+License: CC0 1.0 Universal (public domain): https://creativecommons.org/publicdomain/zero/1.0/
+The face, the pose, the four arms, crown, jewellery and engraving, hair, garland, veil, disc, conch, mace, lotus, Shesha and the chariot were made for this website.
+
+==================== The letters (letters.png, mantra.png) ====================
+Drawn with two fonts, both under the SIL Open Font License 1.1 (https://openfontlicense.org):
+Tiro Devanagari Sanskrit, Copyright 2020 The Indigo Project Authors (https://github.com/TiroTypeworks/Indigo)
+Yatra One, Copyright 2014 The Yatra Project Authors
+The fonts themselves are not part of this website, only pictures of a few letters.
+
+==================== His voice (tathastu.mp3) ====================
+The word was spoken by the voice model Kokoro 82M by hexgrad, License: Apache 2.0 (https://huggingface.co/hexgrad/Kokoro-82M).
+Hall, swell, deep tone and bells were calculated for this website.

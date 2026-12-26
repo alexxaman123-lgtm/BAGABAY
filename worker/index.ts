@@ -1,6 +1,7 @@
 import { syncTracking, trackingAction, withStage } from './tracking';
 import { ApiError, json, readBody } from './http';
 import { htmlRedirectTarget, isAssetPath, secureRedirectTarget } from './canonical';
+import { isWishPath, wishPage } from './wish';
 import { renderSeoHtml } from './seo';
 import { buildLlmsTxt, buildSitemap, pageSeo, SITE_URL } from '../src/utils/seo';
 import { quote } from './checkout';
@@ -417,6 +418,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
         return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
       }
       if (path.startsWith('//') || /\/(?:\.|%2e)(?!well-known\/)/i.test(path)) return notFoundResponse(request.method);
+      if (isWishPath(path)) return await wishPage(request, url, env.ASSETS) ?? notFoundResponse(request.method);
       if (kind === 'image' || artwork) {
         const direct = imageNavigation(request);
         if (offsiteImage(request, url) || (direct && !await canReadAdminAsset(request, env))) {
