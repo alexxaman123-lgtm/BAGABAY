@@ -190,6 +190,6 @@ export function notificationStatement(db: Database, notification: AdminNotificat
     .bind(notification.id, notification.createdAt, JSON.stringify(notification));
 }
 
-export function readOrder(row: StoredOrder): Order {
+export function readOrder(row: Pick<StoredOrder, 'payload' | 'is_test'>): Order {
   return { ...JSON.parse(row.payload) as Order, isTest: row.is_test === 1 };
 }

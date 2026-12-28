@@ -21,6 +21,6 @@ export interface Desk {
   editProduct: (product: Product | null) => void;
   refresh: () => Promise<void>;
   /** A signed-in request. Resolves with the message to show, never throws. */
-  send: <T = unknown>(path: string, method: string, body?: unknown) => Promise<{ ok: boolean; data: T & { error?: string; message?: string } }>;
+  send: <T = unknown>(path: string, method: string, body?: unknown, signal?: AbortSignal) => Promise<{ ok: boolean; data: T & { error?: string; message?: string } }>;
   say: (text: string, ok?: boolean) => void;
 }

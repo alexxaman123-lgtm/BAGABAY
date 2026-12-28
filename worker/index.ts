@@ -9,6 +9,7 @@ import { quote } from './checkout';
 import { codeClash, saveProduct, storeAdmin } from './admin';
 import { dailyBackup, publicOffers, readSite } from './store';
 import { publicCatalog } from '../server/publicData';
+import { dashboardOrder, dashboardReply, deliveryDetails } from '../server/adminDashboard';
 import { canReadAdminAsset, login, logout, sessionActor } from './session';
 import { assetKind, imageNavigation, offsiteImage, protectedAsset } from './assets';
 import { applySiteContent } from '../src/data/applySite';
@@ -118,23 +119,24 @@ function qikinkSummary(env: Env) {
   };
 }
 
-async function dashboard(env: Env): Promise<Response> {
+async function dashboard(env: Env, previous: string | null): Promise<Response> {
   const db = env.DB;
-  const products = await readCatalog(db);
-  const { results } = await db.prepare('SELECT * FROM orders ORDER BY created_at DESC').all<StoredOrder>();
-  const orders = results.map(readOrder);
+  const [products, rows, notifications, open] = await Promise.all([
+    readCatalog(db),
+    db.prepare('SELECT payload, is_test FROM orders ORDER BY created_at DESC, id DESC').all<Pick<StoredOrder, 'payload' | 'is_test'>>(),
+    db.prepare('SELECT payload, is_read, (SELECT COUNT(*) FROM notifications WHERE is_read = 0) AS unread FROM notifications ORDER BY created_at DESC, id DESC LIMIT 30')
+      .all<{ payload: string; is_read: number; unread: number }>(),
+    // Pending checkouts need only the basket and total, never the shopper's address.
+    db.prepare("SELECT id, mode, state, razorpay_order_id, created_at, json_remove(order_payload, '$.shippingAddress') AS order_payload FROM payment_checkouts WHERE state != 'paid' ORDER BY created_at DESC, id DESC LIMIT 200")
+      .all<{ id: string; mode: string; state: string; razorpay_order_id: string | null; created_at: string; order_payload: string }>(),
+  ]);
+  const orders = rows.results.map(row => dashboardOrder(readOrder(row)));
   const customerOrders = orders.filter((order) => !order.isTest);
   const contacts = await customerList(db, customerOrders).catch(() => {
     console.error('Customer profile refresh failed');
     return { customers: [], customerSyncError: true };
   });
-  const notifications = await db.prepare('SELECT payload, is_read FROM notifications ORDER BY created_at DESC LIMIT 30')
-    .all<{ payload: string; is_read: number }>();
-  // Checkouts without a confirmed payment, read-only. Who the shopper was stays out of it: no order exists yet.
-  const open = await db.prepare("SELECT id, mode, state, razorpay_order_id, created_at, order_payload FROM payment_checkouts WHERE state != 'paid' ORDER BY created_at DESC LIMIT 200")
-    .all<{ id: string; mode: string; state: string; razorpay_order_id: string | null; created_at: string; order_payload: string }>();
-  const unread = await db.prepare('SELECT COUNT(*) AS count FROM notifications WHERE is_read = 0').first<{ count: number }>();
-  return json({
+  const reply = dashboardReply({
     metrics: {
       ...commerceMetrics(customerOrders),
       totalOrders: customerOrders.length,
@@ -142,7 +144,7 @@ async function dashboard(env: Env): Promise<Response> {
       syncedCount: orders.filter((o) => o.qikinkSyncState === 'synced_live').length,
       activeProductsCount: products.filter((p) => p.status === 'active').length,
       inHousePercent: products.length ? Math.round(products.filter((p) => p.isInHouseExclusive).length / products.length * 100) : 0,
-      unreadNotifications: unread?.count ?? 0,
+      unreadNotifications: notifications.results[0]?.unread ?? 0,
     },
     products, orders, ...contacts, qikink: qikinkSummary(env),
     paymentsLive: checkoutStatus(env).enabled && checkoutStatus(env).mode === 'live',
@@ -152,7 +154,8 @@ async function dashboard(env: Env): Promise<Response> {
         items: draft.items.map(({ title, size, quantity, imageUrl }) => ({ title, size, quantity, imageUrl })) };
     }),
     notifications: notifications.results.map((row) => ({ ...JSON.parse(row.payload) as AdminNotification, read: Boolean(row.is_read) })),
-  });
+  }, previous);
+  return new Response(reply.body, { status: reply.status, headers: reply.headers });
 }
 
 async function syncLiveOrder(row: StoredOrder, order: Order, env: Env): Promise<Response> {
@@ -267,7 +270,7 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
     return json({ authenticated: Boolean(actor), role: actor?.role ?? null, needsBootstrap: false, envManaged: true });
   }
   if (!actor) throw new ApiError(401, 'Sign in to the BagaBay Admin CRM.');
-  if (method === 'GET' && path === '/api/admin/dashboard') return dashboard(env);
+  if (method === 'GET' && path === '/api/admin/dashboard') return dashboard(env, request.headers.get('If-None-Match'));
   if (path.startsWith('/api/admin/customers/')) return profileApi(request, path, env, actor);
   if (path === '/api/admin/integrations') return integrationApi(request, env, actor);
   const store = await storeAdmin(request, path, db, actor);
@@ -310,12 +313,13 @@ async function handleAdminApi(request: Request, path: string, env: Env): Promise
     return json({ product: saved }, method === 'POST' ? 201 : 200);
   }
 
-  const orderPath = path.match(/^\/api\/admin\/orders\/([a-z0-9-]+)\/(status|qikink-sync|qikink-payload|operations|tracking)$/i);
+  const orderPath = path.match(/^\/api\/admin\/orders\/([a-z0-9-]+)\/(status|qikink-sync|qikink-payload|operations|tracking|delivery)$/i);
   if (orderPath) {
     const [, id, action] = orderPath;
     const row = await db.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first<StoredOrder>();
     if (!row) throw new ApiError(404, 'Order not found.');
     const order = readOrder(row);
+    if (method === 'GET' && action === 'delivery') return json(deliveryDetails(order));
     if (method === 'GET' && action === 'qikink-payload') return json({ env: 'live', payload: buildQikinkOrderPayload(order, 'live') });
     if (method === 'POST' && action === 'qikink-sync') return syncLiveOrder(row, order, env);
     if (method === 'POST' && action === 'tracking') {
@@ -471,6 +475,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
         const nonce = randomBytes(18).toString('base64');
         template = template.replaceAll('<script>', `<script nonce="${nonce}">`);
         headers.set('X-Frame-Options', 'DENY');
+        headers.set('Referrer-Policy', 'same-origin');
+        headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
         headers.set('Content-Security-Policy', `default-src 'self'; script-src 'self' 'nonce-${nonce}'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`);
       }
       const rendered = renderSeoHtml(template, path, products, { site, offers });

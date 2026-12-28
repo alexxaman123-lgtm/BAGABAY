@@ -50,6 +50,7 @@ import {
 } from './server/security';
 
 import { publicCatalog } from './server/publicData';
+import { dashboardOrder, dashboardReply, deliveryDetails } from './server/adminDashboard';
 import { parseProductBody } from './server/product';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -325,7 +326,7 @@ async function startServer(): Promise<void> {
   });
 
   // --- Protected Admin CRM Routes ---
-  app.get('/api/admin/dashboard', requireAdminAuth, (_req, res) => {
+  app.get('/api/admin/dashboard', requireAdminAuth, (req, res) => {
     const db = loadStore();
     const totalRevenueInr = db.orders
       .filter((o) => o.status !== 'cancelled')
@@ -341,7 +342,7 @@ async function startServer(): Promise<void> {
     ).length;
     const unreadNotifications = db.notifications.filter((n) => !n.read).length;
 
-    res.json({
+    const reply = dashboardReply({
       metrics: {
         totalRevenueInr,
         totalOrders: db.orders.length,
@@ -357,13 +358,20 @@ async function startServer(): Promise<void> {
         unreadNotifications,
       },
       products: db.products,
-      orders: db.orders,
+      orders: db.orders.map(dashboardOrder),
       paymentsLive: false,
       openPayments: [],
       notifications: db.notifications.slice(0, 30),
       customers: aggregateCustomersFromOrders(db.orders),
       qikink: getQikinkStatusSummary(db.autoSyncQikink, db.qikinkEnv),
-    });
+    }, req.get('If-None-Match'));
+    res.status(reply.status).set(reply.headers).end(reply.body);
+  });
+
+  app.get('/api/admin/orders/:id/delivery', requireAdminAuth, (req, res) => {
+    const order = loadStore().orders.find(o => o.id === req.params.id);
+    if (!order) return void res.status(404).json({ error: 'Order not found.' });
+    res.set('Cache-Control', 'private, no-store').json(deliveryDetails(order));
   });
 
   app.post('/api/admin/products', requireAdminAuth, (req, res) => {
